@@ -2,7 +2,7 @@
   "name": "Ops Checklist",
   "short_name": "Ops Checklist",
   "description": "Production tracker for client orders",
-  "start_url": "./",
+  "start_url": "./app.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0F1228",

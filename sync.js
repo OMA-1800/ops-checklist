@@ -1,12 +1,13 @@
-// Sync: keep Ops Checklist orders and templates in your own Firebase database (Firestore + email login).
-// Without signing in, the app works as before: everything stays in this browser's localStorage.
+// Sync: keep Ops Checklist orders and templates in your own Firebase database (Firestore + email login),
+// shared by a team. Without signing in, the app works as before: everything stays in this browser.
 //
 // How it works
-// - A "shop" (shops/{id}) lists its members. Orders and templates live in shops/{id}/items,
-//   one document per order or template.
-// - This device keeps the hash of every item as it last agreed with the server ("base").
-//   Anything that differs from base was changed here and is sent up; everything else
-//   follows the server. So the PC and the phone can both make changes without losing any.
+// - A "team" (shops/{id}) lists its members and their names. Teammates join with an 8-character invite code
+//   (shopInvites/{code} points to the team).
+// - Records live in shops/{id}/items: one doc per order header, one per task (so two people ticking
+//   different tasks of the same order never overwrite each other), one per template.
+// - This device keeps the hash of every record as it last agreed with the server ("base").
+//   Anything that differs from base was changed here and is sent up; everything else follows the server.
 // - The Firebase code only loads when sync is used, so the app still opens offline.
 
 const FB_VER = '10.14.1';
@@ -20,13 +21,15 @@ const CFG = {
 };
 const BASE_KEY = 'opsChecklist.base';
 const SYNC_KEY = 'opsChecklist.sync';
+const APP_URL = new URL('app.html', location.href).href;
 
-const O = window.ops; // bridge to index.html: get(), apply(), toast(), esc(), askConfirm(), setSync()
-const SY = window.SYNC = { loading: false, user: null, shop: null, status: 'off', msg: '', busy: false };
+const O = window.ops; // bridge to the app: get(), apply(), toast(), esc(), askConfirm(), setSync()
+const SY = window.SYNC = { loading: false, user: null, shop: null, code: null, names: {}, owner: null, myName: '', status: 'off', msg: '', busy: false };
 
 let fb = null;            // { A: auth module, F: firestore module, auth, db }
-let base = new Map();     // item id -> hash, as last agreed with the server
-let unsubItems = null;
+let base = new Map();     // record id -> hash, as last agreed with the server
+let unsubItems = null, unsubShop = null;
+let gen = 0;               // bumps on every connect, so late events from a previous team are ignored
 
 let fbP = null;
 function loadFb() {
@@ -34,7 +37,7 @@ function loadFb() {
     if (window.__fbMock) return (fb = window.__fbMock); // used only by tests
     const u = n => `https://www.gstatic.com/firebasejs/${FB_VER}/firebase-${n}.js`;
     const [app, A, F] = await Promise.all([import(u('app')), import(u('auth')), import(u('firestore'))]);
-    // a named app, so this never clashes with another app on the same site
+    // a named app, so it never clashes with another app on the same site
     const a = app.initializeApp(CFG, 'ops-checklist');
     let db;
     try { db = F.initializeFirestore(a, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
@@ -43,7 +46,7 @@ function loadFb() {
   })().catch(e => { fbP = null; throw e; });
 }
 
-// ---------- items ----------
+// ---------- records ----------
 // JSON with sorted keys, so the same data always gives the same text.
 const stable = v => v === null || typeof v !== 'object' ? (JSON.stringify(v) ?? 'null')
   : Array.isArray(v) ? '[' + v.map(stable).join(',') + ']'
@@ -57,22 +60,37 @@ function hash(s) { // cyrb53
 }
 const plain = o => JSON.parse(JSON.stringify(o));
 
-// This device's data as items: id -> { k, d }
+// This device's data as records: id -> { k, d }
 function localItems() {
   const { orders, templates } = O.get();
   const m = new Map(), put = (id, k, d) => m.set(id, { k, d: plain(d) });
-  orders.forEach(o => put('o_' + o.id, 'order', o));
+  orders.forEach(o => {
+    const { items, ...head } = o;
+    put('o_' + o.id, 'order', head);
+    (items || []).forEach((it, i) => put('i_' + o.id + '_' + it.id, 'task', { ...it, order: o.id, pos: i }));
+  });
   templates.forEach((t, i) => put('t_' + t.id, 'tpl', { ...t, pos: i }));
   return m;
 }
 function applyItems(items) {
-  const all = [...items.values()];
-  const orders = all.filter(x => x.k === 'order').map(x => plain(x.d));
-  const templates = all.filter(x => x.k === 'tpl').map(x => plain(x.d)).sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0));
+  const all = [...items.values()], tasks = new Map();
+  all.filter(x => x.k === 'task').forEach(x => {
+    if (!tasks.has(x.d.order)) tasks.set(x.d.order, []);
+    tasks.get(x.d.order).push(x.d);
+  });
+  const orders = all.filter(x => x.k === 'order').map(x => {
+    const o = plain(x.d), ts = tasks.get(o.id);
+    if (ts) o.items = ts.slice().sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0) || String(a.id).localeCompare(String(b.id)))
+      .map(t => { const { order, pos, ...it } = plain(t); return it; });
+    else o.items = o.items || []; // older format kept tasks inside the order
+    return o;
+  });
+  const templates = all.filter(x => x.k === 'tpl').map(x => plain(x.d)).sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0))
+    .map(({ pos, ...t }) => t);
   O.apply(orders, templates);
 }
 function saveBase() {
-  localStorage.setItem(BASE_KEY, JSON.stringify({ shop: SY.shop, h: Object.fromEntries(base) }));
+  try { localStorage.setItem(BASE_KEY, JSON.stringify({ shop: SY.shop, h: Object.fromEntries(base) })); } catch (e) {}
 }
 function loadBase(shop) {
   try { const b = JSON.parse(localStorage.getItem(BASE_KEY)); if (b && b.shop === shop) return new Map(Object.entries(b.h)); } catch (e) {}
@@ -119,11 +137,11 @@ function reconcile(server) {
   if (differsFromLocal) applyItems(result);
 }
 
-// index.html calls this after every save().
+// The app calls this after every save().
 window.syncPush = () => { if (SY.shop && SY.user && fb) reconcile(null); };
 
 // ---------- status ----------
-const STATUS = { synced: 'Synced', saving: 'Saving…', offline: 'Offline: saved on this device', error: 'Sync error', connecting: 'Connecting…' };
+const STATUS = { synced: 'Synced with your team', saving: 'Saving…', offline: 'Offline: saved on this device', error: 'Sync error', connecting: 'Connecting…' };
 function errMsg(err) {
   if (err?.code === 'permission-denied') return "The database won't accept this account. Check that the security rules are published in Firebase.";
   return 'Could not save to the cloud. Check your internet.';
@@ -134,17 +152,29 @@ function setStatus(st, msg) {
   else O.setSync(STATUS[st] || '', { synced: '', saving: 'busy', connecting: 'busy', offline: 'busy', error: 'bad' }[st] ?? '');
   renderCard();
 }
+const defaultName = u => (u?.email || '').split('@')[0];
+function updateMyName() { SY.myName = (SY.names[SY.user?.uid] || '').trim() || defaultName(SY.user); }
 
 // ---------- connect ----------
 function connect(shop) {
   const { F, db } = fb;
   disconnect();
-  SY.shop = shop;
+  SY.shop = shop; SY.code = null; SY.names = {}; SY.owner = null;
   localStorage.setItem(SYNC_KEY, JSON.stringify({ shop, uid: SY.user.uid }));
   base = loadBase(shop);
-  let first = base.size === 0; // first time on this device: merge this device's orders with the account's
+  let first = base.size === 0; // first time on this device: merge this device's orders with the team's
+  const g = ++gen, live = () => g === gen;
   setStatus('connecting');
+  unsubShop = F.onSnapshot(F.doc(db, 'shops', shop), snap => {
+    if (!live() || !snap.exists()) return;
+    const s = snap.data();
+    SY.names = s.names || {}; SY.owner = s.owner; SY.code = s.code || null;
+    updateMyName();
+    if (!s.code && !snap.metadata.fromCache) makeCode(shop).catch(console.error); // teams made before invite codes
+    renderCard();
+  }, err => { if (err.code === 'permission-denied') setStatus('error', 'You are not a member of this team anymore.'); });
   unsubItems = F.onSnapshot(F.collection(db, 'shops', shop, 'items'), { includeMetadataChanges: true }, snap => {
+    if (!live()) return;
     const m = snap.metadata;
     const server = new Map();
     snap.forEach(d => { const x = d.data(); server.set(d.id, { k: x.k, d: x.d }); });
@@ -161,12 +191,12 @@ function connect(shop) {
     setStatus(m.hasPendingWrites ? 'saving' : m.fromCache ? 'offline' : 'synced');
   }, err => { console.error(err); setStatus('error', err.code === 'permission-denied' ? errMsg(err) : 'Sync stopped. Reopen the app to try again.'); });
 }
-function disconnect() { unsubItems?.(); unsubItems = null; }
+function disconnect() { gen++; unsubItems?.(); unsubShop?.(); unsubItems = unsubShop = null; }
 
 // The starter T-shirt template exists on every new device with its own id. When a device joins,
-// drop its copies of templates the account already has (same name and tasks), so they don't double up.
+// drop its copies of templates the team already has (same name and tasks), so they don't double up.
 function dropDuplicateTemplates(server) {
-  const st = [...server.entries()].filter(([, v]) => v.k === 'tpl').map(([, v]) => v.d);
+  const st = [...server.values()].filter(v => v.k === 'tpl').map(v => v.d);
   if (!st.length) return;
   const { orders, templates } = O.get();
   const key = t => (t.name || '').trim().toLowerCase() + '|' + stable(t.items || []);
@@ -175,14 +205,27 @@ function dropDuplicateTemplates(server) {
   if (keep.length !== templates.length) O.apply(orders, keep);
 }
 
-// Find the shop this account belongs to (signing in on a new device), or make one.
+// ---------- invite codes ----------
+const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(8)), n => ALPH[n % ALPH.length]).join('');
+const showCode = c => c ? c.slice(0, 4) + '-' + c.slice(4) : '';
+async function makeCode(shop) {
+  const { F, db } = fb, code = newCode();
+  await F.setDoc(F.doc(db, 'shopInvites', code), { shop });
+  await F.updateDoc(F.doc(db, 'shops', shop), { code });
+  return code;
+}
+
+// Find the team this account belongs to (signing in on a new device), or make one.
+// An account in more than one team uses the one it joined over the one it made itself.
 async function findOrCreateShop() {
   const { F, db } = fb, u = SY.user;
-  const q = F.query(F.collection(db, 'shops'), F.where('members', 'array-contains', u.uid), F.limit(1));
+  const q = F.query(F.collection(db, 'shops'), F.where('members', 'array-contains', u.uid), F.limit(10));
   const r = await F.getDocs(q);
-  if (!r.empty) return r.docs[0].id;
+  if (!r.empty) return (r.docs.find(d => d.data().owner !== u.uid) || r.docs[0]).id;
   const ref = F.doc(F.collection(db, 'shops'));
-  await F.setDoc(ref, { owner: u.uid, members: [u.uid], names: { [u.uid]: u.email }, created: F.serverTimestamp() });
+  await F.setDoc(ref, { owner: u.uid, members: [u.uid], names: { [u.uid]: defaultName(u) }, created: F.serverTimestamp() });
+  await makeCode(ref.id).catch(console.error);
   return ref.id;
 }
 
@@ -215,14 +258,14 @@ async function run(fn) {
   if (SY.busy) return;
   SY.busy = true; renderCard();
   try { await fn(); }
-  catch (e) { console.error(e); O.toast(e.code?.startsWith('auth/') ? authMsg(e) : e.message && !e.code ? e.message : 'Could not reach the server. Check your internet.'); }
+  catch (e) { console.error(e); O.toast(e.code?.startsWith('auth/') ? authMsg(e) : e.message && !e.code ? e.message : e.code === 'permission-denied' ? errMsg(e) : 'Could not reach the server. Check your internet.'); }
   finally { SY.busy = false; renderCard(); }
 }
 
 async function act(a) {
   // Read the fields now: the card is redrawn (and emptied) while working.
-  const email = (document.getElementById('syEmail')?.value || '').trim();
-  const pass = document.getElementById('syPass')?.value || '';
+  const val = id => document.getElementById(id)?.value || '';
+  const email = val('syEmail').trim(), pass = val('syPass'), code = val('syCode'), name = val('syName').trim();
   if (a === 'signin' || a === 'signup') return run(async () => {
     if (!email) throw new Error('Type your email.');
     await ensureAuth();
@@ -237,13 +280,42 @@ async function act(a) {
     await fb.A.sendPasswordResetEmail(fb.auth, email);
     O.toast('Check your email for a link to reset your password.');
   });
+  if (a === 'name') return run(async () => {
+    if (!name) throw new Error('Type your name.');
+    const { F, db } = fb;
+    await F.updateDoc(F.doc(db, 'shops', SY.shop), { ['names.' + SY.user.uid]: name.slice(0, 40) });
+    SY.names[SY.user.uid] = name.slice(0, 40); updateMyName();
+    O.toast('Name saved');
+  });
+  if (a === 'join') return run(async () => {
+    const c = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (c.length !== 8) throw new Error('The invite code has 8 letters and numbers, like ABCD-2345.');
+    const { F, db } = fb, u = SY.user;
+    const inv = await F.getDoc(F.doc(db, 'shopInvites', c));
+    if (!inv.exists()) throw new Error('No team with that code. Check it and try again.');
+    const shop = inv.data().shop;
+    if (shop === SY.shop) throw new Error("You're already in this team.");
+    const { orders } = O.get();
+    const ok = await O.askConfirm('Join this team?',
+      `<p style="margin:0">You'll see the team's orders and they'll see yours.${orders.length ? ` The ${orders.length} order${orders.length === 1 ? '' : 's'} on this device will be added to the team's.` : ''}</p>`, 'Join team');
+    if (!ok) return;
+    await F.updateDoc(F.doc(db, 'shops', shop), { members: F.arrayUnion(u.uid), ['names.' + u.uid]: SY.myName || defaultName(u) });
+    connect(shop);
+    O.toast('Joined! Loading the team\'s orders…');
+  });
+  if (a === 'share') {
+    const text = `Join our Ops Checklist team.\n1. Open ${APP_URL}\n2. Tap "Account & sync" and sign in with your own email\n3. Under "Join a team", enter this invite code: ${showCode(SY.code)}`;
+    if (navigator.share) navigator.share({ text }).catch(() => {});
+    else { navigator.clipboard?.writeText(text).then(() => O.toast('Invite copied. Paste it in a message to your teammate.'), () => O.toast('Invite code: ' + showCode(SY.code))); }
+    return;
+  }
   if (a === 'signout') {
     const ok = await O.askConfirm('Sign out on this device?',
-      '<p style="margin:0">The orders stay on this device, but changes made here won\'t reach your other devices until you sign in again.</p>', 'Sign out');
+      '<p style="margin:0">The orders stay on this device, but changes made here won\'t reach your team until you sign in again.</p>', 'Sign out');
     if (!ok) return;
     disconnect();
     localStorage.removeItem(SYNC_KEY);
-    SY.shop = null;
+    SY.shop = SY.code = null; SY.names = {}; SY.myName = '';
     await fb?.A.signOut(fb.auth);
     setStatus('off'); O.toast('Signed out');
   }
@@ -254,23 +326,48 @@ function card() {
   const esc = O.esc, busy = SY.busy ? 'disabled' : '';
   if (SY.loading) return '<p class="hint">Loading…</p>';
   if (!SY.user) return `
-    <p class="hint">Sign in to keep your orders in your own online database. The same orders then show up on every device where you sign in: this PC, your iPhone, your iPad.</p>
+    <p class="hint">Sign in so your orders are saved online and your team sees the same orders. Everyone signs in with their own email, then joins your team with an invite code.</p>
     <form id="syAuthForm" autocomplete="on">
       <label class="field"><span>Email</span><input id="syEmail" type="email" autocomplete="username" inputmode="email" placeholder="you@email.com"></label>
       <label class="field"><span>Password</span><input id="syPass" type="password" autocomplete="current-password" placeholder="At least 6 characters"></label>
       <div class="acc-row"><button class="primary" type="submit" ${busy}>Sign in</button><button type="button" data-sync="signup" ${busy}>Create account</button></div>
       <button class="ghost" type="button" data-sync="reset" style="margin-top:8px">Forgot password?</button>
     </form>`;
+  const status = SY.shop
+    ? `<span class="sync ${{ synced: '', error: 'bad' }[SY.status] ?? 'busy'}" style="display:inline-flex">${esc(STATUS[SY.status] || '')}</span>${SY.msg ? '<br>' + esc(SY.msg) : ''}`
+    : 'Connecting…';
+  const team = Object.entries(SY.names).map(([uid, n]) =>
+    `<li>${esc(n || 'Teammate')}${uid === SY.user.uid ? ' <span class="hint">(you)</span>' : ''}${uid === SY.owner ? ' <span class="hint">(owner)</span>' : ''}</li>`).join('');
   return `
-    <p style="margin:0 0 6px">Signed in as <b>${esc(SY.user.email)}</b></p>
-    <p class="hint">${SY.shop ? `<span class="sync ${{ synced: '', error: 'bad' }[SY.status] ?? 'busy'}" style="display:inline-flex">${esc(STATUS[SY.status] || '')}</span>` : 'Connecting…'}
-      ${SY.msg ? '<br>' + esc(SY.msg) : ''}</p>
-    <p class="hint">Orders and templates you change on this device are saved here first, then sent to your database. Sign in with the same email on your other devices to see the same orders.</p>
-    <button class="ghost" data-sync="signout" ${busy}>Sign out on this device</button>`;
+    <p style="margin:0 0 4px">Signed in as <b>${esc(SY.user.email)}</b></p>
+    <p class="hint" style="margin-top:0">${status}</p>
+    <form class="acc-inline" id="syNameForm">
+      <label class="field" style="margin:0;flex:1"><span>Your name (shows on tasks you tick)</span><input type="text" id="syName" maxlength="40" value="${esc(SY.names[SY.user.uid] || '')}" placeholder="${esc(defaultName(SY.user))}"></label>
+      <button ${busy}>Save</button>
+    </form>
+    ${SY.shop ? `
+    <h4 class="acc-h">Your team</h4>
+    <ul class="acc-team">${team || '<li class="hint">Loading…</li>'}</ul>
+    <h4 class="acc-h">Invite a teammate</h4>
+    <div class="acc-code">${SY.code ? showCode(SY.code) : '…'}</div>
+    <p class="hint">Your teammate opens the app, signs in with their own email, and enters this code under "Join a team".</p>
+    <button data-sync="share" ${SY.code ? '' : 'disabled'}>Send invite</button>
+    <h4 class="acc-h">Join a team</h4>
+    <form class="acc-inline" id="syJoinForm">
+      <input type="text" id="syCode" maxlength="9" autocapitalize="characters" autocomplete="off" placeholder="Invite code, e.g. ABCD-2345" aria-label="Invite code">
+      <button ${busy}>Join</button>
+    </form>` : ''}
+    <button class="ghost" data-sync="signout" ${busy} style="margin-top:14px">Sign out on this device</button>`;
 }
 function renderCard() {
   const el = document.getElementById('accBody');
-  if (el && document.getElementById('dlgAccount')?.open) el.innerHTML = card();
+  if (!el || !document.getElementById('dlgAccount')?.open) return;
+  // Redraw, keeping what is being typed and where the cursor is.
+  const typed = [...el.querySelectorAll('input[id]')].filter(i => i.value !== i.defaultValue).map(i => [i.id, i.value]);
+  const focused = el.contains(document.activeElement) ? document.activeElement.id : null;
+  el.innerHTML = card();
+  typed.forEach(([id, v]) => { const i = document.getElementById(id); if (i) i.value = v; });
+  if (focused) document.getElementById(focused)?.focus();
 }
 window.openAccount = () => {
   document.getElementById('accBody').innerHTML = card();
@@ -282,7 +379,10 @@ document.getElementById('accBody').addEventListener('click', e => {
   if (b) act(b.dataset.sync);
 });
 document.getElementById('accBody').addEventListener('submit', e => {
-  if (e.target.id === 'syAuthForm') { e.preventDefault(); act('signin'); }
+  e.preventDefault();
+  if (e.target.id === 'syAuthForm') act('signin');
+  if (e.target.id === 'syJoinForm') act('join');
+  if (e.target.id === 'syNameForm') act('name');
 });
 
 // ---------- start ----------
@@ -293,6 +393,7 @@ async function initAuth() {
     A.onAuthStateChanged(auth, u => {
       const was = SY.user?.uid;
       SY.user = u ? { uid: u.uid, email: u.email } : null;
+      if (u) updateMyName();
       if (u && u.uid !== was) afterSignIn();
       if (!u) { disconnect(); if (SY.shop) setStatus('error', 'Signed out. Sign in again to keep syncing.'); }
       renderCard(); res();
