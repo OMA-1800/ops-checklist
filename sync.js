@@ -1,0 +1,309 @@
+// Sync: keep Ops Checklist orders and templates in your own Firebase database (Firestore + email login).
+// Without signing in, the app works as before: everything stays in this browser's localStorage.
+//
+// How it works
+// - A "shop" (shops/{id}) lists its members. Orders and templates live in shops/{id}/items,
+//   one document per order or template.
+// - This device keeps the hash of every item as it last agreed with the server ("base").
+//   Anything that differs from base was changed here and is sent up; everything else
+//   follows the server. So the PC and the phone can both make changes without losing any.
+// - The Firebase code only loads when sync is used, so the app still opens offline.
+
+const FB_VER = '10.14.1';
+const CFG = {
+  apiKey: 'AIzaSyCsxsTGoowkTCYXSBE-kHviy4hoT2_rolY',
+  authDomain: 'money-tracker-sync-79ce9.firebaseapp.com',
+  projectId: 'money-tracker-sync-79ce9',
+  storageBucket: 'money-tracker-sync-79ce9.firebasestorage.app',
+  messagingSenderId: '498110849359',
+  appId: '1:498110849359:web:8ede058734f9c42674253a'
+};
+const BASE_KEY = 'opsChecklist.base';
+const SYNC_KEY = 'opsChecklist.sync';
+
+const O = window.ops; // bridge to index.html: get(), apply(), toast(), esc(), askConfirm(), setSync()
+const SY = window.SYNC = { loading: false, user: null, shop: null, status: 'off', msg: '', busy: false };
+
+let fb = null;            // { A: auth module, F: firestore module, auth, db }
+let base = new Map();     // item id -> hash, as last agreed with the server
+let unsubItems = null;
+
+let fbP = null;
+function loadFb() {
+  return fbP ??= (async () => {
+    if (window.__fbMock) return (fb = window.__fbMock); // used only by tests
+    const u = n => `https://www.gstatic.com/firebasejs/${FB_VER}/firebase-${n}.js`;
+    const [app, A, F] = await Promise.all([import(u('app')), import(u('auth')), import(u('firestore'))]);
+    // a named app, so this never clashes with another app on the same site
+    const a = app.initializeApp(CFG, 'ops-checklist');
+    let db;
+    try { db = F.initializeFirestore(a, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
+    catch (e) { db = F.getFirestore(a); }
+    return (fb = { A, F, auth: A.getAuth(a), db });
+  })().catch(e => { fbP = null; throw e; });
+}
+
+// ---------- items ----------
+// JSON with sorted keys, so the same data always gives the same text.
+const stable = v => v === null || typeof v !== 'object' ? (JSON.stringify(v) ?? 'null')
+  : Array.isArray(v) ? '[' + v.map(stable).join(',') + ']'
+  : '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}';
+function hash(s) { // cyrb53
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+const plain = o => JSON.parse(JSON.stringify(o));
+
+// This device's data as items: id -> { k, d }
+function localItems() {
+  const { orders, templates } = O.get();
+  const m = new Map(), put = (id, k, d) => m.set(id, { k, d: plain(d) });
+  orders.forEach(o => put('o_' + o.id, 'order', o));
+  templates.forEach((t, i) => put('t_' + t.id, 'tpl', { ...t, pos: i }));
+  return m;
+}
+function applyItems(items) {
+  const all = [...items.values()];
+  const orders = all.filter(x => x.k === 'order').map(x => plain(x.d));
+  const templates = all.filter(x => x.k === 'tpl').map(x => plain(x.d)).sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0));
+  O.apply(orders, templates);
+}
+function saveBase() {
+  localStorage.setItem(BASE_KEY, JSON.stringify({ shop: SY.shop, h: Object.fromEntries(base) }));
+}
+function loadBase(shop) {
+  try { const b = JSON.parse(localStorage.getItem(BASE_KEY)); if (b && b.shop === shop) return new Map(Object.entries(b.h)); } catch (e) {}
+  return new Map();
+}
+
+// Merge: what changed on this device (vs base) wins; everything else follows the server.
+// server = null means "nothing new from the server, just send my changes".
+function reconcile(server) {
+  if (!fb || !SY.shop || !SY.user) return;
+  const { F, db } = fb;
+  const local = localItems();
+  const ids = new Set([...local.keys(), ...base.keys(), ...(server ? server.keys() : [])]);
+  const result = new Map(), writes = [];
+  let differsFromLocal = false;
+  for (const id of ids) {
+    const l = local.get(id), ls = l ? stable(l) : null, lh = l ? hash(ls) : null;
+    const changedHere = lh !== (base.get(id) ?? null);
+    if (changedHere || !server) {
+      if (l) result.set(id, l);
+      const s = server ? server.get(id) : undefined;
+      const same = server && (s ? stable(s) === ls : !l);
+      if (changedHere && !same) writes.push([id, l]);
+    } else {
+      const s = server.get(id);
+      if (s) result.set(id, s);
+      if ((s ? stable(s) : null) !== ls) differsFromLocal = true;
+    }
+  }
+  if (writes.length) {
+    const col = F.collection(db, 'shops', SY.shop, 'items');
+    let batch = F.writeBatch(db), n = 0;
+    const commits = [], flush = () => { commits.push(batch.commit()); batch = F.writeBatch(db); n = 0; };
+    for (const [id, v] of writes) {
+      if (v) batch.set(F.doc(col, id), { k: v.k, d: v.d, t: F.serverTimestamp(), by: SY.user.uid });
+      else batch.delete(F.doc(col, id));
+      if (++n >= 400) flush();
+    }
+    if (n) flush();
+    Promise.all(commits).catch(err => { console.error(err); setStatus('error', errMsg(err)); });
+  }
+  base = new Map([...result].map(([id, v]) => [id, hash(stable(v))]));
+  saveBase();
+  if (differsFromLocal) applyItems(result);
+}
+
+// index.html calls this after every save().
+window.syncPush = () => { if (SY.shop && SY.user && fb) reconcile(null); };
+
+// ---------- status ----------
+const STATUS = { synced: 'Synced', saving: 'Saving…', offline: 'Offline: saved on this device', error: 'Sync error', connecting: 'Connecting…' };
+function errMsg(err) {
+  if (err?.code === 'permission-denied') return "The database won't accept this account. Check that the security rules are published in Firebase.";
+  return 'Could not save to the cloud. Check your internet.';
+}
+function setStatus(st, msg) {
+  SY.status = st; SY.msg = msg || '';
+  if (!SY.shop) O.setSync('', 'off');
+  else O.setSync(STATUS[st] || '', { synced: '', saving: 'busy', connecting: 'busy', offline: 'busy', error: 'bad' }[st] ?? '');
+  renderCard();
+}
+
+// ---------- connect ----------
+function connect(shop) {
+  const { F, db } = fb;
+  disconnect();
+  SY.shop = shop;
+  localStorage.setItem(SYNC_KEY, JSON.stringify({ shop, uid: SY.user.uid }));
+  base = loadBase(shop);
+  let first = base.size === 0; // first time on this device: merge this device's orders with the account's
+  setStatus('connecting');
+  unsubItems = F.onSnapshot(F.collection(db, 'shops', shop, 'items'), { includeMetadataChanges: true }, snap => {
+    const m = snap.metadata;
+    const server = new Map();
+    snap.forEach(d => { const x = d.data(); server.set(d.id, { k: x.k, d: x.d }); });
+    if (first) {
+      if (m.fromCache) return; // wait for the real data from the server
+      first = false;
+      dropDuplicateTemplates(server);
+      reconcile(server);
+    } else if (m.fromCache && snap.empty && base.size) {
+      // This device's Firebase cache was cleared: wait for the server instead of wiping the orders.
+    } else if (snap.docChanges().length || !m.hasPendingWrites) {
+      reconcile(server);
+    }
+    setStatus(m.hasPendingWrites ? 'saving' : m.fromCache ? 'offline' : 'synced');
+  }, err => { console.error(err); setStatus('error', err.code === 'permission-denied' ? errMsg(err) : 'Sync stopped. Reopen the app to try again.'); });
+}
+function disconnect() { unsubItems?.(); unsubItems = null; }
+
+// The starter T-shirt template exists on every new device with its own id. When a device joins,
+// drop its copies of templates the account already has (same name and tasks), so they don't double up.
+function dropDuplicateTemplates(server) {
+  const st = [...server.entries()].filter(([, v]) => v.k === 'tpl').map(([, v]) => v.d);
+  if (!st.length) return;
+  const { orders, templates } = O.get();
+  const key = t => (t.name || '').trim().toLowerCase() + '|' + stable(t.items || []);
+  const have = new Set(st.map(key));
+  const keep = templates.filter(t => server.has('t_' + t.id) || !have.has(key(t)));
+  if (keep.length !== templates.length) O.apply(orders, keep);
+}
+
+// Find the shop this account belongs to (signing in on a new device), or make one.
+async function findOrCreateShop() {
+  const { F, db } = fb, u = SY.user;
+  const q = F.query(F.collection(db, 'shops'), F.where('members', 'array-contains', u.uid), F.limit(1));
+  const r = await F.getDocs(q);
+  if (!r.empty) return r.docs[0].id;
+  const ref = F.doc(F.collection(db, 'shops'));
+  await F.setDoc(ref, { owner: u.uid, members: [u.uid], names: { [u.uid]: u.email }, created: F.serverTimestamp() });
+  return ref.id;
+}
+
+async function afterSignIn() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(SYNC_KEY)); } catch (e) {}
+  try {
+    const shop = saved?.uid === SY.user.uid && saved.shop ? saved.shop : await findOrCreateShop();
+    connect(shop);
+  } catch (e) {
+    console.error(e);
+    setStatus('error', e.code === 'permission-denied' ? errMsg(e) : 'Could not reach the database. Check your internet.');
+  }
+}
+
+// ---------- actions ----------
+const authMsg = e => ({
+  'auth/invalid-email': "That email doesn't look right.",
+  'auth/missing-password': 'Type a password.',
+  'auth/weak-password': 'Use a password with at least 6 characters.',
+  'auth/email-already-in-use': 'That email already has an account. Use "Sign in" instead.',
+  'auth/invalid-credential': 'Wrong email or password.',
+  'auth/wrong-password': 'Wrong email or password.',
+  'auth/user-not-found': 'No account with that email. Use "Create account" first.',
+  'auth/too-many-requests': 'Too many tries. Wait a few minutes and try again.',
+  'auth/network-request-failed': 'No internet connection.'
+}[e.code] || 'Something went wrong. Try again.');
+
+async function run(fn) {
+  if (SY.busy) return;
+  SY.busy = true; renderCard();
+  try { await fn(); }
+  catch (e) { console.error(e); O.toast(e.code?.startsWith('auth/') ? authMsg(e) : e.message && !e.code ? e.message : 'Could not reach the server. Check your internet.'); }
+  finally { SY.busy = false; renderCard(); }
+}
+
+async function act(a) {
+  // Read the fields now: the card is redrawn (and emptied) while working.
+  const email = (document.getElementById('syEmail')?.value || '').trim();
+  const pass = document.getElementById('syPass')?.value || '';
+  if (a === 'signin' || a === 'signup') return run(async () => {
+    if (!email) throw new Error('Type your email.');
+    await ensureAuth();
+    const { A, auth } = fb;
+    if (a === 'signup') await A.createUserWithEmailAndPassword(auth, email, pass);
+    else await A.signInWithEmailAndPassword(auth, email, pass);
+    O.toast(a === 'signup' ? 'Account created. Your orders now sync.' : 'Signed in. Your orders now sync.');
+  });
+  if (a === 'reset') return run(async () => {
+    if (!email) throw new Error('Type your email first, then use "Forgot password?"');
+    await ensureAuth();
+    await fb.A.sendPasswordResetEmail(fb.auth, email);
+    O.toast('Check your email for a link to reset your password.');
+  });
+  if (a === 'signout') {
+    const ok = await O.askConfirm('Sign out on this device?',
+      '<p style="margin:0">The orders stay on this device, but changes made here won\'t reach your other devices until you sign in again.</p>', 'Sign out');
+    if (!ok) return;
+    disconnect();
+    localStorage.removeItem(SYNC_KEY);
+    SY.shop = null;
+    await fb?.A.signOut(fb.auth);
+    setStatus('off'); O.toast('Signed out');
+  }
+}
+
+// ---------- account dialog ----------
+function card() {
+  const esc = O.esc, busy = SY.busy ? 'disabled' : '';
+  if (SY.loading) return '<p class="hint">Loading…</p>';
+  if (!SY.user) return `
+    <p class="hint">Sign in to keep your orders in your own online database. The same orders then show up on every device where you sign in: this PC, your iPhone, your iPad.</p>
+    <form id="syAuthForm" autocomplete="on">
+      <label class="field"><span>Email</span><input id="syEmail" type="email" autocomplete="username" inputmode="email" placeholder="you@email.com"></label>
+      <label class="field"><span>Password</span><input id="syPass" type="password" autocomplete="current-password" placeholder="At least 6 characters"></label>
+      <div class="acc-row"><button class="primary" type="submit" ${busy}>Sign in</button><button type="button" data-sync="signup" ${busy}>Create account</button></div>
+      <button class="ghost" type="button" data-sync="reset" style="margin-top:8px">Forgot password?</button>
+    </form>`;
+  return `
+    <p style="margin:0 0 6px">Signed in as <b>${esc(SY.user.email)}</b></p>
+    <p class="hint">${SY.shop ? `<span class="sync ${{ synced: '', error: 'bad' }[SY.status] ?? 'busy'}" style="display:inline-flex">${esc(STATUS[SY.status] || '')}</span>` : 'Connecting…'}
+      ${SY.msg ? '<br>' + esc(SY.msg) : ''}</p>
+    <p class="hint">Orders and templates you change on this device are saved here first, then sent to your database. Sign in with the same email on your other devices to see the same orders.</p>
+    <button class="ghost" data-sync="signout" ${busy}>Sign out on this device</button>`;
+}
+function renderCard() {
+  const el = document.getElementById('accBody');
+  if (el && document.getElementById('dlgAccount')?.open) el.innerHTML = card();
+}
+window.openAccount = () => {
+  document.getElementById('accBody').innerHTML = card();
+  document.getElementById('dlgAccount').showModal();
+  if (!fb && !SY.loading) { SY.loading = true; renderCard(); ensureAuth().catch(() => O.toast('No internet connection')).finally(() => { SY.loading = false; renderCard(); }); }
+};
+document.getElementById('accBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-sync]');
+  if (b) act(b.dataset.sync);
+});
+document.getElementById('accBody').addEventListener('submit', e => {
+  if (e.target.id === 'syAuthForm') { e.preventDefault(); act('signin'); }
+});
+
+// ---------- start ----------
+async function initAuth() {
+  await loadFb();
+  const { A, auth } = fb;
+  await new Promise(res => {
+    A.onAuthStateChanged(auth, u => {
+      const was = SY.user?.uid;
+      SY.user = u ? { uid: u.uid, email: u.email } : null;
+      if (u && u.uid !== was) afterSignIn();
+      if (!u) { disconnect(); if (SY.shop) setStatus('error', 'Signed out. Sign in again to keep syncing.'); }
+      renderCard(); res();
+    });
+  });
+}
+let authP = null;
+const ensureAuth = () => authP ??= initAuth().catch(e => { authP = null; throw e; });
+
+// Only load Firebase on startup if this device syncs.
+if (localStorage.getItem(SYNC_KEY)) {
+  O.setSync(STATUS.connecting, 'busy');
+  ensureAuth().catch(e => { console.error(e); O.setSync(STATUS.offline, 'busy'); });
+}
