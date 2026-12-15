@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
 <title>Ops Checklist</title>
-<meta name="description" content="A production checklist for custom T-shirt orders. Track every client order from design to packaging, with sizes and colors, and share it with your whole operations team.">
+<meta name="description" content="Track every client project through each step of your process. One shared checklist per client, so your whole team knows what's done, what's next and who did it.">
 <script>
   // Already using the app on this device? Go straight to it. (Add ?about to see this page anyway.)
   (function () {
@@ -63,18 +63,19 @@
 
   /* hero */
   .hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; padding: 40px 0 80px; }
-  .hero h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(40px, 6vw, 64px); line-height: 1.02; letter-spacing: -.01em; margin: 0 0 20px; }
+  .hero h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(40px, 6vw, 62px); line-height: 1.02; letter-spacing: -.01em; margin: 0 0 20px; }
   .hero p.lead { font-size: 19px; color: var(--muted); margin: 0 0 28px; max-width: 32em; }
   .hero .cta { display: flex; gap: 12px; flex-wrap: wrap; }
   .hero .note { font-size: 14px; color: var(--muted); margin-top: 16px; }
 
-  /* the job card: what an order looks like inside the app */
+  /* the project card: what a client project looks like inside the app */
   .job { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 22px 22px 14px; transform: rotate(1.2deg); }
   .job-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   .job-head h3 { margin: 0; font-family: var(--font-display); font-size: 22px; }
   .job-head span { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .job-kind { font-size: 13px; color: var(--muted); margin-top: 2px; }
   .job-bar { height: 6px; background: var(--panel-2); border-radius: 6px; margin: 12px 0 8px; overflow: hidden; }
-  .job-bar div { height: 100%; width: 62%; background: var(--accent); border-radius: 6px; }
+  .job-bar div { height: 100%; width: 50%; background: var(--accent); border-radius: 6px; }
   .task { display: grid; grid-template-columns: 20px 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
   .task:first-of-type { border-top: none; }
   .task.sub { padding-left: 28px; }
@@ -84,9 +85,10 @@
   .t { font-weight: 600; font-size: 15px; }
   .done .t { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
   .by { font-size: 12.5px; color: var(--ok); }
+  .late { font-size: 12.5px; color: var(--accent); font-weight: 600; }
   .sizes { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
   .var { font-size: 12.5px; color: var(--muted); width: 100%; display: flex; align-items: center; gap: 6px; }
-  .dot { width: 11px; height: 11px; border-radius: 50%; background: #1B2140; border: 1px solid var(--line-strong); }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: #E9DFC9; border: 1px solid var(--line-strong); }
   .size { display: inline-flex; align-items: stretch; border-radius: 5px; overflow: hidden; border: 1px solid var(--line-strong); font-size: 12.5px; }
   .size b { background: var(--tag); color: var(--tag-ink); font-family: var(--font-display); padding: 2px 6px; }
   .size i { font-style: normal; padding: 2px 7px; font-variant-numeric: tabular-nums; }
@@ -97,6 +99,26 @@
   h2 { font-family: var(--font-display); font-weight: 700; font-size: clamp(28px, 3.6vw, 38px); line-height: 1.1; margin: 0 0 14px; }
   .intro { color: var(--muted); font-size: 18px; max-width: 38em; margin: 0 0 40px; }
   .split { display: grid; grid-template-columns: 1fr 1.4fr; gap: 56px; }
+
+  /* what you get: the promise, stated as outcomes */
+  .gets { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+  .gets li { display: grid; grid-template-columns: 34px 1fr; gap: 14px; padding: 24px 28px 24px 0; border-bottom: 1px solid var(--line); }
+  .gets li:nth-child(odd) { border-right: 1px solid var(--line); }
+  .gets li:nth-child(even) { padding-left: 28px; }
+  .gets svg { width: 30px; height: 30px; color: var(--accent); }
+  .gets h3 { margin: 2px 0 4px; font-size: 18px; }
+  .gets p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  /* who it's for: each business with its own process */
+  .flows { display: grid; gap: 12px; }
+  .flow { display: grid; grid-template-columns: 220px 1fr; gap: 20px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; }
+  .flow h3 { margin: 0; font-size: 16px; }
+  .flow h3 small { display: block; font-weight: 400; color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+  .steps-line { display: flex; flex-wrap: wrap; gap: 6px 0; margin: 0; padding: 0; list-style: none; }
+  .steps-line li { display: flex; align-items: center; font-size: 14px; }
+  .steps-line li span { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+  .steps-line li + li::before { content: ""; width: 14px; height: 2px; background: var(--line-strong); }
+  .flows-note { color: var(--muted); font-size: 15px; margin-top: 20px; }
 
   .features { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 40px; margin: 0; padding: 0; list-style: none; }
   .features li { padding-left: 18px; border-left: 3px solid var(--accent); }
@@ -112,19 +134,21 @@
   .team-note { margin-top: 26px; color: var(--muted); font-size: 15px; max-width: 46em; }
 
   .devices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; }
-  .devices div { padding: 4px 0; }
   .devices h3 { margin: 0 0 6px; font-size: 17px; }
   .devices p { margin: 0; color: var(--muted); font-size: 15px; }
 
   .end { text-align: center; padding: 88px 0 96px; }
-  .end h2 { margin-bottom: 22px; }
+  .end h2 { margin-bottom: 10px; }
+  .end p { color: var(--muted); margin: 0 0 26px; }
   footer { border-top: 1px solid var(--line); padding: 24px 0 40px; color: var(--muted); font-size: 13.5px; }
 
   @media (max-width: 860px) {
     .hero { grid-template-columns: 1fr; gap: 44px; padding-top: 16px; }
     .job { transform: none; }
     .split { grid-template-columns: 1fr; gap: 8px; }
-    .features, .steps, .devices { grid-template-columns: 1fr; }
+    .features, .steps, .devices, .gets { grid-template-columns: 1fr; }
+    .gets li, .gets li:nth-child(even) { padding: 20px 0; border-right: none; }
+    .flow { grid-template-columns: 1fr; gap: 10px; }
     section { padding: 56px 0; }
   }
   @media (prefers-reduced-motion: no-preference) {
@@ -141,8 +165,9 @@
   <header class="top">
     <a class="logo" href="./?about">
       <svg viewBox="0 0 40 40" aria-hidden="true">
-        <path d="M13 6 L6 10 L3 17 L9 19 L10 15 L10 34 L30 34 L30 15 L31 19 L37 17 L34 10 L27 6 C26 9 23.5 10.5 20 10.5 C16.5 10.5 14 9 13 6 Z" fill="var(--accent)"/>
-        <path d="M15 22.5 l3.5 3.5 l7 -7" fill="none" stroke="var(--accent-ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="7" y="6" width="26" height="30" rx="4" fill="var(--accent)"/>
+        <rect x="14" y="3" width="12" height="7" rx="2.5" fill="var(--accent)" stroke="var(--bg)" stroke-width="2"/>
+        <path d="M13.5 22 l4 4 l9 -9" fill="none" stroke="var(--accent-ink)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
       Ops Checklist
     </a>
@@ -154,64 +179,125 @@
 
   <div class="hero">
     <div>
-      <h1>Every shirt order, from design to packaging, on one checklist.</h1>
-      <p class="lead">Ops Checklist is a production tracker for custom T-shirt orders. Each client order gets its own checklist, with the sizes, colors and quantities right where the work happens. Your whole operations team sees the same orders and who finished what.</p>
+      <h1>Every client project, every step, on one checklist.</h1>
+      <p class="lead">Ops Checklist tracks each client's project through every step of your process. Your whole team sees the same list: what's done, what's next, what's late and who did it. No more chasing updates in group chats.</p>
       <div class="cta">
-        <a class="btn primary" href="app.html">Open Ops Checklist</a>
-        <a class="btn" href="#team">How team sync works</a>
+        <a class="btn primary" href="app.html">Start tracking for free</a>
+        <a class="btn" href="#get">See what you get</a>
       </div>
-      <p class="note">Free. Works on PC, iPhone and iPad. No install needed.</p>
+      <p class="note">For any business that delivers work in steps. Works on PC, iPhone and iPad, no install needed.</p>
     </div>
 
-    <div class="job" aria-label="Example order in Ops Checklist">
-      <div class="job-head"><h3>Batch 2026 Reunion</h3><span>Due Dec 20</span></div>
+    <div class="job" aria-label="Example client project in Ops Checklist">
+      <div class="job-head"><h3>Dela Cruz Wedding</h3><span>Due Feb 14</span></div>
+      <div class="job-kind">Event package</div>
       <div class="job-bar"><div></div></div>
+      <div class="task done"><span class="box"></span><div><div class="t">Contract signed</div><div class="by">Done Jan 6 by Rica</div></div></div>
+      <div class="task"><span class="box"></span><div><div class="t">Venue</div></div></div>
+      <div class="task sub done"><span class="box"></span><div><div class="t">Site visit</div><div class="by">Done Jan 9 by Mark</div></div></div>
+      <div class="task sub"><span class="box"></span><div><div class="t">Floor plan approved</div><div class="late">Overdue</div></div></div>
       <div class="task done"><span class="box"></span><div>
-        <div class="t">TSHIRT</div>
-        <div class="by">Done Dec 15 by Rica</div>
+        <div class="t">Giveaways ordered</div>
+        <div class="by">Done Jan 12 by Joy</div>
         <div class="sizes">
-          <span class="var"><span class="dot"></span>Regular fit, black</span>
-          <span class="size"><b>S</b><i>8</i></span><span class="size"><b>M</b><i>15</i></span><span class="size"><b>L</b><i>12</i></span><span class="size"><b>XL</b><i>6</i></span><span class="size"><b>2XL</b><i>3</i></span>
-          <span class="pcs">44 pcs</span>
+          <span class="var"><span class="dot"></span>Tote bags, cream</span>
+          <span class="size"><b>Small</b><i>40</i></span><span class="size"><b>Large</b><i>80</i></span>
+          <span class="pcs">120 pcs</span>
         </div>
       </div></div>
-      <div class="task"><span class="box"></span><div><div class="t">DESIGN</div></div></div>
-      <div class="task sub done"><span class="box"></span><div><div class="t">Halftone design</div><div class="by">Done Dec 15 by Jomar</div></div></div>
-      <div class="task sub done"><span class="box"></span><div><div class="t">Mock up</div><div class="by">Done Dec 16 by Jomar</div></div></div>
-      <div class="task sub"><span class="box"></span><div><div class="t">DTF ready</div></div></div>
-      <div class="task"><span class="box"></span><div><div class="t">Inner label</div></div></div>
-      <div class="task"><span class="box"></span><div><div class="t">Packaging</div></div></div>
+      <div class="task"><span class="box"></span><div><div class="t">Day-of setup</div></div></div>
     </div>
   </div>
 </div>
+
+<section id="get">
+  <div class="wrap">
+    <h2>What you get</h2>
+    <p class="intro">Clients judge you by how smoothly their project runs. Ops Checklist gives your team the structure to deliver the same way every time.</p>
+    <ul class="gets">
+      <li>
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="24" height="20" rx="3"/><path d="M9 13h8M9 19h14"/><path d="M21 11.5l1.5 1.5 3-3"/></svg>
+        <div><h3>Every project's status at a glance</h3><p>Each client has a progress bar and a count of steps left. Overdue work is flagged, so you know where to look first.</p></div>
+      </li>
+      <li>
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8h18M7 16h18M7 24h12"/><circle cx="4" cy="8" r=".8"/><circle cx="4" cy="16" r=".8"/><circle cx="4" cy="24" r=".8"/></svg>
+        <div><h3>No more missed steps</h3><p>Save your process as a template once. Every new client starts with the full list, so nothing depends on someone's memory.</p></div>
+      </li>
+      <li>
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="11" r="5"/><path d="M6 27c1.5-5 5.5-8 10-8s8.5 3 10 8"/></svg>
+        <div><h3>Know who did what, and when</h3><p>Every finished step shows the name of the teammate who ticked it and the time. Accountability without micromanaging.</p></div>
+      </li>
+      <li>
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="16" r="4"/><circle cx="23" cy="9" r="4"/><circle cx="23" cy="23" r="4"/><path d="M12.5 14l7-3.5M12.5 18l7 3.5"/></svg>
+        <div><h3>One list for the whole team</h3><p>Office, production and field staff see the same projects live, on their own phones. Updates show up for everyone the moment they happen.</p></div>
+      </li>
+      <li>
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12V5h14v7"/><rect x="5" y="12" width="22" height="10" rx="2"/><path d="M9 19h14v8H9z"/></svg>
+        <div><h3>Clean handoffs</h3><p>Print a one-page job sheet for any project, with quantities, notes and sign-off lines, for the floor, the site or the client.</p></div>
+      </li>
+      <li>
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="22" height="22" rx="3"/><path d="M5 12h22M12 12v15"/></svg>
+        <div><h3>Reports without extra work</h3><p>Export every project and step to Excel in one click, with status, dates and who finished each one.</p></div>
+      </li>
+      <li>
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4l10 4v7c0 6.5-4.3 11-10 13C10.3 26 6 21.5 6 15V8z"/><path d="M12 16l3 3 5-6"/></svg>
+        <div><h3>Your data stays yours</h3><p>Projects are saved in your own database, and you can download a full backup anytime.</p></div>
+      </li>
+      <li>
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="14" height="26" rx="3"/><path d="M14 25h4"/></svg>
+        <div><h3>Works anywhere, even offline</h3><p>Use it on PC, iPhone or iPad. No signal at the site? Keep ticking steps; they sync when you're back online.</p></div>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Built around your process</h2>
+    <p class="intro">You decide the steps. Here's how different businesses set up their checklist:</p>
+    <div class="flows">
+      <div class="flow"><h3>Print and merch<small>Shirts, uniforms, signage</small></h3>
+        <ul class="steps-line"><li><span>Design</span></li><li><span>Mock up</span></li><li><span>Client approval</span></li><li><span>Printing</span></li><li><span>Packaging</span></li></ul></div>
+      <div class="flow"><h3>Events and catering<small>Weddings, parties, corporate</small></h3>
+        <ul class="steps-line"><li><span>Contract</span></li><li><span>Venue</span></li><li><span>Suppliers</span></li><li><span>Final headcount</span></li><li><span>Day-of setup</span></li></ul></div>
+      <div class="flow"><h3>Construction and renovation<small>Builds, fit-outs, repairs</small></h3>
+        <ul class="steps-line"><li><span>Site visit</span></li><li><span>Quotation</span></li><li><span>Materials</span></li><li><span>Build</span></li><li><span>Turnover</span></li></ul></div>
+      <div class="flow"><h3>Creative and digital agencies<small>Branding, websites, video</small></h3>
+        <ul class="steps-line"><li><span>Brief</span></li><li><span>First draft</span></li><li><span>Revisions</span></li><li><span>Final files</span></li><li><span>Invoice</span></li></ul></div>
+      <div class="flow"><h3>Repair and service shops<small>Gadgets, appliances, vehicles</small></h3>
+        <ul class="steps-line"><li><span>Intake</span></li><li><span>Diagnosis</span></li><li><span>Parts</span></li><li><span>Repair</span></li><li><span>Release</span></li></ul></div>
+    </div>
+    <p class="flows-note">Don't see your business? If your work moves through steps for each client, it fits. Build your own template in a minute.</p>
+  </div>
+</section>
 
 <section>
   <div class="wrap split">
     <div>
       <h2>What's inside</h2>
-      <p class="intro">Everything a print shop needs to keep orders moving, without spreadsheets or group-chat scrolling.</p>
+      <p class="intro">Simple enough to start today, with the details that real operations need.</p>
     </div>
     <ul class="features">
-      <li><h3>Reusable templates</h3><p>Set up your checklist once, like the T-shirt one, and start each new order from it. Or build a custom checklist for a one-off job.</p></li>
-      <li><h3>Sizes, variations and colors</h3><p>Add variations like Regular fit or Oversized, each with its own shirt color and S to 3XL quantities. Totals count themselves.</p></li>
-      <li><h3>Tasks and sub-tasks</h3><p>Group steps under one task, like Design with Halftone, Mock up and DTF ready. The group checks itself when its steps are done.</p></li>
-      <li><h3>Due dates and notes</h3><p>Give each order and task a due date. Overdue work stands out, and every task has room for notes.</p></li>
-      <li><h3>Printable job sheet</h3><p>Print a clean one-page sheet per order for the production floor, with sizes, notes and sign-off lines.</p></li>
-      <li><h3>Excel export and backups</h3><p>Download every order as a spreadsheet, or keep a backup file of all orders and templates.</p></li>
+      <li><h3>Reusable templates</h3><p>One template per service or package. Start each new client from it, or build a custom checklist for a one-off job.</p></li>
+      <li><h3>Quantities and variations</h3><p>Track items by size, type or package, each with its own color or spec and quantity. Totals count themselves.</p></li>
+      <li><h3>Steps and sub-steps</h3><p>Group related work under one step. The group checks itself when everything under it is done.</p></li>
+      <li><h3>Due dates and notes</h3><p>Set a deadline for each project and each step, and keep notes right where the work is.</p></li>
+      <li><h3>Printable job sheet</h3><p>A clean one-page summary of any project, ready to hand over or sign off.</p></li>
+      <li><h3>Excel export and backups</h3><p>Download your projects as a spreadsheet, or save a full backup file.</p></li>
     </ul>
   </div>
 </section>
 
 <section id="team">
   <div class="wrap">
-    <h2>Work on it as a team</h2>
-    <p class="intro">Two people or twenty: everyone in operations sees the same orders, live. When someone ticks a task on their phone, it shows up on everyone else's screen with their name on it.</p>
+    <h2>Set up your team in a minute</h2>
+    <p class="intro">Two people or twenty: everyone works from the same list. When someone ticks a step on their phone, it shows up on everyone's screen with their name on it.</p>
     <ol class="steps">
-      <li><h3>Sign in</h3><p>Open the app, tap <b>Account &amp; sync</b>, and create an account with your email. Your orders are now saved online.</p></li>
+      <li><h3>Sign in</h3><p>Open the app, tap <b>Account &amp; sync</b>, and create an account with your email. Your projects are now saved online.</p></li>
       <li><h3>Send the invite code</h3><p>The Account screen shows your team's code, like <span class="code">ABCD-2345</span>. Tap <b>Send invite</b> to share it in a message.</p></li>
-      <li><h3>Teammates join</h3><p>Each teammate signs in with their own email and enters the code under <b>Join a team</b>. That's it: same orders for everyone.</p></li>
+      <li><h3>Teammates join</h3><p>Each teammate signs in with their own email and enters the code under <b>Join a team</b>. Everyone now sees the same projects.</p></li>
     </ol>
-    <p class="team-note">Everyone keeps working even without internet. Changes are saved on the device and sent to the team as soon as it's back online. Two people can tick different tasks on the same order at the same time without overwriting each other.</p>
+    <p class="team-note">Two people can tick different steps on the same project at the same time without overwriting each other. Changes made offline are saved on the device and sent to the team when it's back online.</p>
   </div>
 </section>
 
@@ -220,21 +306,22 @@
     <div><h2>On every device</h2></div>
     <div class="devices">
       <div><h3>iPhone and iPad</h3><p>Open the app in Safari, tap Share, then <b>Add to Home Screen</b>. It gets its own icon and opens like an app.</p></div>
-      <div><h3>Windows PC</h3><p>Open it in Edge or Chrome and pin it, or install it from the address bar for its own window.</p></div>
-      <div><h3>Your data, your database</h3><p>Orders live in your own Firebase database, not in someone else's app. Back them up to a file anytime.</p></div>
-      <div><h3>Light and dark</h3><p>Switch themes for the office or the late-night print run.</p></div>
+      <div><h3>Windows PC and Mac</h3><p>Open it in Edge, Chrome or Safari. Install it from the address bar for its own window.</p></div>
+      <div><h3>Android</h3><p>Open it in Chrome and choose <b>Add to Home screen</b>.</p></div>
+      <div><h3>Light and dark</h3><p>Switch themes for the office or the late-night shift.</p></div>
     </div>
   </div>
 </section>
 
 <section class="end">
   <div class="wrap">
-    <h2>Start your first order.</h2>
+    <h2>Start with your next client.</h2>
+    <p>Set up your process once and run every project the same way.</p>
     <a class="btn primary" href="app.html">Open Ops Checklist</a>
   </div>
 </section>
 
-<footer><div class="wrap">Ops Checklist, a production tracker for custom T-shirt orders.</div></footer>
+<footer><div class="wrap">Ops Checklist tracks every client project, step by step, for your whole team.</div></footer>
 
 <script>
   const btn = document.getElementById('theme');
