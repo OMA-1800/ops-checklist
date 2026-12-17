@@ -204,6 +204,12 @@
   .dash-empty { color: var(--muted); padding: 16px; margin: 0; }
   .who-pick { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--muted); font-size: 13px; }
   .who-pick select { width: auto; min-width: 160px; }
+  .todo-add { display: grid; grid-template-columns: 1fr 150px 150px auto; gap: 8px; margin-top: 18px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+  .drow.daily { cursor: default; }
+  .drow.daily.isdone .t { text-decoration: line-through; color: var(--muted); }
+  .drow .dx { border: none; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 0 2px 0 8px; cursor: pointer; }
+  .drow .dx:hover { color: var(--danger); }
+  @media (max-width: 760px) { .todo-add { grid-template-columns: 1fr 1fr; } .todo-add #tdTitle { grid-column: 1 / -1; } .todo-add button { grid-column: 1 / -1; } }
   .item.flash { animation: flash 1.6s ease-out; }
   @keyframes flash { from { background: var(--accent-soft); } }
   .wrap { max-width: 880px; padding: 32px 40px 60px; }
@@ -827,7 +833,7 @@ const openItems = new Set(); // tasks whose empty Due / For / note fields are sh
 function load() {
   let s = null;
   try { const raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); } catch (e) { console.error(e); }
-  if (!s) return { version: 2, sizesAdded: true, templates: [TSHIRT_TEMPLATE()], orders: [], archive: [] };
+  if (!s) return { version: 2, sizesAdded: true, templates: [TSHIRT_TEMPLATE()], orders: [], archive: [], todos: [] };
   if (s.version !== 2) {
     // migrate v1 (single template + clients) to v2
     const templates = [TSHIRT_TEMPLATE()];
@@ -845,6 +851,7 @@ function load() {
   }
   s.orders.forEach(upgradeOrder);
   if (!Array.isArray(s.archive)) s.archive = [];
+  if (!Array.isArray(s.todos)) s.todos = [];
   return s;
 }
 // older orders kept sizes as item.qty = [{label, n}]; now each item has variations, each with a color and its own sizes
@@ -866,10 +873,10 @@ function persistLocal() {
 }
 // bridge for sync.js
 window.ops = {
-  get: () => ({ orders: state.orders, templates: state.templates }),
-  apply(orders, templates) {
+  get: () => ({ orders: state.orders, templates: state.templates, todos: state.todos }),
+  apply(orders, templates, todos) {
     orders.forEach(upgradeOrder);
-    state.orders = orders; state.templates = templates;
+    state.orders = orders; state.templates = templates; if (todos) state.todos = todos;
     sortState(); persistLocal(); fillDatalists(); scheduleRender(); renderTrash();
   },
   housekeep: () => housekeep(),
@@ -1051,7 +1058,7 @@ function counts() {
   const lateTasks = rows.filter(r => r.it.due && r.it.due < t).length;
   const dueToday = rows.filter(r => r.it.due === t).length;
   const lateOrders = state.orders.filter(o => !o.deletedAt && o.due && o.due < t && !isDone(o) && !paused(o)).length;
-  const mine = myName() ? rows.filter(r => same(r.it.assignee, myName())).length : 0;
+  const mine = myName() ? rows.filter(r => same(r.it.assignee, myName())).length + state.todos.filter(d => !d.done && same(d.who, myName())).length : 0;
   return { late: lateTasks + lateOrders, today: dueToday + state.orders.filter(o => !o.deletedAt && o.due === t && !isDone(o) && !paused(o)).length, mine };
 }
 function renderViewsNav() {
@@ -1149,29 +1156,63 @@ function renderCal() {
     <div class="dlist">${dayList.length ? dayList.map(dueRow).join('') : '<p class="dash-empty">Nothing is due on this day.</p>'}</div>
   </div>`;
 }
+// Daily tasks: jobs that belong to no order ("Clean the heat press"), for one person on one day
+const todoDate = d => d.date || '9999';
 function renderMine() {
-  const rows = taskRows(), people = [...new Set([myName(), ...Object.values(window.SYNC?.names || {}), ...rows.map(r => r.it.assignee)].map(x => (x || '').trim()).filter(Boolean))];
+  const rows = taskRows(), todos = state.todos;
+  const people = [...new Set([myName(), ...Object.values(window.SYNC?.names || {}), ...rows.map(r => r.it.assignee), ...todos.map(d => d.who)].map(x => (x || '').trim()).filter(Boolean))];
   if (!mineWho || !people.some(p => same(p, mineWho))) mineWho = people.find(p => same(p, myName())) || people[0] || '';
   const mine = rows.filter(r => mineWho && same(r.it.assignee, mineWho));
   const todo = mine.filter(r => !r.it.done).sort((a, b) => (a.it.due || '9999').localeCompare(b.it.due || '9999'));
-  const done = mine.length - todo.length;
+  const dl = todos.filter(d => mineWho && same(d.who, mineWho)), dTodo = dl.filter(d => !d.done).sort((a, b) => todoDate(a).localeCompare(todoDate(b)));
+  const dDone = dl.filter(d => d.done && (d.doneAt || '').slice(0, 10) === today());
+  const done = mine.length - todo.length + dl.length - dTodo.length;
   const byOrder = new Map(); todo.forEach(r => { if (!byOrder.has(r.o)) byOrder.set(r.o, []); byOrder.get(r.o).push(r); });
+  const canDel = d => canMoney() || same(d.by, myName());
+  const dRow = d => `<div class="drow mine daily ${d.done ? 'isdone' : ''}">
+      <input type="checkbox" data-dtoggle="${d.id}" ${d.done ? 'checked' : ''} aria-label="Mark ${esc(d.title)} done">
+      <div><div class="t">${esc(d.title)}</div><div class="m">${d.done ? `Done${d.doneBy ? ` by ${esc(d.doneBy)}` : ''}` : d.by && !same(d.by, mineWho) ? `From ${esc(d.by)}` : ''}</div></div>
+      <div class="when ${!d.done && d.date && d.date < today() ? 'late' : ''}">${d.date ? whenLabel(d.date) : 'Any day'}${canDel(d) ? ` <button class="dx" data-ddel="${d.id}" aria-label="Remove ${esc(d.title)}">×</button>` : ''}</div></div>`;
+  const pickWho = same(mineWho, myName()) || !mineWho ? (myName() || '') : mineWho;
   $('#main').innerHTML = `<div class="wrap dash">
     <div class="head"><div><h2>${same(mineWho, myName()) ? 'My tasks' : `Tasks for ${esc(mineWho || '…')}`}</h2>
-      <div class="sub"><span>${todo.length} to do</span>${done ? `<span>${done} done</span>` : ''}</div>
+      <div class="sub"><span>${todo.length + dTodo.length} to do</span>${done ? `<span>${done} done</span>` : ''}</div>
       ${people.length > 1 ? `<label class="who-pick">Show tasks for <select id="mineWho">${people.map(p => `<option ${same(p, mineWho) ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>` : ''}
     </div></div>
-    <h3>To do</h3>
+    <form class="todo-add" id="todoAdd" autocomplete="off">
+      <input id="tdTitle" type="text" maxlength="120" placeholder="Add a task, e.g. Clean the heat press" aria-label="Task">
+      <input id="tdWho" type="text" list="tdPeople" maxlength="40" placeholder="For" value="${esc(pickWho)}" aria-label="For">
+      <datalist id="tdPeople">${people.map(p => `<option value="${esc(p)}">`).join('')}</datalist>
+      <input id="tdDate" type="date" value="${today()}" aria-label="Day">
+      <button class="primary" type="submit">Add task</button>
+    </form>
+    <h3>Daily tasks <small>${dTodo.length || ''}</small></h3>
+    <div class="dlist">${dTodo.length || dDone.length ? dTodo.map(dRow).join('') + dDone.map(dRow).join('') : '<p class="dash-empty">No daily tasks. Add one above: what to do, for whom, and which day.</p>'}</div>
+    <h3>Order tasks <small>${todo.length || ''}</small></h3>
     <div class="dlist">${todo.length ? [...byOrder].map(([o, rs]) => `<div class="dgroup" data-open="${o.id}">${esc(o.client)}</div>` + rs.map(r => `
       <div class="drow mine" data-open="${o.id}" data-item="${r.it.id}">
         <input type="checkbox" data-mtoggle="${o.id}|${r.it.id}" aria-label="Mark ${esc(r.label)} done">
         <div><div class="t">${esc(r.label)}</div>${r.it.note ? `<div class="m">${esc(r.it.note)}</div>` : ''}</div>
         <div class="when ${r.it.due && r.it.due < today() ? 'late' : ''}">${r.it.due ? whenLabel(r.it.due) : ''}</div></div>`).join('')).join('')
-      : `<p class="dash-empty">${!people.length || !rows.some(r => r.it.assignee) ? 'No tasks are assigned yet. Open an order and type a name in the "For" box of a task to assign it.' : 'All done. Nothing left on this list.'}</p>`}</div>
+      : `<p class="dash-empty">${!rows.some(r => r.it.assignee) ? 'No order tasks are assigned yet. Open an order and type a name in the "For" box of a task to assign it.' : 'All done. Nothing left on this list.'}</p>`}</div>
   </div>`;
 }
+$('#main').addEventListener('submit', e => {
+  if (e.target.id !== 'todoAdd') return;
+  e.preventDefault();
+  const title = $('#tdTitle').value.trim(), who = $('#tdWho').value.trim();
+  if (!title) return $('#tdTitle').focus();
+  if (!who) { toast('Type who will do it'); return $('#tdWho').focus(); }
+  state.todos.push({ id: uid(), title, who, date: $('#tdDate').value || '', done: false, created: new Date().toISOString(), ...(myName() ? { by: myName() } : {}) });
+  save(); mineWho = who; renderMain(); renderViewsNav?.();
+  toast(`Task added for ${who}`); setTimeout(() => $('#tdTitle')?.focus(), 0);
+});
 $('#main').addEventListener('click', e => {
   if (order()) return; // the order page has its own handler
+  const dt = e.target.closest('[data-dtoggle]');
+  if (dt) { const d = state.todos.find(x => x.id === dt.dataset.dtoggle); if (d) { setDone(d, dt.checked); save(); if (dt.checked) toast(`Done: ${d.title}`); setTimeout(render, 350); } return; }
+  const dd = e.target.closest('[data-ddel]');
+  if (dd) { const d = state.todos.find(x => x.id === dd.dataset.ddel); if (d) { state.todos = state.todos.filter(x => x !== d); save(); render(); toast(`Removed: ${d.title}`); } return; }
   const cb = e.target.closest('[data-mtoggle]');
   if (cb) {
     const [oid, iid] = cb.dataset.mtoggle.split('|'), o = state.orders.find(x => x.id === oid), it = o?.items.find(x => x.id === iid);
@@ -1792,7 +1833,9 @@ function housekeep() {
   state.orders = state.orders.filter(o => { const gone = o.deletedAt && o.deletedAt < cutoff; if (gone && isOwnerOrSolo()) dropFiles(o.items); return !gone; });
   let archived = 0;
   state.orders.filter(o => !o.deletedAt && isDone(o) && (o.released.at || lastDone(o)) < cutoff).forEach(o => { archiveOrder(o); archived++; });
-  if (state.orders.length !== before || archived) { save(); render(); }
+  const oldDone = new Date(now - 14 * DAY).toISOString(), nTodos = state.todos.length;
+  state.todos = state.todos.filter(d => !(d.done && (d.doneAt || '') < oldDone));
+  if (state.orders.length !== before || archived || state.todos.length !== nTodos) { save(); render(); }
 }
 function renderTrash() {
   const bin = state.orders.filter(o => o.deletedAt).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
@@ -2320,7 +2363,7 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=18').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=19').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>

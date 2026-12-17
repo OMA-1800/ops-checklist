@@ -72,7 +72,7 @@ const stripMoney = o => { const c = plain(o); MONEY.forEach(k => delete c[k]); d
 
 // This device's data as records: id -> { k, d }
 function localItems() {
-  const { orders, templates } = O.get();
+  const { orders, templates, todos = [] } = O.get();
   const m = new Map(), put = (id, k, d) => m.set(id, { k, d: plain(d) });
   orders.forEach(o => {
     const { items, ...head } = o;
@@ -88,6 +88,7 @@ function localItems() {
     (items || []).forEach((it, i) => put('i_' + o.id + '_' + it.id, 'task', { ...it, order: o.id, pos: i }));
   });
   templates.forEach((t, i) => put('t_' + t.id, 'tpl', { ...t, pos: i }));
+  todos.forEach(d => put('d_' + d.id, 'todo', d)); // daily tasks, not part of an order
   return m;
 }
 function applyItems(items) {
@@ -113,7 +114,8 @@ function applyItems(items) {
   });
   const templates = all.filter(x => x.k === 'tpl').map(x => plain(x.d)).sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0))
     .map(({ pos, ...t }) => t);
-  O.apply(orders, templates);
+  const todos = all.filter(x => x.k === 'todo').map(x => plain(x.d));
+  O.apply(orders, templates, todos);
 }
 function saveBase() {
   try { localStorage.setItem(BASE_KEY, JSON.stringify({ shop: SY.shop, h: Object.fromEntries(base) })); } catch (e) {}
@@ -513,7 +515,7 @@ async function act(a, arg) {
     await F.updateDoc(F.doc(db, 'shops', left), { members: F.arrayRemove(u.uid), ['names.' + u.uid]: F.deleteField() });
     disconnect();
     localStorage.removeItem(SYNC_KEY); localStorage.removeItem(BASE_KEY);
-    O.apply([], O.get().templates); O.takeLocalArchive();
+    O.apply([], O.get().templates, []); O.takeLocalArchive();
     connect(await findOrCreateShop());
     O.toast('You left the team');
   });
