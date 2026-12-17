@@ -414,7 +414,7 @@
   summary { cursor: pointer; color: var(--accent); font-size: 13px; font-weight: 600; }
   details textarea { font-family: Consolas, var(--font); font-size: 13px; }
 
-  .toast { position: fixed; bottom: 20px; left: 50%; transform: translate(-50%, 10px); background: var(--tag); color: var(--tag-ink); padding: 10px 16px; border-radius: 10px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; font-weight: 500; box-shadow: var(--shadow); }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translate(-50%, 10px); background: var(--tag); color: var(--tag-ink); padding: 10px 16px; border-radius: 10px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; font-weight: 500; box-shadow: var(--shadow); width: max-content; max-width: min(520px, calc(100vw - 32px)); text-align: center; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
   @media (max-width: 760px) {
@@ -2318,7 +2318,7 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=15').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=16').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
