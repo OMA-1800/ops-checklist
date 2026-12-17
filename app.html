@@ -145,6 +145,17 @@
   .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   .pane main { flex: 1; }
   .mbar { display: none; }
+  .gear { margin-left: auto; flex: none; border: none; background: none; color: var(--muted); padding: 8px; border-radius: 10px; display: inline-grid; place-items: center; }
+  .gear:hover { color: var(--accent); background: var(--bg); }
+  .gear svg { width: 22px; height: 22px; }
+  .set-body { display: grid; gap: 18px; }
+  .set-g { display: grid; gap: 6px; }
+  .set-g h4 { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .set-g button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 10px 14px; }
+  .set-g button small { color: var(--muted); font-weight: 400; font-size: 12.5px; }
+  .set-g #btnTheme { flex-direction: row; align-items: center; gap: 8px; }
+  .set-g #btnTheme svg { width: 16px; height: 16px; }
+  .set-who { margin-top: 6px !important; }
   #btnBack[hidden] { display: none; }
   #btnBack[hidden] + #mbarTitle { color: var(--text); font-family: var(--font-display); font-size: 16px; padding-left: 6px; }
   main { overflow-y: auto; min-height: 0; }
@@ -397,6 +408,7 @@
     .app.on-main aside { display: none; }
     .app.on-main .pane { display: flex; }
     .mbar { display: flex; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); padding: 6px 10px; min-height: 48px; }
+    .mbar .gear { color: var(--muted); padding: 8px; }
     .mbar button { border: none; background: none; color: var(--accent); font-weight: 600; display: inline-flex; align-items: center; gap: 2px; padding: 8px 6px; font-size: 15px; }
     #mbarTitle { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
     main { overflow: visible; }
@@ -573,6 +585,7 @@
         <p>Production tracker for client orders</p>
         <p class="sync" id="syncStatus" hidden></p>
       </div>
+      <button class="gear" id="btnSettings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </div>
     <div class="side-tools">
       <button class="primary" id="btnAddOrder">+ New order</button>
@@ -589,15 +602,7 @@
       </div>
     </div>
     <div class="order-list" id="orderList"></div>
-    <div class="side-foot">
-      <button id="btnAccount" title="Sign in to keep your orders in your own online database">Account & sync</button>
-      <button id="btnArchive" title="Completed orders put away to keep the list short">Archive</button>
-      <button id="btnTrash" title="Deleted orders, kept for 30 days">Trash</button>
-      <button id="btnTemplate">Templates</button>
-      <button id="btnExportCsv" title="Download a CSV file that opens in Excel">Export to Excel</button>
-      <button id="btnBackup" title="Download a backup file of all orders and templates">Back up</button>
-      <button id="btnRestore" title="Load a backup file">Restore</button>
-      <button class="theme-btn" id="btnTheme"></button>
+    <div hidden>
       <input type="file" id="fileRestore" accept=".json" hidden>
       <input type="file" id="filePick" accept="image/*" multiple hidden>
     </div>
@@ -606,6 +611,7 @@
     <div class="mbar">
       <button id="btnBack" aria-label="Back to orders"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Orders</button>
       <span id="mbarTitle"></span>
+      <button class="gear" id="btnSettings2" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </div>
     <main id="main"></main>
   </section>
@@ -674,6 +680,25 @@
   </div>
 </dialog>
 
+<dialog id="dlgSettings">
+  <div class="dlg-head"><h3>Settings</h3><p class="set-who" id="setWho"></p></div>
+  <div class="dlg-body set-body">
+    <div class="set-g"><h4>Account</h4>
+      <button id="btnAccount"><b>Account &amp; sync</b><small>Sign in to share orders with your team, your phone and your other computers</small></button></div>
+    <div class="set-g"><h4>Orders</h4>
+      <button id="btnTemplate"><b>Templates</b><small>The checklists you pick from for a new order</small></button>
+      <button id="btnArchive"><b>Archive</b><small>Completed orders, put away to keep the list short</small></button>
+      <button id="btnTrash"><b>Trash</b><small>Deleted orders, kept for 30 days</small></button></div>
+    <div class="set-g"><h4>Your data</h4>
+      <button id="btnBackup"><b>Back up</b><small>Download one file with every order and template</small></button>
+      <button id="btnRestore"><b>Restore</b><small>Load a backup file. It replaces the orders here now.</small></button>
+      <button id="btnExportCsv"><b>Export to Excel</b><small>Download every task as a CSV file</small></button></div>
+    <div class="set-g"><h4>Look and receipts</h4>
+      <button id="btnTheme"></button>
+      <button id="btnBizName"><b>Business name</b><small id="bizNow"></small></button></div>
+  </div>
+  <div class="dlg-foot"><button id="setClose">Close</button></div>
+</dialog>
 <dialog id="dlgTrash">
   <div class="dlg-head"><h3>Trash</h3><p>Deleted orders stay here for 30 days, then they're removed for good.</p></div>
   <div class="dlg-body" id="trashBody"></div>
@@ -1700,7 +1725,7 @@ function renderTrash() {
       <div class="meta">Deleted ${fmtShort(o.deletedAt)}${o.deletedBy ? ` by ${esc(o.deletedBy)}` : ''}. Removed for good in ${left} day${left === 1 ? '' : 's'}.</div></div>
       <div class="acts"><button data-restore="${o.id}">Restore</button>${canPurge ? `<button class="danger" data-purge="${o.id}">Delete forever</button>` : ''}</div></div>`;
   }).join('') : '<p class="bin-empty">Trash is empty.</p>';
-  $('#btnTrash').textContent = bin.length ? `Trash (${bin.length})` : 'Trash';
+  $('#btnTrash').innerHTML = `<b>Trash${bin.length ? ` (${bin.length})` : ''}</b><small>Deleted orders, kept for 30 days</small>`;
 }
 $('#btnTrash').addEventListener('click', () => { renderTrash(); $('#dlgTrash').showModal(); });
 $('#trashClose').addEventListener('click', () => $('#dlgTrash').close());
@@ -2133,12 +2158,31 @@ render(); if (!localStorage.getItem('opsChecklist.sync')) housekeep();
 // Hosted version (GitHub Pages): sign-in and sync through Firebase, installable, works offline.
 const HOSTED = /^https?:$/.test(location.protocol);
 $('#accClose').addEventListener('click', () => $('#dlgAccount').close());
+function openSettings() {
+  const st = $('#syncStatus');
+  $('#setWho').textContent = !st.hidden && st.textContent ? `${st.textContent}${myName() ? `, signed in as ${myName()}` : ''}` : 'Not signed in. Orders are saved on this device only.';
+  $('#bizNow').textContent = localStorage.getItem(BIZ_KEY) ? `${localStorage.getItem(BIZ_KEY)}, shown on receipts and quotations` : 'Shown at the top of receipts and quotations';
+  if (!$('#dlgSettings').open) $('#dlgSettings').showModal();
+}
+$('#btnSettings').addEventListener('click', openSettings);
+$('#btnSettings2').addEventListener('click', openSettings);
+$('#setClose').addEventListener('click', () => $('#dlgSettings').close());
+// buttons that open another window or a file close Settings first
+$('#dlgSettings').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b && ['btnAccount', 'btnTemplate', 'btnArchive', 'btnTrash', 'btnBackup', 'btnRestore', 'btnExportCsv'].includes(b.id)) $('#dlgSettings').close();
+}, true);
+$('#btnBizName').addEventListener('click', async () => {
+  const name = await askText('Business name', 'Shown at the top of receipts and quotations. Saved on this device.', localStorage.getItem(BIZ_KEY) || '', 'Save', 'Enter your business name');
+  if (name == null) return;
+  localStorage.setItem(BIZ_KEY, name); openSettings(); toast('Business name saved');
+});
 $('#btnAccount').addEventListener('click', () => {
   if (window.openAccount) return window.openAccount();
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=11').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=12').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
