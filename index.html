@@ -191,6 +191,7 @@
   .crew-box h2 { margin: 0 0 8px; font-size: clamp(24px, 3vw, 30px); }
   .crew-box ol { margin: 0; padding-left: 20px; color: var(--muted); display: grid; gap: 4px; }
   .crew-box ol b { color: var(--text); }
+  .crew-box + .crew-box { margin-top: 16px; }
   /* mission complete preview */
   .mc-demo { margin-top: 34px; padding: 26px 16px; text-align: center; background: linear-gradient(90deg, transparent, rgba(10,6,20,.92) 14%, rgba(10,6,20,.92) 86%, transparent);
     border-top: 2px solid; border-bottom: 2px solid; border-image: linear-gradient(90deg, transparent, #FF2E88 25%, #FFAE45 75%, transparent) 1; }
@@ -272,9 +273,16 @@
   <div class="crew-box">
     <div>
       <h2>Joining a crew?</h2>
-      <ol><li>Tap <b>I have an invite code</b> and create your account with your own email.</li><li>Type <b>your name</b>, then the <b>invite code</b> your boss gave you.</li><li>Open <b>My tasks</b>: your missions for the day are there.</li></ol>
+      <ol><li>Tap <b>Join your crew</b>, choose <b>I'm new</b>, and create your account with your own email.</li><li>Type <b>your name</b>, then the <b>invite code</b> your boss gave you.</li><li>Open <b>My tasks</b>: your missions for the day are there.</li></ol>
     </div>
     <a class="btn primary" href="app.html?join">Join your crew</a>
+  </div>
+  <div class="crew-box">
+    <div>
+      <h2>Running your own shop?</h2>
+      <ol><li>Tap <b>Start my own team</b> and create your account with your own email.</li><li>Type <b>your name</b> and your <b>shop's name</b>. You are the owner.</li><li>Send your crew the <b>invite code</b> the app gives you. Your orders stay separate from other teams.</li></ol>
+    </div>
+    <a class="btn" href="app.html?boss">Start my own team</a>
   </div>
   <div class="mc-demo" aria-label="What finishing a mission looks like"><div class="big">Mission complete</div><div class="what">Press 120 shirts</div><div class="rep">Respect earned</div></div>
 </div></div>

@@ -281,6 +281,10 @@
   .join-card ol { margin: 0 0 14px; padding-left: 20px; color: var(--muted); font-size: 13.5px; display: grid; gap: 6px; }
   .join-card ol b { color: var(--text); }
   .join-card .ta-go { width: 100%; justify-content: center; margin: 0; }
+  .join-boss { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
+  .join-boss h3 { margin-top: 10px; }
+  .join-boss p { margin: 0 0 12px; color: var(--muted); font-size: 13.5px; }
+  .join-boss-go { width: 100%; padding: 11px; border-radius: 10px; border: 1.5px solid var(--accent); background: transparent; color: var(--text); font-weight: 700; font-size: 14.5px; cursor: pointer; }
   .join-solo { display: block; margin: 12px auto 0; background: none; border: 0; color: var(--muted); font-size: 12.5px; text-decoration: underline; cursor: pointer; }
   .todo-add { position: relative; display: grid; gap: 12px; margin-top: 18px; padding: 16px 18px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
   .todo-add::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, #FF2E88, #FF5B6E 50%, #FFAE45); }
@@ -645,6 +649,7 @@
   .join-first { margin: 14px 0 6px; padding: 14px; border: 1.5px solid var(--accent); border-radius: 12px; background: var(--accent-soft); }
   .join-first #syCode { font-size: 17px; letter-spacing: .08em; text-transform: uppercase; }
   .acc-own { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .boss-first { margin-bottom: 4px; }
   .acc-own summary { cursor: pointer; color: var(--muted); font-size: 13.5px; font-weight: 600; padding: 4px 0; }
   .acc-own[open] summary { color: var(--text); }
   .auth-show { display: flex; align-items: center; gap: 8px; margin: -2px 0 12px; font-size: 13px; color: var(--muted); cursor: pointer; }
@@ -1580,12 +1585,19 @@ function checkAllClear(who) { // that person has nothing left for today: one mor
 const joinCard = () => `<div class="join-card">
   <span class="ta-tag">Join your crew</span>
   <h3>Got an invite code from your boss?</h3>
-  <ol><li>Tap the button, choose <b>I'm new</b>, and make your account with your own email.</li><li>Type <b>your name</b> so the team knows who did what.</li><li>Enter the <b>invite code</b> under "Join a team".</li></ol>
+  <ol><li>Tap the button, choose <b>I'm new</b>, and make your account with your own email.</li><li>Type <b>your name</b> so the team knows who did what.</li><li>Enter the <b>invite code</b> under "Join your crew".</li></ol>
   <button class="ta-go" type="button" data-joinnow><span>Sign in and join</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
-  <button class="join-solo" type="button" data-solo>No code? Start my own list on this device</button>
+  <div class="join-boss">
+    <span class="ta-tag">Run your own shop?</span>
+    <h3>Start your own team</h3>
+    <p>Make your account, name your shop, and you get your own invite code for your crew. Your orders stay separate from other teams.</p>
+    <button class="join-boss-go" type="button" data-bossnow>Start my own team</button>
+  </div>
+  <button class="join-solo" type="button" data-solo>No account? Use it on this device only</button>
 </div>`;
 document.addEventListener('click', e => {
-  if (e.target.closest('[data-joinnow]')) return $('#btnAccount').click();
+  if (e.target.closest('[data-joinnow]')) { localStorage.removeItem('opsChecklist.wantBoss'); return $('#btnAccount').click(); }
+  if (e.target.closest('[data-bossnow]')) { localStorage.setItem('opsChecklist.wantBoss', '1'); return $('#btnAccount').click(); }
   if (e.target.closest('[data-solo]')) { localStorage.setItem('opsChecklist.solo', '1'); renderList(); }
 });
 function missionBanner(kind, title, note) {
@@ -2799,9 +2811,10 @@ $('#btnAccount').addEventListener('click', () => {
   if (window.openAccount) return window.openAccount();
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
-if (/[?&]join\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
+if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
+if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=29').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=30').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];

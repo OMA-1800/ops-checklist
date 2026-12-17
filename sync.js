@@ -472,7 +472,8 @@ async function act(a, arg) {
     const { F, db } = fb;
     await F.updateDoc(F.doc(db, 'shops', SY.shop), { title: team.slice(0, 40) });
     SY.title = team.slice(0, 40); O.refresh();
-    O.toast('Team name saved');
+    const first = localStorage.getItem('opsChecklist.wantBoss'); localStorage.removeItem('opsChecklist.wantBoss');
+    O.toast(first ? 'Team ready. Send your crew the invite code.' : 'Team name saved');
   });
   if (a === 'join') return run(async () => {
     const c = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -558,7 +559,7 @@ function card() {
     const isNew = SY.authMode === 'new', em = esc(SY.draftEmail || '');
     return `
     <div class="auth-tabs" role="tablist"><button type="button" role="tab" aria-selected="${isNew}" class="${isNew ? 'on' : ''}" data-sync="mode-new">I'm new</button><button type="button" role="tab" aria-selected="${!isNew}" class="${isNew ? '' : 'on'}" data-sync="mode-in">I have an account</button></div>
-    ${isNew ? `<ol class="auth-steps"><li class="on"><b>1</b>Create your account</li><li><b>2</b>Your name</li><li><b>3</b>Invite code</li></ol>
+    ${isNew ? `<ol class="auth-steps"><li class="on"><b>1</b>Create your account</li><li><b>2</b>Your name</li><li><b>3</b>${localStorage.getItem('opsChecklist.wantBoss') ? 'Name your team' : 'Invite code'}</li></ol>
     <p class="hint">Use your own email and create a password. It takes 10 seconds.</p>`
     : '<p class="hint">Welcome back. Sign in with the email and password you used before.</p>'}
     <form id="syAuthForm" autocomplete="on">
@@ -584,6 +585,18 @@ function card() {
       <input type="text" id="syCode" maxlength="9" autocapitalize="characters" autocomplete="off" placeholder="${alone ? 'ABCD-2345' : 'Invite code, e.g. ABCD-2345'}" aria-label="Invite code">
       <button class="${alone ? 'primary' : ''}" ${busy}>Join</button>
     </form>`;
+  const wantBoss = alone && localStorage.getItem('opsChecklist.wantBoss');
+  const teamBlock = `    <h4 class="acc-h">Your team${SY.title ? `: ${esc(SY.title)}` : ''}</h4>
+    ${iOwn ? `<form class="acc-inline" id="syTeamForm">
+      <label class="field" style="margin:0;flex:1"><span>Team name (teammates see "Welcome to …" when they join)</span><input type="text" id="syTeam" maxlength="40" value="${esc(SY.title || '')}" placeholder="e.g. JM Prints"></label>
+      <button class="${wantBoss ? 'primary' : ''}" ${busy}>Save</button>
+    </form>` : ''}
+    <ul class="acc-team">${team || '<li class="hint">Loading…</li>'}</ul>
+    <p class="hint">Owners see everything. Staff see orders, sizes and tasks, but not prices, payments or balances; they can still record a payment.${iOwn ? ' New teammates join as staff.' : ''}</p>
+    <h4 class="acc-h">Invite a teammate</h4>
+    <div class="acc-code">${SY.code ? showCode(SY.code) : '…'}</div>
+    <p class="hint">Your teammate opens the app, signs in with their own email, and enters this code under "Join a team".</p>
+    <div class="acc-row"><button data-sync="share" ${SY.code ? '' : 'disabled'}>Send invite</button>${iOwn ? `<button class="ghost" data-sync="newcode" ${busy}>Make a new code</button>` : ''}</div>`;
   return `
     <p style="margin:0 0 4px">Signed in as <b>${esc(SY.user.email)}</b></p>
     <p class="hint" style="margin-top:0">${status}</p>
@@ -591,7 +604,17 @@ function card() {
       <label class="field" style="margin:0;flex:1"><span>Your name (shows on tasks you tick)</span><input type="text" id="syName" maxlength="40" value="${esc(SY.names[SY.user.uid] || '')}" placeholder="${esc(defaultName(SY.user))}"></label>
       <button ${busy}>Save</button>
     </form>
-    ${SY.shop ? (alone ? `
+    ${SY.shop ? (wantBoss ? `
+    <div class="join-first boss-first">
+      <ol class="auth-steps"><li class="ok"><b>✓</b>Account</li><li class="${SY.names[SY.user.uid] ? 'ok' : ''}"><b>${SY.names[SY.user.uid] ? '✓' : '2'}</b>Your name</li><li class="on"><b>3</b>Team name</li><li><b>4</b>Invite your crew</li></ol>
+      <h4 class="acc-h" style="margin-top:6px">Start your own team</h4>
+      <p class="hint" style="margin-top:0">You are the owner. Your orders, staff and prices stay separate from every other team. Name your shop, then send your crew the invite code.</p>
+    </div>
+    ${teamBlock}
+    <details class="acc-own"><summary>Have an invite code instead? Join a crew</summary>
+      <p class="hint" style="margin-top:6px">Joining moves you into that team as staff.</p>
+      ${joinForm}
+    </details>` : alone ? `
     <div class="join-first">
       <ol class="auth-steps"><li class="ok"><b>✓</b>Account</li><li class="${SY.names[SY.user.uid] ? 'ok' : ''}"><b>${SY.names[SY.user.uid] ? '✓' : '2'}</b>Your name</li><li class="on"><b>3</b>Invite code</li></ol>
       <h4 class="acc-h" style="margin-top:6px">Join your crew</h4>
@@ -599,29 +622,10 @@ function card() {
       ${joinForm}
     </div>
     <details class="acc-own"><summary>No code? I'm the boss: set up my own team</summary>
-    <h4 class="acc-h">Your team${SY.title ? `: ${esc(SY.title)}` : ''}</h4>
-    ${iOwn ? `<form class="acc-inline" id="syTeamForm">
-      <label class="field" style="margin:0;flex:1"><span>Team name (teammates see "Welcome to …" when they join)</span><input type="text" id="syTeam" maxlength="40" value="${esc(SY.title || '')}" placeholder="e.g. Billagroso"></label>
-      <button ${busy}>Save</button>
-    </form>` : ''}
-    <ul class="acc-team">${team || '<li class="hint">Loading…</li>'}</ul>
-    <p class="hint">Owners see everything. Staff see orders, sizes and tasks, but not prices, payments or balances; they can still record a payment.${iOwn ? ' New teammates join as staff.' : ''}</p>
-    <h4 class="acc-h">Invite a teammate</h4>
-    <div class="acc-code">${SY.code ? showCode(SY.code) : '…'}</div>
-    <p class="hint">Your teammate opens the app, signs in with their own email, and enters this code under "Join a team".</p>
-    <div class="acc-row"><button data-sync="share" ${SY.code ? '' : 'disabled'}>Send invite</button>${iOwn ? `<button class="ghost" data-sync="newcode" ${busy}>Make a new code</button>` : ''}</div>
+    <p class="hint" style="margin-top:6px">Running your own shop? This account becomes the owner of a new team, with its own orders, staff and invite code. Nobody from other teams can see it.</p>
+${teamBlock}
     </details>` : `
-    <h4 class="acc-h">Your team${SY.title ? `: ${esc(SY.title)}` : ''}</h4>
-    ${iOwn ? `<form class="acc-inline" id="syTeamForm">
-      <label class="field" style="margin:0;flex:1"><span>Team name (teammates see "Welcome to …" when they join)</span><input type="text" id="syTeam" maxlength="40" value="${esc(SY.title || '')}" placeholder="e.g. Billagroso"></label>
-      <button ${busy}>Save</button>
-    </form>` : ''}
-    <ul class="acc-team">${team || '<li class="hint">Loading…</li>'}</ul>
-    <p class="hint">Owners see everything. Staff see orders, sizes and tasks, but not prices, payments or balances; they can still record a payment.${iOwn ? ' New teammates join as staff.' : ''}</p>
-    <h4 class="acc-h">Invite a teammate</h4>
-    <div class="acc-code">${SY.code ? showCode(SY.code) : '…'}</div>
-    <p class="hint">Your teammate opens the app, signs in with their own email, and enters this code under "Join a team".</p>
-    <div class="acc-row"><button data-sync="share" ${SY.code ? '' : 'disabled'}>Send invite</button>${iOwn ? `<button class="ghost" data-sync="newcode" ${busy}>Make a new code</button>` : ''}</div>
+    ${teamBlock}
     <h4 class="acc-h">Join a team</h4>
     ${joinForm}`) : ''}
     ${SY.shop && !iOwn && SY.owner ? `<button class="ghost del" data-sync="leave" ${busy} style="margin-top:14px;display:block">Leave this team</button>` : ''}
