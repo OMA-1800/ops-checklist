@@ -247,6 +247,16 @@
   .who-pick select { width: auto; min-width: 160px; }
   .todo-add { display: grid; grid-template-columns: 1fr 150px 150px auto; gap: 8px; margin-top: 18px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
   .drow.daily { cursor: default; }
+  .ask-chip { display: inline-block; font-size: 11.5px; font-weight: 700; color: #8A5A00; background: #FFE9B8; border-radius: 999px; padding: 1px 8px; }
+  [data-theme="dark"] .ask-chip, [data-theme="neon"] .ask-chip { color: #FFD27A; background: rgba(255,174,69,.16); }
+  input[type="checkbox"].asking { accent-color: #E8A317; opacity: .75; }
+  .ok-h { color: #B87400; }
+  [data-theme="dark"] .ok-h, [data-theme="neon"] .ok-h { color: #FFC25C; }
+  .ok-list { border-color: #E8A317; }
+  .drow.okrow { cursor: default; }
+  .ok-acts { display: flex; gap: 6px; }
+  .mini.ok-btn { background: var(--ok); color: #fff; border-color: var(--ok); }
+  [data-theme="neon"] .mini.ok-btn { color: #06202A; }
   .drow.daily.isdone .t { text-decoration: line-through; color: var(--muted); }
   .drow .dx { border: none; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 0 2px 0 8px; cursor: pointer; }
   .drow .dx:hover { color: var(--danger); }
@@ -1138,7 +1148,8 @@ function counts() {
   const lateTasks = rows.filter(r => r.it.due && r.it.due < t).length;
   const dueToday = rows.filter(r => r.it.due === t).length;
   const lateOrders = state.orders.filter(o => !o.deletedAt && o.due && o.due < t && !isDone(o) && !paused(o)).length;
-  const mine = myName() ? rows.filter(r => same(r.it.assignee, myName())).length + state.todos.filter(d => !d.done && same(d.who, myName())).length : 0;
+  const mine = (myName() ? rows.filter(r => !r.it.ask && same(r.it.assignee, myName())).length + state.todos.filter(d => !d.done && !d.ask && same(d.who, myName())).length : 0)
+    + (window.SYNC?.shop && canMoney() ? asks().length : 0);
   return { late: lateTasks + lateOrders, today: dueToday + state.orders.filter(o => !o.deletedAt && o.due === t && !isDone(o) && !paused(o)).length, mine };
 }
 function renderViewsNav() {
@@ -1249,9 +1260,10 @@ function renderMine() {
   const done = mine.length - todo.length + dl.length - dTodo.length;
   const byOrder = new Map(); todo.forEach(r => { if (!byOrder.has(r.o)) byOrder.set(r.o, []); byOrder.get(r.o).push(r); });
   const canDel = d => canMoney() || same(d.by, myName());
+  const okList = window.SYNC?.shop && canMoney() ? asks() : [];
   const dRow = d => `<div class="drow mine daily ${d.done ? 'isdone' : ''}">
-      <input type="checkbox" data-dtoggle="${d.id}" ${d.done ? 'checked' : ''} aria-label="Mark ${esc(d.title)} done">
-      <div><div class="t">${esc(d.title)}</div><div class="m">${d.done ? `Done${d.doneBy ? ` by ${esc(d.doneBy)}` : ''}` : d.by && !same(d.by, mineWho) ? `From ${esc(d.by)}` : ''}</div></div>
+      <input type="checkbox" class="${d.ask && !d.done ? 'asking' : ''}" data-dtoggle="${d.id}" ${d.done || d.ask ? 'checked' : ''} aria-label="Mark ${esc(d.title)} done">
+      <div><div class="t">${esc(d.title)}</div><div class="m">${d.done ? doneText(d) : d.ask ? askChip(d) : d.by && !same(d.by, mineWho) ? `From ${esc(d.by)}` : ''}</div></div>
       <div class="when ${!d.done && d.date && d.date < today() ? 'late' : ''}">${d.date ? whenLabel(d.date) : 'Any day'}${canDel(d) ? ` <button class="dx" data-ddel="${d.id}" aria-label="Remove ${esc(d.title)}">×</button>` : ''}</div></div>`;
   const pickWho = same(mineWho, myName()) || !mineWho ? (myName() || '') : mineWho;
   $('#main').innerHTML = `<div class="wrap dash">
@@ -1268,13 +1280,17 @@ function renderMine() {
       <input id="tdDate" type="date" value="${today()}" aria-label="Day">
       <button class="primary" type="submit">Add task</button>
     </form>
+    ${okList.length ? `<h3 class="ok-h">Waiting for your approval <small>${okList.length}</small></h3>
+    <div class="dlist ok-list">${okList.map(a => `<div class="drow okrow">
+      <div><div class="t">${esc(a.title)}</div><div class="m">${esc(a.it.ask.by || 'Staff')} says it's done, ${esc(a.sub)}${a.it.ask.at ? `, ${fmtShort(a.it.ask.at)}` : ''}</div></div>
+      <div class="ok-acts"><button class="mini ok-btn" data-approve="${a.kind}|${a.kind === 'd' ? a.it.id : a.o.id}|${a.it.id}">Approve</button><button class="mini" data-approve="${a.kind}|${a.kind === 'd' ? a.it.id : a.o.id}|${a.it.id}" data-no="1">Send back</button></div></div>`).join('')}</div>` : ''}
     <h3>Daily tasks <small>${dTodo.length || ''}</small></h3>
     <div class="dlist">${dTodo.length || dDone.length ? dTodo.map(dRow).join('') + dDone.map(dRow).join('') : '<p class="dash-empty">No daily tasks. Add one above: what to do, for whom, and which day.</p>'}</div>
     <h3>Order tasks <small>${todo.length || ''}</small></h3>
     <div class="dlist">${todo.length ? [...byOrder].map(([o, rs]) => `<div class="dgroup" data-open="${o.id}">${esc(o.client)}</div>` + rs.map(r => `
       <div class="drow mine" data-open="${o.id}" data-item="${r.it.id}">
-        <input type="checkbox" data-mtoggle="${o.id}|${r.it.id}" aria-label="Mark ${esc(r.label)} done">
-        <div><div class="t">${esc(r.label)}</div>${r.it.note ? `<div class="m">${esc(r.it.note)}</div>` : ''}</div>
+        <input type="checkbox" class="${r.it.ask ? 'asking' : ''}" data-mtoggle="${o.id}|${r.it.id}" ${r.it.ask ? 'checked' : ''} aria-label="Mark ${esc(r.label)} done">
+        <div><div class="t">${esc(r.label)}</div>${r.it.ask || r.it.note ? `<div class="m">${askChip(r.it)}${r.it.ask && r.it.note ? ' ' : ''}${esc(r.it.note || '')}</div>` : ''}</div>
         <div class="when ${r.it.due && r.it.due < today() ? 'late' : ''}">${r.it.due ? whenLabel(r.it.due) : ''}</div></div>`).join('')).join('')
       : `<p class="dash-empty">${!rows.some(r => r.it.assignee) ? 'No order tasks are assigned yet. Open an order and type a name in the "For" box of a task to assign it.' : 'All done. Nothing left on this list.'}</p>`}</div>
   </div>`;
@@ -1293,13 +1309,16 @@ $('#main').addEventListener('click', e => {
   if (order()) return; // the order page has its own handler
   if (e.target.closest('#btnMissions')) return printMissions(mineWho, $('#mpDay').value || today());
   const dt = e.target.closest('[data-dtoggle]');
-  if (dt) { const d = state.todos.find(x => x.id === dt.dataset.dtoggle); if (d) { setDone(d, dt.checked); save(); if (dt.checked) toast(`Done: ${d.title}`); setTimeout(render, 350); } return; }
+  if (dt) { const d = state.todos.find(x => x.id === dt.dataset.dtoggle); if (d) { const m = tick(d, dt.checked); if (m === null) { dt.checked = true; return toast('Only an owner can undo a done task'); } save(); toast(m); setTimeout(render, 350); } return; }
+  const ap = e.target.closest('[data-approve]');
+  if (ap) { const [k, a, b] = ap.dataset.approve.split('|'), it = k === 'd' ? state.todos.find(x => x.id === a) : state.orders.find(x => x.id === a)?.items.find(x => x.id === b);
+    if (it) { const t = it.title; if (ap.dataset.no) { const who = it.ask?.by; delete it.ask; toast(`Sent back to ${who || 'staff'}: ${t}`); } else { approve(it); toast(`Approved: ${t}`); } save(); render(); } return; }
   const dd = e.target.closest('[data-ddel]');
   if (dd) { const d = state.todos.find(x => x.id === dd.dataset.ddel); if (d) { state.todos = state.todos.filter(x => x !== d); save(); render(); toast(`Removed: ${d.title}`); } return; }
   const cb = e.target.closest('[data-mtoggle]');
   if (cb) {
     const [oid, iid] = cb.dataset.mtoggle.split('|'), o = state.orders.find(x => x.id === oid), it = o?.items.find(x => x.id === iid);
-    if (it) { setDone(it, cb.checked); save(); toast(`Done: ${it.title}`); setTimeout(render, 350); }
+    if (it) { const m = tick(it, cb.checked); if (m === null) { cb.checked = true; return toast('Only an owner can undo a done task'); } save(); toast(m); setTimeout(render, 350); }
     return;
   }
   const cd = e.target.closest('[data-calday]'); if (cd) { calDay = cd.dataset.calday; return renderCal(); }
@@ -1313,6 +1332,31 @@ function setDone(it, done) {
   it.done = done; it.doneAt = done ? new Date().toISOString() : null;
   const by = done && myName(); // who ticked it, when signed in to a team
   if (by) it.doneBy = by; else delete it.doneBy;
+  if (!done) delete it.okBy;
+}
+// Staff tick = ask the owner. Only an owner (or someone with no team) marks a task done.
+function tick(it, checked) {
+  if (checked) {
+    if (canMoney()) { approve(it); return `Done: ${it.title}`; }
+    it.ask = { by: myName() || 'Staff', at: new Date().toISOString() };
+    return `Sent to the owner for approval: ${it.title}`;
+  }
+  if (it.ask && !it.done) { const who = it.ask.by; delete it.ask; return canMoney() && !same(who, myName()) ? `Sent back to ${who}: ${it.title}` : `Approval request cancelled: ${it.title}`; }
+  if (it.done && !canMoney()) return null; // staff can't undo a done task
+  setDone(it, false); return `Not done: ${it.title}`;
+}
+function approve(it) {
+  const who = it.ask?.by;
+  setDone(it, true);
+  if (who) { it.doneBy = who; if (myName() && !same(who, myName())) it.okBy = myName(); }
+  delete it.ask;
+}
+const askChip = it => it.ask && !it.done ? `<span class="ask-chip">Waiting for approval${it.ask.by ? `, ${esc(it.ask.by)}` : ''}</span>` : '';
+const doneText = it => `Done${it.doneBy ? ` by ${esc(it.doneBy)}` : ''}${it.okBy ? `, approved by ${esc(it.okBy)}` : ''}`;
+function asks() { // everything waiting for an owner's OK
+  const out = taskRows().filter(r => r.it.ask && !r.it.done).map(r => ({ kind: 'o', o: r.o, it: r.it, title: r.label, sub: r.o.client }));
+  state.todos.filter(d => d.ask && !d.done).forEach(d => out.push({ kind: 'd', it: d, title: d.title, sub: 'Daily task' }));
+  return out.sort((a, b) => (a.it.ask.at || '').localeCompare(b.it.ask.at || ''));
 }
 
 // ---- rendering ----
@@ -1368,12 +1412,13 @@ function renderMain() {
     }
     const late = !done && it.due && it.due < t;
     return `<div class="item ${done ? 'done' : ''} ${it.level ? 'sub' : ''} ${group ? 'group' : ''} ${openItems.has(it.id) ? 'open' : ''}" data-id="${it.id}">
-      <input type="checkbox" class="check" data-act="toggle" aria-label="${esc(it.title)}" ${done ? 'checked' : ''} ${group ? 'disabled title="Checks itself when every sub-task is done"' : ''}>
+      <input type="checkbox" class="check ${!group && it.ask && !done ? 'asking' : ''}" data-act="toggle" aria-label="${esc(it.title)}" ${done || (!group && it.ask) ? 'checked' : ''} ${group ? 'disabled title="Checks itself when every sub-task is done"' : ''}>
       <div>
         <div class="title">${esc(it.title)}</div>
         <div class="meta">
           ${extra}
-          ${!group && it.done ? `<span class="doneat">Done ${fmtShort(it.doneAt)}${it.doneBy ? ` by ${esc(it.doneBy)}` : ''}</span>` : ''}
+          ${!group && it.done ? `<span class="doneat">Done ${fmtShort(it.doneAt)}${it.doneBy ? ` by ${esc(it.doneBy)}` : ''}${it.okBy ? `, approved by ${esc(it.okBy)}` : ''}</span>` : ''}
+          ${!group ? askChip(it) : ''}${!group && it.ask && !it.done && canMoney() ? '<button class="mini ok-btn" data-act="approve">Approve</button><button class="mini" data-act="sendback">Send back</button>' : ''}
           ${it.due ? `<label>Due <input type="date" data-act="due" value="${esc(it.due)}"></label>` : '<span class="unset"><button class="mini" data-act="duepick">+ Due date</button><input type="date" data-act="due" value="" hidden aria-label="Due date"></span>'}
           <label class="${it.assignee ? '' : 'unset'}" ${group ? 'title="Gives every unfinished sub-task to this person"' : ''}>For <input type="text" class="who" list="dlPeople" data-act="who" value="${esc(it.assignee || '')}" placeholder="${group ? 'All sub-tasks' : 'Anyone'}" autocomplete="off"></label>
           ${late ? '<span class="late">Overdue</span>' : ''}
@@ -1537,7 +1582,7 @@ function duplicateOrder(o) {
   ['deletedAt', 'deletedBy', 'archivedAt', 'price', 'payments', 'no', 'prio', 'status', 'statusAt', 'released', 'addr', 'track'].forEach(k => delete c[k]);
   c.items = c.items.map(it => {
     const n = { ...it, id: uid(), done: false, doneAt: null };
-    ['doneBy', 'files', 'due', 'assignee'].forEach(k => delete n[k]);
+    ['doneBy', 'okBy', 'ask', 'files', 'due', 'assignee'].forEach(k => delete n[k]);
     if (n.variants) n.variants = n.variants.map(v => ({ ...v, id: uid() }));
     return n;
   });
@@ -1839,10 +1884,10 @@ const MS_ART = `<svg class="ms-art" viewBox="0 0 120 64" fill="none" stroke="#00
   <path d="M103 58c-1-12 0-24-5-36"/><path d="M98 22c-6-6-14-6-20-1 7-1 13 1 20 1z"/><path d="M98 22c3-8 10-11 18-10-6 2-11 5-18 10z"/>
   <path d="M98 22c-8 0-14 4-17 11 5-4 11-7 17-11z"/><path d="M98 22c7-2 14 1 18 7-6-3-12-5-18-7z"/><path d="M98 22c1-7-2-13-7-16 2 6 4 11 7 16z"/></svg>`;
 function missionsOf(who, day) {
-  const daily = state.todos.filter(d => !d.done && same(d.who, who) && (!d.date || d.date <= day))
+  const daily = state.todos.filter(d => !d.done && !d.ask && same(d.who, who) && (!d.date || d.date <= day))
     .sort((a, b) => todoDate(a).localeCompare(todoDate(b)))
     .map(d => ({ title: d.title, sub: d.date && d.date < day ? `Left over from ${fmtDate(d.date)}` : '', late: d.date && d.date < day }));
-  const orders = taskRows().filter(r => !r.it.done && same(r.it.assignee, who) && !isDone(r.o) && !paused(r.o) && (!r.it.due || r.it.due <= day))
+  const orders = taskRows().filter(r => !r.it.done && !r.it.ask && same(r.it.assignee, who) && !isDone(r.o) && !paused(r.o) && (!r.it.due || r.it.due <= day))
     .sort((a, b) => (a.o.prio || 1e6) - (b.o.prio || 1e6) || (a.it.due || '9999').localeCompare(b.it.due || '9999'))
     .map(r => ({ title: r.label, sub: [`${r.o.client}${r.o.no ? ` (${jo(r.o)})` : ''}`, hasQty(r.o) ? `${orderPcs(r.o)} pcs` : '', r.it.due ? `due ${fmtDate(r.it.due)}` : '', r.it.note || ''].filter(Boolean).join(', '), late: r.it.due && r.it.due < day }));
   return [...daily, ...orders];
@@ -2189,7 +2234,9 @@ $('#main').addEventListener('click', e => {
   const row = e.target.closest('.item'); if (!row) return;
   const items = o.items, idx = items.findIndex(i => i.id === row.dataset.id), it = items[idx];
   const act = e.target.closest('[data-act]')?.dataset.act;
-  if (act === 'toggle') { setDone(it, e.target.checked); save(); render(); }
+  if (act === 'toggle') { const m = tick(it, e.target.checked); if (m === null) { e.target.checked = true; return toast('Only an owner can undo a done task'); } save(); render(); if (it.ask || /^Sent/.test(m)) toast(m); }
+  if (act === 'approve') { approve(it); save(); render(); toast(`Approved: ${it.title}`); }
+  if (act === 'sendback') { const who = it.ask?.by; delete it.ask; save(); render(); toast(`Sent back to ${who || 'staff'}: ${it.title}`); }
   if (act === 'duepick') {
     const inp = e.target.nextElementSibling; e.target.hidden = true; inp.hidden = false; inp.focus();
     try { inp.showPicker(); } catch {}
@@ -2485,7 +2532,7 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=26').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=27').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
