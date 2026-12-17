@@ -586,6 +586,10 @@
   .ps-t { font-weight: 600; }
   .ps-n { font-size: 9pt; color: #333; margin-top: 2px; }
   .ps-r { font-size: 8.5pt; color: #333; text-align: right; }
+  .ps-mock { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px; break-inside: avoid; }
+  .ps-mock.n1 { grid-template-columns: 1fr; }
+  .ps-mock img { width: 100%; max-height: 95mm; object-fit: contain; border: 1px solid #000; background: #fff; }
+  .ps-mock.n1 img { max-height: 120mm; }
   .ps-sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 26px; font-size: 9pt; break-inside: avoid; }
   .ps-sign div { border-top: 1px solid #000; padding-top: 3px; }
 </style>
@@ -1693,6 +1697,12 @@ async function printReceipt(o) {
   printKind = 'receipt'; buildPrintSheet(); window.print();
   setTimeout(() => { printKind = 'job'; }, 1000);
 }
+// pictures for the job sheet: those on mock-up tasks, else every picture of the order (up to 4)
+function mockPics(o) {
+  const pics = it => (it.files || []).filter(f => f.img);
+  const mock = o.items.filter(it => /mock/i.test(it.title)).flatMap(pics);
+  return (mock.length ? mock : o.items.flatMap(pics)).slice(0, 4);
+}
 function buildPrintSheet() {
   const o = order();
   if (o && printKind === 'receipt') return buildReceipt(o);
@@ -1719,6 +1729,8 @@ function buildPrintSheet() {
       <div><small>Total pieces</small><b>${hasQty(o) ? pcs : '—'}</b></div>
       <div><small>Progress</small><b>${s.done} of ${s.total} tasks</b></div>
     </div>
+    ${(() => { const ims = mockPics(o).map(f => fileStore.mem.get(f.id)).filter(Boolean);
+      return ims.length ? `<div class="ps-h2">Mock-up</div><div class="ps-mock n${ims.length}">${ims.map(d => `<img src="${d}" alt="Mock-up">`).join('')}</div>` : ''; })()}
     ${o.desc ? `<div class="ps-notes"><b>Order notes:</b> ${esc(o.desc)}</div>` : ''}
     ${o.addr ? `<div class="ps-notes"><b>Deliver to:</b> ${esc(o.addr)}${o.track ? ` (${esc(o.track)})` : ''}</div>` : ''}
     ${tables}
@@ -2245,7 +2257,12 @@ async function download(name, text, type) {
   return true;
 }
 const safeName = s => String(s).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'order';
-function printOrder() { window.print(); }
+async function printOrder() { // load the mock-up pictures first so they are on the paper
+  const o = order();
+  if (o) await Promise.all(mockPics(o).map(f => fileStore.get(f.id).catch(() => null)));
+  buildPrintSheet(); await Promise.all([...document.querySelectorAll('#printSheet img')].map(i => i.decode().catch(() => {})));
+  window.print();
+}
 $('#btnExportCsv').addEventListener('click', async () => {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = [['Order no', 'Client', 'Order notes', 'Order due', 'Main task', 'Sub-task', 'Quantity', 'Assigned to', 'Status', 'Done at', 'Done by', 'Task due', 'Notes', 'Client phone', 'Price', 'Paid', 'Balance', 'Files', 'Order status']];
@@ -2318,7 +2335,7 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=16').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=17').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
