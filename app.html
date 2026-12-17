@@ -240,6 +240,11 @@
   .cp[open] .cp-peek { display: none; }
   .cp-grid.cp-2 { grid-template-columns: 1fr 1fr; }
   .cp-grid.cp-3 { grid-template-columns: 1fr 1fr 1fr; margin-top: 12px; }
+  .cp-grid.cp-4 { grid-template-columns: repeat(4, 1fr); margin-top: 12px; }
+  .dp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 10px; padding: 8px 12px; border-radius: 10px; font-size: 13.5px; font-weight: 600; }
+  .dp.ok { background: color-mix(in srgb, var(--ok) 12%, var(--panel)); color: var(--ok); }
+  .dp.due { background: color-mix(in srgb, var(--danger) 10%, var(--panel)); color: var(--danger); }
+  .dp button { font-size: 12.5px; padding: 4px 10px; }
   .cp-calc { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
   .cp-calc b { color: var(--text); font-family: var(--font-display); }
   .cp-del { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
@@ -420,8 +425,7 @@
     .cp { padding: 14px; }
     .cp-grid { grid-template-columns: 1fr; gap: 10px; }
     .cp-grid.cp-2 { grid-template-columns: 1fr; }
-    .cp-grid.cp-3 { grid-template-columns: 1fr 1fr; }
-    .cp-grid.cp-3 > :last-child { grid-column: 1 / -1; }
+    .cp-grid.cp-4 { grid-template-columns: 1fr 1fr; }
     .pay { grid-template-columns: 1fr; }
     .bal { text-align: left; order: -1; }
     .item .meta input.who { font-size: 16px; width: 140px; }
@@ -910,6 +914,9 @@ const peso = n => '₱' + (Math.round(n * 100) / 100).toLocaleString('en-PH', { 
 const paidOf = o => (o.payments || []).reduce((a, p) => a + num(p.amt), 0);
 const balanceOf = o => num(o.price) - paidOf(o);
 const owes = o => num(o.price) > 0 && balanceOf(o) > 0.004;
+const DP_DEFAULT = '50%';
+const downOf = o => { const d = String(o.down ?? DP_DEFAULT).trim(); if (!d || d === '0') return 0; return /%$/.test(d) ? Math.round(num(o.price) * num(d)) / 100 : num(d); };
+const needsDown = o => downOf(o) > 0 && paidOf(o) < downOf(o) - 0.004; // down payment not complete yet
 const telOf = s => String(s || '').replace(/[^\d+]/g, '');
 const linkOf = s => { s = String(s || '').trim(); if (!s) return ''; if (!/^https?:\/\//i.test(s)) s = 'https://' + s; try { const u = new URL(s); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } };
 function nextTask(o) { // the first unfinished task, with its main task's title
@@ -1184,7 +1191,7 @@ function renderList() {
         <span class="right"><span class="count">${s.done}/${s.total}</span>
           <button class="odel" data-del="${o.id}" title="Delete order" aria-label="Delete order for ${esc(o.client)}">${TRASH_ICON}</button></span></div>
       ${pcs || o.due || o.no ? `<div class="meta">${o.no ? `<span class="jo">${jo(o)}</span>` : ''}${pcs ? `<span>${pcs} pcs</span>` : ''}${o.due ? `<span class="${late ? 'late' : ''}">${late ? 'Overdue' : 'Due'} ${fmtDate(o.due)}</span>` : ''}</div>` : ''}
-      ${tag || owes(o) ? `<div class="meta">${tag}${owes(o) ? `<span class="owe">${peso(balanceOf(o))} unpaid</span>` : ''}</div>` : ''}
+      ${tag || owes(o) ? `<div class="meta">${tag}${needsDown(o) && !stats(o).complete ? '<span class="owe">No down payment yet</span>' : owes(o) ? `<span class="owe">${peso(balanceOf(o))} unpaid</span>` : ''}</div>` : ''}
       <div class="bar ${s.complete ? 'full' : ''}"><div style="width:${s.pct}%"></div></div>
     </div>`;
   }).join('') + '' : `<p class="list-empty">${state.orders.length ? (filter === 'done' ? 'No completed orders yet.' : filter === 'active' ? 'Nothing in progress. Every order is done.' : 'No orders match your search.') : 'No orders yet. Use "New order" to add your first one.'}</p>`;
@@ -1286,7 +1293,7 @@ let cpOpen = innerWidth > 760; // the card starts folded on phones so the checkl
 function clientCard(o) {
   const tel = telOf(o.phone), link = linkOf(o.link), price = num(o.price), paid = paidOf(o), bal = price - paid;
   const pays = o.payments || [], unit = num(o.unit), addon = num(o.addon), big = bigPcs(o);
-  const peek = [o.phone, price ? (bal > 0.004 ? `${peso(bal)} balance` : 'Paid in full') : paid ? `${peso(paid)} paid` : '', o.addr ? 'For delivery' : ''].filter(Boolean).join(', ') || 'Add the phone, price and payments';
+  const peek = [o.phone, needsDown(o) ? 'No down payment yet' : '', price ? (bal > 0.004 ? `${peso(bal)} balance` : 'Paid in full') : paid ? `${peso(paid)} paid` : '', o.addr ? 'For delivery' : ''].filter(Boolean).join(', ') || 'Add the phone, price and payments';
   return `<details class="cp" ${cpOpen ? 'open' : ''}><summary><b>Client &amp; payment</b><span class="cp-peek ${price && bal > 0.004 ? 'owe' : ''}">${esc(peek)}</span></summary>
     <div class="cp-grid cp-2">
       <label class="cp-f"><span>Client phone</span><div class="row">
@@ -1296,14 +1303,18 @@ function clientCard(o) {
         <input type="url" data-oact="link" value="${esc(o.link || '')}" placeholder="m.me/username" autocomplete="off">
         ${link ? `<a class="btn-s" href="${esc(link)}" target="_blank" rel="noopener">Message</a>` : ''}</div></label>
     </div>
-    <div class="cp-grid cp-3">
+    <div class="cp-grid cp-4">
       <label class="cp-f"><span>Price per piece</span><div class="row"><span class="peso"><input type="text" inputmode="decimal" data-oact="unit" value="${esc(o.unit || '')}" placeholder="Optional"></span></div></label>
       <label class="cp-f"><span>Add-on for 2XL and up</span><div class="row"><span class="peso"><input type="text" inputmode="decimal" data-oact="addon" value="${esc(o.addon || '')}" placeholder="0"></span></div></label>
       <label class="cp-f"><span>Price of the order</span><div class="row"><span class="peso"><input type="text" inputmode="decimal" data-oact="price" value="${esc(o.price || '')}" placeholder="0" ${unit ? 'readonly title="Worked out from the price per piece. Clear the price per piece to type your own."' : ''}></span></div></label>
+      <label class="cp-f"><span>Down payment needed</span><input type="text" data-oact="down" value="${esc(o.down ?? DP_DEFAULT)}" placeholder="e.g. 50% or 3000" title="An amount, or a percent of the price. Type 0 if no down payment is needed." autocomplete="off"></label>
     </div>
     ${unit ? `<p class="cp-calc">${orderPcs(o)} pcs × ${peso(unit)}${addon && big ? ` + ${big} pcs 2XL and up × ${peso(addon)}` : ''} = <b>${peso(price)}</b></p>` : ''}
     <div class="pay">
       <div>
+        ${downOf(o) ? (needsDown(o)
+          ? `<div class="dp due">✕ Down payment not paid yet: ${peso(downOf(o))}${paid ? ` (${peso(paid)} paid, ${peso(downOf(o) - paid)} more)` : ''}<button data-oact="dpfill">Record it</button></div>`
+          : `<div class="dp ok">✓ Down payment paid: ${peso(Math.min(paid, downOf(o)))} of ${peso(downOf(o))}</div>`) : ''}
         <div class="pay-list">${pays.length ? pays.map(p => `<div class="pay-row"><b>${peso(num(p.amt))}</b>
           <span class="m">${p.note ? `${esc(p.note)}, ` : ''}${fmtDate(p.date)}${p.by ? ` by ${esc(p.by)}` : ''}</span>
           <button data-oact="paydel" data-pid="${p.id}" title="Remove payment" aria-label="Remove payment of ${peso(num(p.amt))}">✕</button></div>`).join('')
@@ -1358,6 +1369,7 @@ function addPayment() {
 $('#main').addEventListener('click', e => {
   const b = e.target.closest('[data-oact]'); if (!b || !order()) return;
   if (b.dataset.oact === 'payadd') return addPayment();
+  if (b.dataset.oact === 'dpfill') { const o = order(); $('#payAmt').value = Math.round((downOf(o) - paidOf(o)) * 100) / 100; $('#payNote').value = 'Down payment, '; $('#payNote').focus(); return toast('Check the amount, add how it was paid, then press Add payment'); }
   if (b.dataset.oact === 'release') {
     const o = order(); o.released = { how: b.dataset.how, at: new Date().toISOString(), ...(myName() ? { by: myName() } : {}) }; delete o.status;
     save(); render(); return toast(`${o.client}: ${b.dataset.how.toLowerCase()}. Moved to Completed.`);
@@ -1373,6 +1385,12 @@ $('#main').addEventListener('keydown', e => { if ((e.target.id === 'payAmt' || e
 $('#main').addEventListener('change', e => {
   const k = e.target.dataset.oact, o = order(); if (!k || !o) return;
   if (k === 'status') { if (e.target.value) { o.status = e.target.value; o.statusAt = today(); } else { delete o.status; delete o.statusAt; } save(); return render(); }
+  if (k === 'down') {
+    const d = e.target.value.trim();
+    if (d && !/^\d+(\.\d+)?\s*%$/.test(d) && !num(d) && d !== '0') { e.target.value = o.down ?? DP_DEFAULT; return toast('Enter an amount like 3000, or a percent like 50%'); }
+    o.down = !d ? '0' : /%$/.test(d) ? `${num(d)}%` : String(num(d));
+    save(); return render();
+  }
   if (!['phone', 'link', 'price', 'unit', 'addon', 'addr', 'track'].includes(k)) return;
   const money = ['price', 'unit', 'addon'].includes(k);
   const v = e.target.value.trim().slice(0, k === 'link' || k === 'addr' ? 200 : k === 'track' ? 80 : 30);
@@ -1598,6 +1616,7 @@ function buildReceipt(o) {
     <table class="ps-money">
       <tr><td>Price of the order${num(o.unit) ? ` (${orderPcs(o)} pcs × ${peso(num(o.unit))}${num(o.addon) && bigPcs(o) ? `, plus ${bigPcs(o)} pcs 2XL and up × ${peso(num(o.addon))}` : ''})` : ''}</td><td class="n">${price ? peso(price) : '—'}</td></tr>
       ${pays.map(p => `<tr><td>Payment, ${fmtDate(p.date)}${p.note ? ` (${esc(p.note)})` : ''}</td><td class="n">− ${peso(num(p.amt))}</td></tr>`).join('')}
+      ${!pays.length && downOf(o) && price ? `<tr><td>Down payment to start${/%$/.test(String(o.down ?? DP_DEFAULT)) ? ` (${esc(String(o.down ?? DP_DEFAULT))})` : ''}</td><td class="n">${peso(downOf(o))}</td></tr>` : ''}
       <tr class="tot"><td>${pays.length ? (bal > 0.004 ? 'Balance due' : 'Paid in full') : 'Total'}</td><td class="n">${pays.length ? peso(Math.max(bal, 0)) : price ? peso(price) : '—'}</td></tr>
     </table>
     <div class="ps-sign"><div>${pays.length ? 'Received by' : 'Prepared by'}</div><div>Client</div><div>Date</div></div>
@@ -2182,7 +2201,7 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=12').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=13').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
