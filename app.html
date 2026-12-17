@@ -10,7 +10,6 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>Ops Checklist</title>
-<meta name="claude:search" content="A production tracker for a custom T-shirt shop: each client order gets a checklist built from a reusable template, with variations, shirt colors and size quantities. People tick off tasks, add notes and due dates, and print a job sheet. It looks like a two-pane task app with size tags styled like shirt labels, in light or dark mode. Also known as an order tracker, job board or production checklist.">
 
 <script>
   // apply saved theme before first paint (no flash)
@@ -142,7 +141,49 @@
   .theme-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
   .theme-btn svg { width: 15px; height: 15px; }
 
+  .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .pane main { flex: 1; }
+  .mbar { display: none; }
   main { overflow-y: auto; min-height: 0; }
+  .views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .views button { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; padding: 8px 11px; }
+  .views button.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+  .vcount { font-family: var(--font-display); font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .vcount.hot { color: var(--danger); }
+  .item .meta input.who { width: 118px; padding: 2px 6px; font-size: 12px; border-radius: 6px; }
+  /* Today and My tasks */
+  .dash-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 22px 0 6px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 13px 16px; }
+  .stat b { display: block; font-family: var(--font-display); font-size: 28px; font-weight: 600; line-height: 1.1; }
+  .stat span { color: var(--muted); font-size: 12.5px; }
+  .stat.hot b { color: var(--danger); }
+  .dash h3 { font-family: var(--font-display); font-weight: 600; font-size: 17px; margin: 26px 0 8px; display: flex; justify-content: space-between; align-items: baseline; }
+  .dash h3 small { font-family: var(--font); font-weight: 400; font-size: 12.5px; color: var(--muted); }
+  .dlist { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
+  .drow { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 11px 16px; border-top: 1px solid var(--line); cursor: pointer; }
+  .drow:first-child { border-top: none; }
+  .drow:hover { background: var(--panel-2); }
+  .drow .t { font-weight: 600; }
+  .drow .m { color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+  .drow .when { font-size: 12.5px; color: var(--muted); white-space: nowrap; text-align: right; }
+  .drow .when.late { color: var(--danger); font-weight: 600; }
+  .drow.mine { grid-template-columns: 24px 1fr auto; }
+  .drow.mine input { width: 18px; height: 18px; margin: 0; accent-color: var(--ok); cursor: pointer; }
+  .dgroup { padding: 8px 16px; background: var(--panel-2); border-top: 1px solid var(--line); font-size: 12.5px; font-weight: 700; color: var(--muted); cursor: pointer; }
+  .dgroup:first-child { border-top: none; }
+  .stage { display: grid; grid-template-columns: 170px 1fr; gap: 12px; padding: 11px 16px; border-top: 1px solid var(--line); align-items: start; }
+  .stage:first-child { border-top: none; }
+  .stage .sn { font-weight: 700; }
+  .stage .sn small { font-family: var(--font-display); color: var(--muted); font-weight: 600; margin-left: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); cursor: pointer; }
+  .chip:hover { border-color: var(--accent); }
+  .chip.late { border-color: var(--danger); color: var(--danger); }
+  .dash-empty { color: var(--muted); padding: 16px; margin: 0; }
+  .who-pick { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--muted); font-size: 13px; }
+  .who-pick select { width: auto; min-width: 160px; }
+  .item.flash { animation: flash 1.6s ease-out; }
+  @keyframes flash { from { background: var(--accent-soft); } }
   .wrap { max-width: 880px; padding: 32px 40px 60px; }
   .empty { max-width: 420px; margin: 20vh auto 0; text-align: center; color: var(--muted); }
   .empty h2 { color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 22px; margin: 16px 0 6px; }
@@ -167,7 +208,7 @@
   .summary .pcs span { display: block; font-size: 12px; color: var(--muted); }
 
   .list { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
-  .item { display: grid; grid-template-columns: 26px 1fr auto; gap: 12px; align-items: start; padding: 14px 18px; border-top: 1px solid var(--line); }
+  .item { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 14px 18px; border-top: 1px solid var(--line); }
   .item:first-child { border-top: none; }
   .item.sub { padding-left: 56px; background: var(--panel-2); border-top-style: dashed; }
   .item.group + .item.sub { border-top-style: solid; }
@@ -217,7 +258,7 @@
   .vfoot button { font-size: 13px; padding: 6px 11px; color: var(--accent); font-weight: 600; border-style: dashed; }
   .vfoot .grand { color: var(--muted); font-size: 13px; }
   .vfoot .grand b { font-family: var(--font-display); font-size: 20px; color: var(--text); font-weight: 600; }
-  @media (max-width: 760px) { .vhead { grid-template-columns: 1fr 1fr auto auto; } }
+  @media (max-width: 760px) { .vhead input { min-width: 0; } .variants { grid-template-columns: minmax(0, 1fr); } .variant { min-width: 0; } .item { position: relative; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; padding: 12px 10px 12px 12px; } .item .tools { position: absolute; top: 6px; right: 4px; } .item .tools button { padding: 6px 5px; } .item .title { padding-right: 76px; } .vhead { grid-template-columns: minmax(0, 1fr) auto auto; } .vhead .vname { grid-column: 1 / -1; } }
   input[type=number] { -moz-appearance: textfield; appearance: textfield; }
   input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 
@@ -269,8 +310,22 @@
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
   @media (max-width: 760px) {
-    .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; }
-    aside { max-height: 50vh; }
+    /* phone: the order list and the order page are two screens */
+    .app { display: block; height: auto; }
+    aside { height: 100vh; height: 100dvh; border-right: none; }
+    .pane { display: none; min-height: 100vh; min-height: 100dvh; }
+    .app.on-main aside { display: none; }
+    .app.on-main .pane { display: flex; }
+    .mbar { display: flex; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); padding: 6px 10px; min-height: 48px; }
+    .mbar button { border: none; background: none; color: var(--accent); font-weight: 600; display: inline-flex; align-items: center; gap: 2px; padding: 8px 6px; font-size: 15px; }
+    #mbarTitle { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+    main { overflow: visible; }
+    .side-foot { flex-wrap: nowrap; overflow-x: auto; }
+    .side-foot button { flex: none; }
+    .order { padding: 13px 12px 13px 14px; }
+    .dash-stats { grid-template-columns: repeat(2, 1fr); }
+    .stage { grid-template-columns: 1fr; gap: 6px; }
+    .item .meta input.who { font-size: 16px; width: 140px; }
     .wrap { padding: 20px 16px 40px; }
     .summary { flex-wrap: wrap; }
     .add-row { flex-wrap: wrap; }
@@ -363,6 +418,10 @@
     </div>
     <div class="side-tools">
       <button class="primary" id="btnAddOrder">+ New order</button>
+      <div class="views" id="views">
+        <button data-view="today"><span>Today</span><span class="vcount" id="cntToday"></span></button>
+        <button data-view="mine"><span>My tasks</span><span class="vcount" id="cntMine"></span></button>
+      </div>
       <input type="text" id="search" placeholder="Search clients" aria-label="Search clients">
       <div class="seg" id="tabs" role="tablist">
         <button data-f="active" class="on">In progress</button>
@@ -383,7 +442,13 @@
       <input type="file" id="fileRestore" accept=".json" hidden>
     </div>
   </aside>
-  <main id="main"></main>
+  <section class="pane">
+    <div class="mbar">
+      <button id="btnBack" aria-label="Back to orders"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Orders</button>
+      <span id="mbarTitle"></span>
+    </div>
+    <main id="main"></main>
+  </section>
 </div>
 
 <!-- New / edit order -->
@@ -484,6 +549,7 @@
 <div id="printSheet"></div>
 <datalist id="dlVariants"></datalist>
 <datalist id="dlColors"></datalist>
+<datalist id="dlPeople"></datalist>
 
 <script>
 const KEY = 'opsChecklist.v1', THEME_KEY = 'opsChecklist.theme';
@@ -509,13 +575,12 @@ const TSHIRT_TEMPLATE = () => ({ id: uid(), name: 'Custom T-shirt', items: [
   { title: 'PACKAGING', level: 0 },
 ]});
 
-// Two ways to run: opened as a local file (data in this browser's localStorage), or published online,
-// where data lives in the artifact's database so the iPhone and the PC see the same orders.
-const ONLINE = !!(window.claude && typeof window.claude.use === 'function');
-let state = ONLINE ? { version: 2, templates: [], orders: [] } : load();
+// Data lives in this browser's localStorage; when signed in, sync.js keeps it in step with the team's Firebase database.
+let state = load();
 let selectedId = null;
 let filter = 'active';
-let db = null, loaded = !ONLINE;
+let view = 'today'; // what the main pane shows when no order is open: 'today' or 'mine'
+let mineWho = '';
 
 function load() {
   let s = null;
@@ -551,8 +616,6 @@ function upgradeOrder(o) {
   });
 }
 function save() {
-  if (db) { setSync('Saving…', 'busy'); clearTimeout(save._t); save._t = setTimeout(flush, 350); return; }
-  if (ONLINE) return; // online but the database isn't connected: nothing to save to (a notice is already shown)
   if (persistLocal()) window.syncPush?.(); // sync.js (hosted version) sends the change to Firebase
 }
 function persistLocal() {
@@ -569,56 +632,12 @@ window.ops = {
   },
   housekeep: () => housekeep(),
   takeLocalArchive() { const a = state.archive || []; state.archive = []; persistLocal(); return a; },
-  toast: (...a) => toast(...a), esc: s => esc(s), askConfirm: (...a) => askConfirm(...a),
+  toast: (...a) => toast(...a), esc: s => esc(s), askConfirm: (...a) => askConfirm(...a), askText: (...a) => askText(...a),
+  refresh: () => { fillDatalists(); renderList(); if (!order()) renderMain(); },
   setSync: (text, cls) => { if (!text) { $('#syncStatus').hidden = true; return; } setSync(text, cls); },
 };
 
-// ---- online sync (database) ----
-// key order can differ coming back from the store, so compare with sorted keys
-const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']'
-  : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v ?? null);
-const KINDS = ['orders', 'templates'];
-const synced = { orders: new Map(), templates: new Map() }; // id -> what the store holds (stable string)
-const fresh = { orders: false, templates: false };
-const queues = {};
-let failed = false;
 function setSync(text, cls = '') { const el = $('#syncStatus'); el.hidden = false; el.textContent = text; el.className = 'sync ' + cls; }
-const toDoc = (kind, x, i) => kind === 'templates' ? { ...x, pos: i } : x;
-function enqueue(path, fn) {
-  // one write at a time per document
-  queues[path] = (queues[path] || Promise.resolve()).then(fn);
-  return queues[path];
-}
-async function flush() {
-  if (!db || !loaded) return; // never write before the store has answered
-  const jobs = [];
-  for (const kind of KINDS) {
-    const seen = new Set();
-    state[kind].forEach((x, i) => {
-      const d = toDoc(kind, x, i), s = stable(d);
-      seen.add(x.id);
-      if (synced[kind].get(x.id) === s) return;
-      synced[kind].set(x.id, s);
-      jobs.push(enqueue(kind + '/' + x.id, () => db.doc(kind + '/' + x.id).set(JSON.parse(JSON.stringify(d))))
-        .catch(err => { synced[kind].delete(x.id); throw err; }));
-    });
-    for (const id of [...synced[kind].keys()]) {
-      if (seen.has(id)) continue;
-      const old = synced[kind].get(id); synced[kind].delete(id);
-      jobs.push(enqueue(kind + '/' + id, () => db.doc(kind + '/' + id).delete())
-        .catch(err => { synced[kind].set(id, old); throw err; }));
-    }
-  }
-  const results = await Promise.allSettled(jobs);
-  const bad = results.find(r => r.status === 'rejected');
-  if (bad) {
-    failed = true;
-    const code = bad.reason?.code;
-    setSync('Not saved. Check your connection', 'bad');
-    toast(code === 'quota_exceeded' ? 'Storage is full. Delete old orders to save new ones.' : "Couldn't save. Check your internet, then try again.");
-    if (code === 'unavailable') setTimeout(flush, 1500 + Math.random() * 1000); // transient: one retry
-  } else { failed = false; setSync('Saved online'); }
-}
 function sortState() {
   state.orders.sort((a, b) => String(b.created).localeCompare(String(a.created)));
   state.templates.sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0));
@@ -637,63 +656,6 @@ $('#main').addEventListener('focusout', () => setTimeout(() => {
   if (a && $('#main').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
   renderDeferred = false; renderMain();
 }, 0));
-function subscribe(kind) {
-  db.collection(kind).onSnapshot(snap => {
-    let changed = false;
-    snap.docChanges().forEach(ch => {
-      const id = ch.doc.id;
-      if (ch.type === 'removed') {
-        synced[kind].delete(id);
-        if (state[kind].some(x => x.id === id)) { state[kind] = state[kind].filter(x => x.id !== id); changed = true; }
-        return;
-      }
-      const s = stable(ch.doc.data());
-      if (synced[kind].get(id) === s) return; // our own write coming back
-      const i = state[kind].findIndex(x => x.id === id);
-      // this device has an edit to the same item that isn't saved yet: keep it (it is written next)
-      if (i >= 0 && synced[kind].has(id) && stable(toDoc(kind, state[kind][i], i)) !== synced[kind].get(id)) {
-        synced[kind].set(id, s); save(); return;
-      }
-      synced[kind].set(id, s);
-      const obj = JSON.parse(JSON.stringify(ch.doc.data()));
-      if (kind === 'orders') upgradeOrder(obj);
-      if (i >= 0) state[kind][i] = obj; else state[kind].push(obj);
-      changed = true;
-    });
-    if (!snap.metadata.fromCache) fresh[kind] = true;
-    if (changed) { sortState(); if (loaded) { fillDatalists(); scheduleRender(); } }
-    if (!loaded && fresh.orders && fresh.templates) onLoaded();
-  }, err => {
-    setSync('Not connected. Changes are not being saved', 'bad');
-    toast("Lost the connection to your saved orders. Reload the page to reconnect.");
-    console.warn(err);
-  });
-}
-function onLoaded() {
-  loaded = true; clearTimeout(onLoaded._t);
-  // first visit: offer the T-shirt template; it's saved the first time something is changed
-  if (!state.templates.length) state.templates.push(TSHIRT_TEMPLATE());
-  setSync('Saved online');
-  render();
-}
-async function startOnline() {
-  $('#main').innerHTML = '<div class="loading"><p>Loading your orders…</p></div>';
-  $('#orderList').innerHTML = '';
-  setSync('Connecting…', 'busy');
-  onLoaded._t = setTimeout(() => {
-    if (!loaded) $('#main').innerHTML = `<div class="loading"><p>Your orders can't be reached yet. Check your internet connection. This page keeps trying.</p></div>`;
-  }, 10000);
-  db = await claude.use('db');
-  if (!db) {
-    clearTimeout(onLoaded._t);
-    loaded = true;
-    state = { version: 2, templates: [TSHIRT_TEMPLATE()], orders: [] };
-    setSync('Not saved: sign in to claude.ai to keep your orders', 'bad');
-    render();
-    return;
-  }
-  KINDS.forEach(subscribe);
-}
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2000); }
 
 // ---- theme ----
@@ -744,6 +706,134 @@ function fillDatalists() {
   const used = (key, base) => [...new Set([...base, ...state.orders.flatMap(o => o.items.flatMap(it => (it.variants || []).map(v => v[key]).filter(Boolean)))])];
   $('#dlVariants').innerHTML = used('name', VARIANT_SUGGESTIONS).map(v => `<option value="${esc(v)}">`).join('');
   $('#dlColors').innerHTML = used('color', COLOR_SUGGESTIONS).map(v => `<option value="${esc(v)}">`).join('');
+  const people = new Set([...Object.values(window.SYNC?.names || {}), ...state.orders.flatMap(o => o.items.map(it => it.assignee))].filter(Boolean));
+  $('#dlPeople').innerHTML = [...people].map(v => `<option value="${esc(v)}">`).join('');
+}
+
+// ---- phone: list screen and order screen ----
+const isPhone = () => matchMedia('(max-width: 760px)').matches;
+function showMain() {
+  if (isPhone() && !$('.app').classList.contains('on-main')) { $('.app').classList.add('on-main'); history.pushState({ ops: 'main' }, ''); }
+  window.scrollTo(0, 0); $('#main').scrollTop = 0;
+}
+function hideMain() { $('.app').classList.remove('on-main'); }
+$('#btnBack').addEventListener('click', () => history.state?.ops === 'main' ? history.back() : hideMain());
+addEventListener('popstate', hideMain);
+function openOrder(id, itemId) {
+  selectedId = id; render(); showMain();
+  if (itemId) { const el = document.querySelector(`.item[data-id="${itemId}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } }
+}
+function openView(v) { view = v; selectedId = null; render(); showMain(); }
+$('#views').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) openView(b.dataset.view); });
+
+// ---- Today and My tasks ----
+const addDays = (d, n) => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() + n); return new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const same = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+function taskRows() { // every leaf task of every live order, with its main task's title
+  const out = [];
+  state.orders.forEach(o => {
+    if (o.deletedAt) return;
+    let parent = '';
+    o.items.forEach((it, i) => {
+      if (it.level === 0) parent = it.title;
+      if (isGroup(o.items, i)) return;
+      out.push({ o, it, label: it.level ? `${parent}: ${it.title}` : it.title });
+    });
+  });
+  return out;
+}
+const myName = () => window.SYNC?.myName || '';
+function counts() {
+  const t = today(), rows = taskRows().filter(r => !r.it.done);
+  const lateTasks = rows.filter(r => r.it.due && r.it.due < t).length;
+  const dueToday = rows.filter(r => r.it.due === t).length;
+  const lateOrders = state.orders.filter(o => !o.deletedAt && o.due && o.due < t && !stats(o).complete).length;
+  const mine = myName() ? rows.filter(r => same(r.it.assignee, myName())).length : 0;
+  return { late: lateTasks + lateOrders, today: dueToday + state.orders.filter(o => !o.deletedAt && o.due === t && !stats(o).complete).length, mine };
+}
+function renderViewsNav() {
+  const c = counts(), noOrder = !order();
+  $('#cntToday').textContent = c.late + c.today || '';
+  $('#cntToday').classList.toggle('hot', c.late > 0);
+  $('#cntMine').textContent = c.mine || '';
+  [...$('#views').children].forEach(b => b.classList.toggle('on', noOrder && b.dataset.view === (view === 'mine' ? 'mine' : 'today')));
+}
+const whenLabel = d => { const t = today(); return d < t ? `Overdue, ${fmtDate(d).replace(/, \d{4}$/, '')}` : d === t ? 'Today' : new Date(d + 'T00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
+function dueEntries() {
+  const t = today(), week = addDays(t, 7), out = [];
+  taskRows().forEach(r => { if (!r.it.done && r.it.due && r.it.due <= week) out.push({ o: r.o, it: r.it, title: r.label, due: r.it.due }); });
+  state.orders.forEach(o => { if (!o.deletedAt && o.due && o.due <= week && !stats(o).complete) out.push({ o, title: 'Whole order due', due: o.due }); });
+  return out.sort((a, b) => a.due.localeCompare(b.due) || a.o.client.localeCompare(b.o.client));
+}
+const dueRow = e => `<div class="drow" data-open="${e.o.id}" ${e.it ? `data-item="${e.it.id}"` : ''}>
+  <div><div class="t">${esc(e.title)}</div><div class="m">${esc(e.o.client)}${e.it?.assignee ? `, for ${esc(e.it.assignee)}` : ''}</div></div>
+  <div class="when ${e.due < today() ? 'late' : ''}">${whenLabel(e.due)}</div></div>`;
+function stageOf(o) { // the first main task that isn't finished yet
+  const b = blocks(o.items).find(bl => { const leaves = bl.length > 1 ? bl.slice(1) : bl; return leaves.some(x => !x.done); });
+  return b ? b[0].title : null;
+}
+function renderToday() {
+  const t = today(), entries = dueEntries();
+  const late = entries.filter(e => e.due < t), now = entries.filter(e => e.due === t), soon = entries.filter(e => e.due > t);
+  const active = state.orders.filter(o => !o.deletedAt && !stats(o).complete);
+  const stages = new Map();
+  active.forEach(o => { const s = stageOf(o) || 'Not started'; if (!stages.has(s)) stages.set(s, []); stages.get(s).push(o); });
+  const section = (title, list, empty) => `<h3>${title} <small>${list.length || ''}</small></h3>
+    <div class="dlist">${list.length ? list.map(dueRow).join('') : `<p class="dash-empty">${empty}</p>`}</div>`;
+  $('#main').innerHTML = `<div class="wrap dash">
+    <div class="head"><div><h2>Today</h2><div class="sub"><span>${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span></div></div></div>
+    <div class="dash-stats">
+      <div class="stat ${late.length ? 'hot' : ''}"><b>${late.length}</b><span>Overdue</span></div>
+      <div class="stat"><b>${now.length}</b><span>Due today</span></div>
+      <div class="stat"><b>${soon.length}</b><span>Due in the next 7 days</span></div>
+      <div class="stat"><b>${active.length}</b><span>Orders in progress</span></div>
+    </div>
+    ${late.length ? section('Overdue', late, '') : ''}
+    ${section('Due today', now, 'Nothing is due today.')}
+    ${section('Next 7 days', soon, 'Nothing is due this week. Add due dates to orders and tasks to see them here.')}
+    <h3>Where every order is <small>by its next unfinished step</small></h3>
+    <div class="dlist">${active.length ? [...stages].map(([s, os]) => `<div class="stage"><div class="sn">${esc(s)}<small>${os.length}</small></div>
+      <div class="chips">${os.map(o => `<span class="chip ${o.due && o.due < t ? 'late' : ''}" data-open="${o.id}">${esc(o.client)}</span>`).join('')}</div></div>`).join('')
+      : '<p class="dash-empty">No orders in progress. Click "+ New order" to add one.</p>'}</div>
+  </div>`;
+}
+function renderMine() {
+  const rows = taskRows(), people = [...new Set([myName(), ...Object.values(window.SYNC?.names || {}), ...rows.map(r => r.it.assignee)].map(x => (x || '').trim()).filter(Boolean))];
+  if (!mineWho || !people.some(p => same(p, mineWho))) mineWho = people.find(p => same(p, myName())) || people[0] || '';
+  const mine = rows.filter(r => mineWho && same(r.it.assignee, mineWho));
+  const todo = mine.filter(r => !r.it.done).sort((a, b) => (a.it.due || '9999').localeCompare(b.it.due || '9999'));
+  const done = mine.length - todo.length;
+  const byOrder = new Map(); todo.forEach(r => { if (!byOrder.has(r.o)) byOrder.set(r.o, []); byOrder.get(r.o).push(r); });
+  $('#main').innerHTML = `<div class="wrap dash">
+    <div class="head"><div><h2>${same(mineWho, myName()) ? 'My tasks' : `Tasks for ${esc(mineWho || '…')}`}</h2>
+      <div class="sub"><span>${todo.length} to do</span>${done ? `<span>${done} done</span>` : ''}</div>
+      ${people.length > 1 ? `<label class="who-pick">Show tasks for <select id="mineWho">${people.map(p => `<option ${same(p, mineWho) ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>` : ''}
+    </div></div>
+    <h3>To do</h3>
+    <div class="dlist">${todo.length ? [...byOrder].map(([o, rs]) => `<div class="dgroup" data-open="${o.id}">${esc(o.client)}</div>` + rs.map(r => `
+      <div class="drow mine" data-open="${o.id}" data-item="${r.it.id}">
+        <input type="checkbox" data-mtoggle="${o.id}|${r.it.id}" aria-label="Mark ${esc(r.label)} done">
+        <div><div class="t">${esc(r.label)}</div>${r.it.note ? `<div class="m">${esc(r.it.note)}</div>` : ''}</div>
+        <div class="when ${r.it.due && r.it.due < today() ? 'late' : ''}">${r.it.due ? whenLabel(r.it.due) : ''}</div></div>`).join('')).join('')
+      : `<p class="dash-empty">${!people.length || !rows.some(r => r.it.assignee) ? 'No tasks are assigned yet. Open an order and type a name in the "For" box of a task to assign it.' : 'All done. Nothing left on this list.'}</p>`}</div>
+  </div>`;
+}
+$('#main').addEventListener('click', e => {
+  if (order()) return; // the order page has its own handler
+  const cb = e.target.closest('[data-mtoggle]');
+  if (cb) {
+    const [oid, iid] = cb.dataset.mtoggle.split('|'), o = state.orders.find(x => x.id === oid), it = o?.items.find(x => x.id === iid);
+    if (it) { setDone(it, cb.checked); save(); toast(`Done: ${it.title}`); setTimeout(render, 350); }
+    return;
+  }
+  const el = e.target.closest('[data-open]');
+  if (el) openOrder(el.dataset.open, el.dataset.item);
+});
+$('#main').addEventListener('change', e => { if (e.target.id === 'mineWho') { mineWho = e.target.value; renderMain(); } });
+function setDone(it, done) {
+  it.done = done; it.doneAt = done ? new Date().toISOString() : null;
+  const by = done && myName(); // who ticked it, when signed in to a team
+  if (by) it.doneBy = by; else delete it.doneBy;
 }
 
 // ---- rendering ----
@@ -769,18 +859,14 @@ function renderList() {
       ${pcs || o.due ? `<div class="meta">${pcs ? `<span>${pcs} pcs</span>` : ''}${o.due ? `<span class="${late ? 'late' : ''}">${late ? 'Overdue' : 'Due'} ${fmtDate(o.due)}</span>` : ''}</div>` : ''}
       <div class="bar ${s.complete ? 'full' : ''}"><div style="width:${s.pct}%"></div></div>
     </div>`;
-  }).join('') : `<p class="list-empty">${state.orders.length ? (filter === 'done' ? 'No completed orders yet.' : filter === 'active' ? 'Nothing in progress. Every order is done.' : 'No orders match your search.') : 'No orders yet. Click "+ New order" to add your first one.'}</p>`;
+  }).join('') + '' : `<p class="list-empty">${state.orders.length ? (filter === 'done' ? 'No completed orders yet.' : filter === 'active' ? 'Nothing in progress. Every order is done.' : 'No orders match your search.') : 'No orders yet. Click "+ New order" to add your first one.'}</p>`;
+  renderViewsNav();
 }
-
-const EMPTY_ICON = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M22 8 L10 14 L5 26 L15 29 L16 23 L16 56 L48 56 L48 23 L49 29 L59 26 L54 14 L42 8 C40.5 13 37 15.5 32 15.5 C27 15.5 23.5 13 22 8 Z"/></svg>';
 
 function renderMain() {
   const o = order();
-  if (!o) {
-    $('#main').innerHTML = `<div class="empty">${EMPTY_ICON}<h2>Select an order</h2>
-      <p>Pick an order on the left or create a new one. To set up reusable checklists, open Templates.</p></div>`;
-    return;
-  }
+  $('#mbarTitle').textContent = o ? o.client : view === 'mine' ? 'My tasks' : 'Today';
+  if (!o) return view === 'mine' ? renderMine() : renderToday();
   const s = stats(o), t = today(), items = o.items;
   const rows = items.map((it, i) => {
     const group = isGroup(items, i);
@@ -799,6 +885,7 @@ function renderMain() {
           ${extra}
           ${!group && it.done ? `<span class="doneat">Done ${fmtShort(it.doneAt)}${it.doneBy ? ` by ${esc(it.doneBy)}` : ''}</span>` : ''}
           <label>Due <input type="date" data-act="due" value="${esc(it.due)}"></label>
+          ${group ? '' : `<label>For <input type="text" class="who" list="dlPeople" data-act="who" value="${esc(it.assignee || '')}" placeholder="Anyone" autocomplete="off"></label>`}
           ${late ? '<span class="late">Overdue</span>' : ''}
         </div>
         ${it.sizeLabels?.length ? renderVariants(it) : ''}
@@ -829,7 +916,7 @@ function renderMain() {
         <button id="btnPrint" title="Print a job sheet for this order (Ctrl+P)">Print</button>
         <button id="btnEdit">Edit order</button>
         <button id="btnSaveTpl" title="Reuse this order's checklist for future orders">Save as template</button>
-        ${s.complete && !ONLINE ? '<button id="btnArchiveOrder" title="Put this completed order away in the Archive">Archive</button>' : ''}
+        ${s.complete ? '<button id="btnArchiveOrder" title="Put this completed order away in the Archive">Archive</button>' : ''}
         <button class="danger" id="btnDelOrder">Delete order</button>
       </div>
     </div>
@@ -875,7 +962,7 @@ function renderVariants(it) {
     </div>
   </div>`;
 }
-function render() { fillDatalists(); renderList(); renderMain(); if (typeof renderTrash === 'function' && !ONLINE) renderTrash(); }
+function render() { fillDatalists(); renderList(); renderMain(); renderTrash(); }
 
 // ---- printable job sheet: built right before printing (Print button or Ctrl+P) ----
 function buildPrintSheet() {
@@ -897,7 +984,7 @@ function buildPrintSheet() {
   const rows = items.map((it, i) => {
     const group = isGroup(items, i);
     const done = group ? childrenOf(items, i).every(k => k.done) : it.done;
-    const right = [it.done && !group ? `Done ${fmtShort(it.doneAt)}${it.doneBy ? ` by ${esc(it.doneBy)}` : ''}` : '', it.due ? `Due ${fmtDate(it.due)}` : ''].filter(Boolean).join('<br>');
+    const right = [it.assignee && !it.done ? `For ${esc(it.assignee)}` : '', it.done && !group ? `Done ${fmtShort(it.doneAt)}${it.doneBy ? ` by ${esc(it.doneBy)}` : ''}` : '', it.due ? `Due ${fmtDate(it.due)}` : ''].filter(Boolean).join('<br>');
     return `<div class="ps-row ${it.level ? 'sub' : ''} ${group ? 'group' : ''}">
       <span class="ps-box">${done ? '✓' : ''}</span>
       <div><div class="ps-t">${esc(it.title)}</div>${it.note ? `<div class="ps-n">Note: ${esc(it.note)}</div>` : ''}</div>
@@ -984,7 +1071,6 @@ function archiveOrder(o) {
 }
 // Runs when the app opens (after the first sync when signed in): empty old Trash, archive old completed orders.
 function housekeep() {
-  if (ONLINE) return;
   const now = Date.now(), cutoff = new Date(now - KEEP_DAYS * DAY).toISOString();
   const before = state.orders.length;
   state.orders = state.orders.filter(o => !(o.deletedAt && o.deletedAt < cutoff));
@@ -1029,7 +1115,6 @@ function renderArchive() {
       <div class="acts"><button data-unarchive="${o.id}">Restore</button></div></div>`;
   }).join('') : `<p class="bin-empty">${archCache.length ? 'No archived orders match your search.' : 'Nothing archived yet.'}</p>`;
 }
-$('#btnArchive').hidden = ONLINE;
 $('#btnArchive').addEventListener('click', async () => {
   $('#archSearch').value = ''; $('#archBody').innerHTML = '<p class="bin-empty">Loading…</p>';
   $('#dlgArchive').showModal();
@@ -1047,7 +1132,7 @@ $('#archBody').addEventListener('click', async e => {
     delete o.archivedAt; upgradeOrder(o);
     state.orders = state.orders.filter(x => x.id !== o.id); state.orders.push(o); sortState();
     archCache = archCache.filter(x => x.id !== o.id);
-    selectedId = o.id; save(); render(); renderArchive(); toast('Order restored from Archive');
+    save(); renderArchive(); $('#dlgArchive').close(); openOrder(o.id); toast('Order restored from Archive');
   } catch (err) { console.error(err); b.disabled = false; toast('Could not restore. Check your internet.'); }
 });
 
@@ -1055,7 +1140,7 @@ $('#archBody').addEventListener('click', async e => {
 $('#orderList').addEventListener('click', e => {
   const del = e.target.closest('.odel');
   if (del) { e.stopPropagation(); return deleteOrder(state.orders.find(o => o.id === del.dataset.del)); }
-  const el = e.target.closest('.order'); if (!el) return; selectedId = el.dataset.id; render();
+  const el = e.target.closest('.order'); if (!el) return; openOrder(el.dataset.id);
 });
 $('#orderList').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('order')) { e.preventDefault(); e.target.click(); } });
 $('#search').addEventListener('input', renderList);
@@ -1140,7 +1225,7 @@ $('#oSave').addEventListener('click', () => {
     state.orders.unshift(o); selectedId = o.id;
     if (filter === 'done') { filter = 'active'; [...$('#tabs').children].forEach(b => b.classList.toggle('on', b.dataset.f === 'active')); }
   }
-  save(); $('#dlgOrder').close(); render(); toast(editingOrder ? 'Changes saved' : 'Order created');
+  save(); $('#dlgOrder').close(); render(); if (!editingOrder) showMain(); toast(editingOrder ? 'Changes saved' : 'Order created');
 });
 
 // ---- order page actions ----
@@ -1163,12 +1248,7 @@ $('#main').addEventListener('click', e => {
   const row = e.target.closest('.item'); if (!row) return;
   const items = o.items, idx = items.findIndex(i => i.id === row.dataset.id), it = items[idx];
   const act = e.target.closest('[data-act]')?.dataset.act;
-  if (act === 'toggle') {
-    it.done = e.target.checked; it.doneAt = it.done ? new Date().toISOString() : null;
-    const by = it.done && window.SYNC?.myName; // who ticked it, when signed in to a team
-    if (by) it.doneBy = by; else delete it.doneBy;
-    save(); render();
-  }
+  if (act === 'toggle') { setDone(it, e.target.checked); save(); render(); }
   if (act === 'del') {
     const kids = it.level === 0 ? childrenOf(items, idx) : [];
     askConfirm('Delete this task?', `<p style="margin:0"><b>${esc(it.title)}</b>${kids.length ? ` and its ${kids.length} sub-task${kids.length === 1 ? '' : 's'}` : ''} will be removed from this order.</p>`, 'Delete task')
@@ -1203,6 +1283,11 @@ function move(o, idx, dir) {
 $('#main').addEventListener('change', e => {
   const o = order(), row = e.target.closest('.item'); if (!o || !row) return;
   if (e.target.dataset.act === 'due') { o.items.find(i => i.id === row.dataset.id).due = e.target.value; save(); render(); }
+  if (e.target.dataset.act === 'who') {
+    const it = o.items.find(i => i.id === row.dataset.id), v = e.target.value.trim().slice(0, 40);
+    if (v) it.assignee = v; else delete it.assignee;
+    save(); renderList(); fillDatalists();
+  }
 });
 $('#main').addEventListener('input', e => {
   const act = e.target.dataset.act;
@@ -1357,60 +1442,31 @@ $('#tplSave').addEventListener('click', () => {
 // ---- export / backup ----
 // resolves true when the file was handed to the browser / phone
 async function download(name, text, type) {
-  if (ONLINE) {
-    const d = await claude.use('downloads');
-    if (!d) { toast("Saving files isn't available here. Open this page on claude.ai while signed in."); return false; }
-    try { await d.save({ filename: name, data: text }); return true; }
-    catch (e) {
-      if (e?.code === 'declined') return false;
-      if (e?.code === 'rate_limited') toast('A save is already waiting for your answer.');
-      else if (e?.code === 'host_unavailable') toast("This app can't save files. Open the page in Safari or on a computer.");
-      else toast("Couldn't save the file.");
-      return false;
-    }
-  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   return true;
 }
 const safeName = s => String(s).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'order';
-// Print: as a local file the browser prints directly; online, printing is blocked inside the page,
-// so the job sheet is saved as a file that prints itself when opened.
-async function printOrder() {
-  if (!ONLINE) return window.print();
-  const o = order(); if (!o) return;
-  buildPrintSheet();
-  const css = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch { return []; } })
-    .filter(r => r.selectorText && /\.ps-/.test(r.selectorText)).map(r => r.cssText).join('\n');
-  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Job sheet - ${esc(o.client)}</title><style>
-:root { --font: "Segoe UI", system-ui, -apple-system, sans-serif; --font-display: Bahnschrift, "Segoe UI", system-ui, -apple-system, sans-serif; }
-@page { size: A4; margin: 14mm 12mm; }
-body { margin: 0; padding: 16px; font-family: var(--font); color: #000; background: #fff; font-size: 11pt; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-@media print { body { padding: 0; } }
-${css}
-</style></head><body>${$('#printSheet').innerHTML}<script>addEventListener('load', () => setTimeout(() => print(), 300));<\/script></body></html>`;
-  if (await download(`job-sheet-${safeName(o.client)}-${today()}.html`, html, 'text/html')) toast('Job sheet saved. Open the file to print it.');
-}
+function printOrder() { window.print(); }
 $('#btnExportCsv').addEventListener('click', async () => {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const rows = [['Client', 'Order notes', 'Order due', 'Main task', 'Sub-task', 'Quantity', 'Status', 'Done at', 'Done by', 'Task due', 'Notes']];
+  const rows = [['Client', 'Order notes', 'Order due', 'Main task', 'Sub-task', 'Quantity', 'Assigned to', 'Status', 'Done at', 'Done by', 'Task due', 'Notes']];
   let archived = [];
-  if (!ONLINE) try { archived = await archiveStore.list(); } catch (e) { toast('Archive not included: could not load it'); }
+  try { archived = await archiveStore.list(); } catch (e) { toast('Archive not included: could not load it'); }
   [...state.orders.filter(o => !o.deletedAt), ...archived].forEach(o => {
     let parent = '';
     o.items.forEach((it, i) => {
       if (it.level === 0) parent = it.title;
       if (isGroup(o.items, i)) return;
-      rows.push([o.client, o.desc, o.due, it.level ? parent : it.title, it.level ? it.title : '', qtyText(it), it.done ? (o.archivedAt ? 'Done (archived)' : 'Done') : 'Pending', it.doneAt ? fmt(it.doneAt) : '', it.doneBy || '', it.due, it.note]);
+      rows.push([o.client, o.desc, o.due, it.level ? parent : it.title, it.level ? it.title : '', qtyText(it), it.assignee || '', it.done ? (o.archivedAt ? 'Done (archived)' : 'Done') : 'Pending', it.doneAt ? fmt(it.doneAt) : '', it.doneBy || '', it.due, it.note]);
     });
   });
   if (await download(`ops-checklist-${today()}.csv`, '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n'), 'text/csv')) toast('Exported');
 });
 $('#btnBackup').addEventListener('click', async () => {
   let archive = [];
-  if (!ONLINE) try { archive = await archiveStore.list(); } catch (e) { return toast('Could not load the archive for the backup. Check your internet.'); }
+  try { archive = await archiveStore.list(); } catch (e) { return toast('Could not load the archive for the backup. Check your internet.'); }
   if (await download(`ops-checklist-backup-${today()}.json`, JSON.stringify({ ...state, archive }, null, 2), 'application/json')) toast('Backup saved');
 });
 $('#btnRestore').addEventListener('click', () => $('#fileRestore').click());
@@ -1426,18 +1482,17 @@ $('#fileRestore').addEventListener('change', async e => {
     if (!ok) return;
     data.orders.forEach(upgradeOrder);
     state = { version: 2, sizesAdded: true, templates: data.templates, orders: data.orders, archive: [] };
-    if (Array.isArray(data.archive) && !ONLINE) data.archive.forEach(o => { upgradeOrder(o); archiveStore.put(o); });
+    if (Array.isArray(data.archive)) data.archive.forEach(o => { upgradeOrder(o); archiveStore.put(o); });
     sortState(); selectedId = null; save(); render(); toast('Backup restored');
   } catch (err) { toast("Couldn't restore: " + err.message); }
   e.target.value = '';
 });
 
-if (ONLINE) startOnline(); else { render(); renderTrash(); if (!localStorage.getItem('opsChecklist.sync')) housekeep(); }
+render(); if (!localStorage.getItem('opsChecklist.sync')) housekeep();
 
 // Hosted version (GitHub Pages): sign-in and sync through Firebase, installable, works offline.
-const HOSTED = !ONLINE && /^https?:$/.test(location.protocol);
+const HOSTED = /^https?:$/.test(location.protocol);
 $('#accClose').addEventListener('click', () => $('#dlgAccount').close());
-$('#btnAccount').hidden = ONLINE;
 $('#btnAccount').addEventListener('click', () => {
   if (window.openAccount) return window.openAccount();
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');

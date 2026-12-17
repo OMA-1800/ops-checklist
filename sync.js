@@ -172,6 +172,8 @@ function connect(shop) {
     SY.names = s.names || {}; SY.owner = s.owner; SY.code = s.code || null;
     updateMyName();
     if (!s.code && !snap.metadata.fromCache) makeCode(shop).catch(console.error); // teams made before invite codes
+    if (!snap.metadata.fromCache) askNameOnce(s.names || {});
+    O.refresh(); // team names feed the "For" suggestions and My tasks
     renderCard();
   }, err => { if (live() && err.code === 'permission-denied') { disconnect(); setStatus('error', 'This account is no longer in this team, or the database rules are not published. Sign out, or ask the team owner.'); } });
   unsubItems = F.onSnapshot(F.collection(db, 'shops', shop, 'items'), { includeMetadataChanges: true }, snap => {
@@ -209,6 +211,25 @@ function dropDuplicateTemplates(server) {
   const have = new Set(st.map(key));
   const keep = templates.filter(t => server.has('t_' + t.id) || !have.has(key(t)));
   if (keep.length !== templates.length) O.apply(orders, keep);
+}
+
+// First sign-in on a device: ask for a real name instead of showing the start of the email.
+let nameAsked = false;
+async function askNameOnce(names) {
+  const u = SY.user, key = 'opsChecklist.nameAsked.' + u.uid;
+  if (nameAsked || localStorage.getItem(key)) return;
+  const cur = (names[u.uid] || '').trim();
+  if (cur && cur !== defaultName(u)) { localStorage.setItem(key, '1'); return; }
+  nameAsked = true;
+  await new Promise(r => setTimeout(r, 400)); // let the sign-in screen settle first
+  const name = await O.askText("What's your name?", 'Your teammates see it on tasks you tick and tasks assigned to you. You can change it later in Account & sync.', '', 'Save name');
+  localStorage.setItem(key, '1');
+  if (!name || !SY.shop) return;
+  try {
+    await fb.F.updateDoc(fb.F.doc(fb.db, 'shops', SY.shop), { ['names.' + u.uid]: name.slice(0, 40) });
+    SY.names[u.uid] = name.slice(0, 40); updateMyName(); renderCard();
+    O.toast('Thanks, ' + name.slice(0, 40) + '!');
+  } catch (e) { console.error(e); O.toast('Could not save your name. Try again in Account & sync.'); }
 }
 
 // ---------- invite codes ----------
