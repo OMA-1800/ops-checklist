@@ -89,7 +89,7 @@
   button.ghost { border-color: transparent; background: none; color: var(--muted); padding: 4px 7px; }
   button.ghost:hover { color: var(--text); background: var(--panel-2); }
   button.ghost.del:hover { color: var(--danger); background: var(--danger-soft); }
-  input[type=text], input[type=date], input[type=number], textarea, select {
+  input[type=text], input[type=date], input[type=number], input[type=tel], input[type=url], textarea, select {
     font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; width: 100%;
   }
   input::placeholder, textarea::placeholder { color: var(--muted); opacity: .75; }
@@ -187,9 +187,6 @@
   .item.flash { animation: flash 1.6s ease-out; }
   @keyframes flash { from { background: var(--accent-soft); } }
   .wrap { max-width: 880px; padding: 32px 40px 60px; }
-  .empty { max-width: 420px; margin: 20vh auto 0; text-align: center; color: var(--muted); }
-  .empty h2 { color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 22px; margin: 16px 0 6px; }
-  .empty svg { width: 64px; height: 64px; color: var(--line-strong); }
 
   .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
   .head h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 32px; line-height: 1.1; letter-spacing: .005em; }
@@ -198,6 +195,35 @@
   .head .notes { color: var(--text); margin-top: 6px; }
   .head .actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
+  /* client & payment card on the order page */
+  .cp { margin: 0 0 22px; padding: 16px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+  .cp-grid { display: grid; grid-template-columns: 1fr 1.3fr 0.8fr; gap: 12px; }
+  .cp-f > span { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
+  .cp-f .row { display: flex; gap: 6px; align-items: center; }
+  .cp-f input { min-width: 0; }
+  .cp-f .peso { position: relative; flex: 1; }
+  .cp-f .peso::before { content: "₱"; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); font-family: var(--font-display); }
+  .cp-f .peso input { padding-left: 24px; font-family: var(--font-display); }
+  a.btn-s { display: inline-flex; align-items: center; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--accent); font-weight: 600; font-size: 13px; text-decoration: none; white-space: nowrap; background: var(--panel); }
+  a.btn-s:hover { border-color: var(--accent); }
+  .pay { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; display: grid; grid-template-columns: 1fr auto; gap: 10px 20px; align-items: start; }
+  .pay-list { display: grid; gap: 4px; }
+  .pay-row { display: flex; gap: 10px; align-items: center; font-size: 13.5px; }
+  .pay-row b { font-family: var(--font-display); font-weight: 600; min-width: 74px; }
+  .pay-row .m { color: var(--muted); flex: 1; }
+  .pay-row button { border: none; background: none; color: var(--muted); padding: 2px 6px; }
+  .pay-row button:hover { color: var(--danger); }
+  .pay-add { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .pay-add .peso { flex: 0 1 120px; }
+  .pay-add input[type=text]:not(.amt) { flex: 1 1 140px; }
+  .bal { text-align: right; }
+  .bal .num { font-family: var(--font-display); font-size: 26px; font-weight: 600; line-height: 1.1; white-space: nowrap; }
+  .bal span { display: block; font-size: 12px; color: var(--muted); }
+  .bal.owe .num { color: var(--danger); }
+  .bal.paid .num { color: var(--ok); }
+  .order .meta .next { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .order .meta .owe { color: var(--danger); font-weight: 600; white-space: nowrap; }
+  .order .meta { min-width: 0; }
   .summary { display: flex; align-items: center; gap: 22px; margin: 24px 0 22px; padding: 16px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
   .summary .num { font-family: var(--font-display); font-size: 30px; font-weight: 600; line-height: 1; white-space: nowrap; }
   .summary .num small { font-size: 16px; color: var(--muted); font-weight: 400; }
@@ -327,13 +353,17 @@
     .order { padding: 13px 12px 13px 14px; }
     .dash-stats { grid-template-columns: repeat(2, 1fr); }
     .stage { grid-template-columns: 1fr; gap: 6px; }
+    .cp { padding: 14px; }
+    .cp-grid { grid-template-columns: 1fr; gap: 10px; }
+    .pay { grid-template-columns: 1fr; }
+    .bal { text-align: left; order: -1; }
     .item .meta input.who { font-size: 16px; width: 140px; }
     .wrap { padding: 20px 16px 40px; }
     .summary { flex-wrap: wrap; }
     .add-row { flex-wrap: wrap; }
     .add-row select { width: 100%; }
     /* iPhone: 16px inputs stop Safari zooming in on tap; bigger tap targets */
-    input[type=text], input[type=date], input[type=number], textarea, select { font-size: 16px; }
+    input[type=text], input[type=date], input[type=number], input[type=tel], input[type=url], textarea, select { font-size: 16px; }
     .size input { font-size: 16px; }
     button.ghost { padding: 8px 10px; }
     .order .odel { padding: 8px; opacity: .8; }
@@ -388,9 +418,9 @@
     .pane { min-height: calc(100dvh - var(--tabbar-h)); }
     .toast { bottom: calc(var(--tabbar-h) + 12px); }
     /* #1 a task shows only what's filled in; "Due, For, note" opens the rest */
-    .item:not(.open) .empty { display: none; }
+    .item:not(.open) .unset { display: none; }
     .item .more { display: inline-flex; border: none; background: none; padding: 4px 0; color: var(--accent); font-size: 12.5px; font-weight: 600; }
-    .item .meta:not(:has(> :not(.empty))) { margin-top: 0; }
+    .item .meta:not(:has(> :not(.unset))) { margin-top: 0; }
     /* #2 every size visible at once: three to a row */
     .sizes { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; overflow: visible; }
     .size input { padding: 8px 7px; }
@@ -724,6 +754,24 @@ function stats(o) {
   return { done, total: leaves.length, pct: leaves.length ? Math.round(done / leaves.length * 100) : 0, complete: leaves.length > 0 && done === leaves.length };
 }
 const order = () => state.orders.find(o => o.id === selectedId);
+// money: price and payments are kept on the order (o.price, o.payments = [{id, amt, date, by, note}])
+const num = v => { const n = parseFloat(String(v ?? '').replace(/[^\d.]/g, '')); return isFinite(n) ? n : 0; };
+const peso = n => '₱' + (Math.round(n * 100) / 100).toLocaleString('en-PH', { maximumFractionDigits: 2 });
+const paidOf = o => (o.payments || []).reduce((a, p) => a + num(p.amt), 0);
+const balanceOf = o => num(o.price) - paidOf(o);
+const owes = o => num(o.price) > 0 && balanceOf(o) > 0.004;
+const telOf = s => String(s || '').replace(/[^\d+]/g, '');
+const linkOf = s => { s = String(s || '').trim(); if (!s) return ''; if (!/^https?:\/\//i.test(s)) s = 'https://' + s; try { const u = new URL(s); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } };
+function nextTask(o) { // the first unfinished task, with its main task's title
+  let parent = '';
+  for (let i = 0; i < o.items.length; i++) {
+    const it = o.items[i];
+    if (it.level === 0) parent = it.title;
+    if (isGroup(o.items, i) || it.done) continue;
+    return { it, label: it.level ? it.title : it.title, parent: it.level ? parent : '' };
+  }
+  return null;
+}
 const newVariant = labels => ({ id: uid(), name: '', color: '', sizes: labels.map(label => ({ label, n: '' })) });
 const newItem = (title, level = 0, labels) => {
   const it = { id: uid(), title, level, done: false, doneAt: null, note: '', due: '' };
@@ -831,6 +879,8 @@ function renderToday() {
   const t = today(), entries = dueEntries();
   const late = entries.filter(e => e.due < t), now = entries.filter(e => e.due === t), soon = entries.filter(e => e.due > t);
   const active = state.orders.filter(o => !o.deletedAt && !stats(o).complete);
+  // finished orders that still owe come first
+  const unpaid = state.orders.filter(o => !o.deletedAt && owes(o)).sort((a, b) => stats(b).complete - stats(a).complete || balanceOf(b) - balanceOf(a));
   const stages = new Map();
   active.forEach(o => { const s = stageOf(o) || 'Not started'; if (!stages.has(s)) stages.set(s, []); stages.get(s).push(o); });
   const section = (title, list, empty) => `<h3>${title} <small>${list.length || ''}</small></h3>
@@ -846,6 +896,10 @@ function renderToday() {
     ${late.length ? section('Overdue', late, '') : ''}
     ${section('Due today', now, 'Nothing is due today.')}
     ${section('Next 7 days', soon, 'Nothing is due this week. Add due dates to orders and tasks to see them here.')}
+    ${unpaid.length ? `<h3>Unpaid balance <small>${peso(unpaid.reduce((a, o) => a + balanceOf(o), 0))} in all</small></h3>
+    <div class="dlist">${unpaid.map(o => `<div class="drow" data-open="${o.id}"><div><div class="t">${esc(o.client)}</div>
+      <div class="m">${stats(o).complete ? 'Order done, not fully paid' : `${peso(paidOf(o))} of ${peso(num(o.price))} paid`}</div></div>
+      <div class="when ${stats(o).complete ? 'late' : ''}">${peso(balanceOf(o))}</div></div>`).join('')}</div>` : ''}
     <h3>Where every order is <small>by its next unfinished step</small></h3>
     <div class="dlist">${active.length ? [...stages].map(([s, os]) => `<div class="stage"><div class="sn">${esc(s)}<small>${os.length}</small></div>
       <div class="chips">${os.map(o => `<span class="chip ${o.due && o.due < t ? 'late' : ''}" data-open="${o.id}">${esc(o.client)}</span>`).join('')}</div></div>`).join('')
@@ -905,13 +959,14 @@ function renderList() {
   const list = visibleOrders();
   const t = today();
   $('#orderList').innerHTML = list.length ? list.map(o => {
-    const s = stats(o), pcs = orderPcs(o);
+    const s = stats(o), pcs = orderPcs(o), nx = s.complete ? null : nextTask(o);
     const late = !s.complete && o.due && o.due < t;
     return `<div class="order ${o.id === selectedId ? 'active' : ''}" data-id="${o.id}" tabindex="0">
       <div class="row1"><span class="name">${esc(o.client)}</span>
         <span class="right"><span class="count">${s.done}/${s.total}</span>
           <button class="odel" data-del="${o.id}" title="Delete order" aria-label="Delete order for ${esc(o.client)}">${TRASH_ICON}</button></span></div>
       ${pcs || o.due ? `<div class="meta">${pcs ? `<span>${pcs} pcs</span>` : ''}${o.due ? `<span class="${late ? 'late' : ''}">${late ? 'Overdue' : 'Due'} ${fmtDate(o.due)}</span>` : ''}</div>` : ''}
+      ${nx || owes(o) ? `<div class="meta">${nx ? `<span class="next">Next: ${esc(nx.label)}${nx.it.assignee ? ` (${esc(nx.it.assignee)})` : ''}</span>` : ''}${owes(o) ? `<span class="owe">${peso(balanceOf(o))} unpaid</span>` : ''}</div>` : ''}
       <div class="bar ${s.complete ? 'full' : ''}"><div style="width:${s.pct}%"></div></div>
     </div>`;
   }).join('') + '' : `<p class="list-empty">${state.orders.length ? (filter === 'done' ? 'No completed orders yet.' : filter === 'active' ? 'Nothing in progress. Every order is done.' : 'No orders match your search.') : 'No orders yet. Use "New order" to add your first one.'}</p>`;
@@ -940,12 +995,12 @@ function renderMain() {
         <div class="meta">
           ${extra}
           ${!group && it.done ? `<span class="doneat">Done ${fmtShort(it.doneAt)}${it.doneBy ? ` by ${esc(it.doneBy)}` : ''}</span>` : ''}
-          <label class="${it.due ? '' : 'empty'}">Due <input type="date" data-act="due" value="${esc(it.due)}"></label>
-          ${group ? '' : `<label class="${it.assignee ? '' : 'empty'}">For <input type="text" class="who" list="dlPeople" data-act="who" value="${esc(it.assignee || '')}" placeholder="Anyone" autocomplete="off"></label>`}
+          <label class="${it.due ? '' : 'unset'}">Due <input type="date" data-act="due" value="${esc(it.due)}"></label>
+          ${group ? '' : `<label class="${it.assignee ? '' : 'unset'}">For <input type="text" class="who" list="dlPeople" data-act="who" value="${esc(it.assignee || '')}" placeholder="Anyone" autocomplete="off"></label>`}
           ${late ? '<span class="late">Overdue</span>' : ''}
         </div>
         ${it.sizeLabels?.length ? renderVariants(it) : ''}
-        <textarea class="note ${it.note ? '' : 'empty'}" data-act="note" rows="1" placeholder="Add a note">${esc(it.note)}</textarea>
+        <textarea class="note ${it.note ? '' : 'unset'}" data-act="note" rows="1" placeholder="Add a note">${esc(it.note)}</textarea>
         ${!it.due || !it.note || (!group && !it.assignee) ? `<button class="more" data-act="more">${openItems.has(it.id) ? 'Hide' : `+ ${[!it.due && 'Due', !group && !it.assignee && 'For', !it.note && 'note'].filter(Boolean).join(', ')}`}</button>` : ''}
       </div>
       <div class="tools">
@@ -985,6 +1040,7 @@ function renderMain() {
       </div>
       ${hasQty(o) ? `<div class="pcs"><div class="num" id="sumPcs">${pcs}</div><span>pieces</span></div>` : ''}
     </div>
+    ${clientCard(o)}
     <div class="list">
       ${rows || '<p class="hint" style="padding:16px 18px;margin:0">This order has no tasks yet. Add one below.</p>'}
       <div class="add-row">
@@ -998,6 +1054,61 @@ function renderMain() {
     </div>
   </div>`;
 }
+function clientCard(o) {
+  const tel = telOf(o.phone), link = linkOf(o.link), price = num(o.price), paid = paidOf(o), bal = price - paid;
+  const pays = o.payments || [];
+  return `<div class="cp">
+    <div class="cp-grid">
+      <label class="cp-f"><span>Client phone</span><div class="row">
+        <input type="tel" data-oact="phone" value="${esc(o.phone || '')}" placeholder="0917 123 4567" autocomplete="off">
+        ${tel ? `<a class="btn-s" href="tel:${esc(tel)}">Call</a><a class="btn-s" href="sms:${esc(tel)}">Text</a>` : ''}</div></label>
+      <label class="cp-f"><span>Messenger or Facebook link</span><div class="row">
+        <input type="url" data-oact="link" value="${esc(o.link || '')}" placeholder="m.me/username" autocomplete="off">
+        ${link ? `<a class="btn-s" href="${esc(link)}" target="_blank" rel="noopener">Message</a>` : ''}</div></label>
+      <label class="cp-f"><span>Price of the order</span><div class="row"><span class="peso"><input type="text" inputmode="decimal" data-oact="price" value="${esc(o.price || '')}" placeholder="0"></span></div></label>
+    </div>
+    <div class="pay">
+      <div>
+        <div class="pay-list">${pays.length ? pays.map(p => `<div class="pay-row"><b>${peso(num(p.amt))}</b>
+          <span class="m">${p.note ? `${esc(p.note)}, ` : ''}${fmtDate(p.date)}${p.by ? ` by ${esc(p.by)}` : ''}</span>
+          <button data-oact="paydel" data-pid="${p.id}" title="Remove payment" aria-label="Remove payment of ${peso(num(p.amt))}">✕</button></div>`).join('')
+          : '<div class="pay-row"><span class="m">No payments yet.</span></div>'}</div>
+        <div class="pay-add">
+          <span class="peso"><input type="text" class="amt" inputmode="decimal" id="payAmt" placeholder="Amount" aria-label="Payment amount"></span>
+          <input type="text" id="payNote" placeholder="e.g. Down payment, GCash" aria-label="Payment note">
+          <button data-oact="payadd">Add payment</button>
+        </div>
+      </div>
+      <div class="bal ${price ? (bal > 0.004 ? 'owe' : 'paid') : ''}">
+        <div class="num">${price ? (bal > 0.004 ? peso(bal) : 'Paid') : peso(paid)}</div>
+        <span>${price ? (bal > 0.004 ? `balance, ${peso(paid)} of ${peso(price)} paid` : bal < -0.004 ? `overpaid by ${peso(-bal)}` : `${peso(price)} paid in full`) : 'paid so far. Add the price to see the balance.'}</span>
+      </div>
+    </div>
+  </div>`;
+}
+function addPayment() {
+  const o = order(), amt = num($('#payAmt').value);
+  if (!amt) { $('#payAmt').focus(); return toast('Enter the amount paid'); }
+  (o.payments ||= []).push({ id: uid(), amt, date: today(), note: $('#payNote').value.trim().slice(0, 60), ...(myName() ? { by: myName() } : {}) });
+  save(); render(); toast(`Payment of ${peso(amt)} added`);
+}
+$('#main').addEventListener('click', e => {
+  const b = e.target.closest('[data-oact]'); if (!b || !order()) return;
+  if (b.dataset.oact === 'payadd') return addPayment();
+  if (b.dataset.oact === 'paydel') {
+    const o = order(), p = (o.payments || []).find(x => x.id === b.dataset.pid); if (!p) return;
+    askConfirm('Remove this payment?', `<p style="margin:0"><b>${peso(num(p.amt))}</b>${p.note ? ` (${esc(p.note)})` : ''} from ${fmtDate(p.date)} will be removed from this order.</p>`, 'Remove payment')
+      .then(ok => { if (!ok) return; o.payments = o.payments.filter(x => x !== p); save(); render(); });
+  }
+});
+$('#main').addEventListener('keydown', e => { if ((e.target.id === 'payAmt' || e.target.id === 'payNote') && e.key === 'Enter') addPayment(); });
+$('#main').addEventListener('change', e => {
+  const k = e.target.dataset.oact, o = order(); if (!k || !o || !['phone', 'link', 'price'].includes(k)) return;
+  const v = e.target.value.trim().slice(0, k === 'link' ? 200 : 30);
+  if (k === 'price' && v && !num(v)) { e.target.value = o.price || ''; return toast('Enter the price as a number, e.g. 12500'); }
+  if (v) o[k] = k === 'price' ? String(num(v)) : v; else delete o[k];
+  save(); render();
+});
 function renderVariants(it) {
   const vs = it.variants || [];
   return `<div class="variants">
@@ -1513,7 +1624,7 @@ const safeName = s => String(s).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g,
 function printOrder() { window.print(); }
 $('#btnExportCsv').addEventListener('click', async () => {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const rows = [['Client', 'Order notes', 'Order due', 'Main task', 'Sub-task', 'Quantity', 'Assigned to', 'Status', 'Done at', 'Done by', 'Task due', 'Notes']];
+  const rows = [['Client', 'Order notes', 'Order due', 'Main task', 'Sub-task', 'Quantity', 'Assigned to', 'Status', 'Done at', 'Done by', 'Task due', 'Notes', 'Client phone', 'Price', 'Paid', 'Balance']];
   let archived = [];
   try { archived = await archiveStore.list(); } catch (e) { toast('Archive not included: could not load it'); }
   [...state.orders.filter(o => !o.deletedAt), ...archived].forEach(o => {
@@ -1521,7 +1632,7 @@ $('#btnExportCsv').addEventListener('click', async () => {
     o.items.forEach((it, i) => {
       if (it.level === 0) parent = it.title;
       if (isGroup(o.items, i)) return;
-      rows.push([o.client, o.desc, o.due, it.level ? parent : it.title, it.level ? it.title : '', qtyText(it), it.assignee || '', it.done ? (o.archivedAt ? 'Done (archived)' : 'Done') : 'Pending', it.doneAt ? fmt(it.doneAt) : '', it.doneBy || '', it.due, it.note]);
+      rows.push([o.client, o.desc, o.due, it.level ? parent : it.title, it.level ? it.title : '', qtyText(it), it.assignee || '', it.done ? (o.archivedAt ? 'Done (archived)' : 'Done') : 'Pending', it.doneAt ? fmt(it.doneAt) : '', it.doneBy || '', it.due, it.note, o.phone || '', o.price || '', o.payments?.length ? paidOf(o) : '', num(o.price) ? balanceOf(o) : '']);
     });
   });
   if (await download(`ops-checklist-${today()}.csv`, '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n'), 'text/csv')) toast('Exported');
@@ -1560,7 +1671,7 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=6').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=7').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
