@@ -218,6 +218,34 @@
   .pay-add .peso { flex: 0 1 120px; }
   .pay-add input[type=text]:not(.amt) { flex: 1 1 140px; }
   .bal { text-align: right; }
+  .cp > summary { list-style: none; cursor: pointer; display: flex; gap: 14px; align-items: baseline; justify-content: space-between; }
+  .cp > summary::-webkit-details-marker { display: none; }
+  .cp > summary b { font-family: var(--font-display); font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .cp > summary b::before { content: "\25B8"; display: inline-block; margin-right: 8px; color: var(--muted); transition: transform .15s; }
+  .cp[open] > summary { margin-bottom: 12px; }
+  .cp[open] > summary b::before { transform: rotate(90deg); }
+  .cp-peek { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .cp-peek.owe { color: var(--danger); font-weight: 600; }
+  .cp[open] .cp-peek { display: none; }
+  .cp-grid.cp-2 { grid-template-columns: 1fr 1fr; }
+  .cp-grid.cp-3 { grid-template-columns: 1fr 1fr 1fr; margin-top: 12px; }
+  .cp-calc { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+  .cp-calc b { color: var(--text); font-family: var(--font-display); }
+  .cp-del { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .cp-f input[readonly] { background: var(--bg); color: var(--muted); }
+  .relbar { margin: 0 0 22px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); display: flex; gap: 10px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .relbar b { display: block; font-family: var(--font-display); font-weight: 600; }
+  .relbar span { font-size: 13px; color: var(--muted); }
+  .relbar .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .relbar.ready { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
+  .relbar.gone b { color: var(--ok); }
+  .relbar.paused { border-color: #d29a1e; background: color-mix(in srgb, #d29a1e 9%, var(--panel)); }
+  .relbar label { display: flex; gap: 8px; align-items: center; font-size: 13.5px; color: var(--muted); }
+  .relbar select { width: auto; }
+  .jo { font-family: var(--font-display); font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+  .order .meta .next.ready { color: var(--accent); font-weight: 600; }
+  .order .meta .next.wait { color: #b07d10; font-weight: 600; }
+  .o-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
   .bal .num { font-family: var(--font-display); font-size: 26px; font-weight: 600; line-height: 1.1; white-space: nowrap; }
   .bal span { display: block; font-size: 12px; color: var(--muted); }
   .bal.owe .num { color: var(--danger); }
@@ -379,6 +407,9 @@
     .stage { grid-template-columns: 1fr; gap: 6px; }
     .cp { padding: 14px; }
     .cp-grid { grid-template-columns: 1fr; gap: 10px; }
+    .cp-grid.cp-2 { grid-template-columns: 1fr; }
+    .cp-grid.cp-3 { grid-template-columns: 1fr 1fr; }
+    .cp-grid.cp-3 > :last-child { grid-column: 1 / -1; }
     .pay { grid-template-columns: 1fr; }
     .bal { text-align: left; order: -1; }
     .item .meta input.who { font-size: 16px; width: 140px; }
@@ -550,7 +581,7 @@
         <button data-view="mine"><span>My tasks</span><span class="vcount" id="cntMine"></span></button>
         <button data-view="cal"><span>Calendar</span></button>
       </div>
-      <input type="text" id="search" placeholder="Search clients" aria-label="Search clients">
+      <input type="text" id="search" placeholder="Search client, JO no. or phone" aria-label="Search orders">
       <div class="seg" id="tabs" role="tablist">
         <button data-f="active" class="on">In progress</button>
         <button data-f="done">Completed</button>
@@ -592,6 +623,14 @@
       <label class="field"><span>Client name</span><input type="text" id="oClient" placeholder="e.g. Juan Dela Cruz or ABC Company"></label>
       <label class="field" id="oDescField"><span>Order notes</span><input type="text" id="oDesc" placeholder="e.g. black shirts, front and back print"></label>
       <label class="field"><span>Due date</span><input type="date" id="oDue"></label>
+      <div id="oMoney">
+        <label class="field"><span>Client phone</span><input type="tel" id="oPhone" placeholder="0917 123 4567" autocomplete="off"></label>
+        <div class="o-two">
+          <label class="field"><span>Price of the order</span><input type="text" inputmode="decimal" id="oPrice" placeholder="Optional"></label>
+          <label class="field"><span>Down payment</span><input type="text" inputmode="decimal" id="oDown" placeholder="Optional"></label>
+        </div>
+        <label class="field"><span>Paid through</span><input type="text" id="oDownHow" placeholder="e.g. GCash, cash, bank"></label>
+      </div>
       <div id="oCustom" hidden>
         <div class="field" style="margin-bottom:4px"><span>Checklist for this order</span></div>
         <p class="hint">→ turns a task into a sub-task. # adds size or quantity fields. Press <kbd>Enter</kbd> to add the next task.</p>
@@ -868,6 +907,27 @@ const varTotal = v => v.sizes.reduce((a, q) => a + (parseInt(q.n, 10) || 0), 0);
 const qtyTotal = it => (it.variants || []).reduce((a, v) => a + varTotal(v), 0);
 const orderPcs = o => o.items.reduce((a, it) => a + qtyTotal(it), 0);
 const hasQty = o => o.items.some(it => it.sizeLabels?.length);
+const isBig = l => /^\s*(\d\s*X+L|XXX*L)/i.test(l || ''); // 2XL, 3XL, XXL and up
+const bigPcs = o => o.items.reduce((a, it) => a + (it.variants || []).reduce((b, v) => b + v.sizes.reduce((c, q, i) => c + (isBig(it.sizeLabels?.[i]) ? (parseInt(q.n, 10) || 0) : 0), 0), 0), 0);
+function autoPrice(o) { // with a price per piece, the order price = pieces x price + pieces 2XL and up x add-on
+  if (!num(o.unit)) return false;
+  const p = String(Math.round((orderPcs(o) * num(o.unit) + bigPcs(o) * num(o.addon)) * 100) / 100);
+  if (p === o.price) return false;
+  o.price = p; return true;
+}
+const NO_KEY = 'opsChecklist.lastNo';
+const jo = o => o.no ? `JO-${String(o.no).padStart(4, '0')}` : '';
+const STATUS = { waiting: 'Waiting for client', hold: 'On hold' };
+const RELEASE = ['Picked up', 'Shipped', 'Delivered'];
+const isDone = o => !!o.released && stats(o).complete; // every task done AND the client has it
+const toRelease = o => !o.released && stats(o).complete;
+const paused = o => !!STATUS[o.status] && !stats(o).complete;
+function numberOrders() { // give every order a short number, oldest first
+  let max = state.orders.reduce((m, o) => Math.max(m, o.no || 0), +localStorage.getItem(NO_KEY) || 0), changed = false;
+  state.orders.filter(o => !o.no).sort((a, b) => (a.created || '').localeCompare(b.created || '')).forEach(o => { o.no = ++max; changed = true; });
+  localStorage.setItem(NO_KEY, String(max));
+  return changed;
+}
 const qtyText = it => !it.variants?.length ? '' : it.variants.map(v => {
   const name = [v.name || 'Variation', v.color].filter(Boolean).join(', ');
   const sizes = v.sizes.filter(q => q.n !== '' && q.n != null).map(q => `${q.label} ${q.n}`).join(', ');
@@ -932,12 +992,12 @@ function taskRows() { // every leaf task of every live order, with its main task
 }
 const myName = () => window.SYNC?.myName || '';
 function counts() {
-  const t = today(), rows = taskRows().filter(r => !r.it.done);
+  const t = today(), rows = taskRows().filter(r => !r.it.done && !paused(r.o));
   const lateTasks = rows.filter(r => r.it.due && r.it.due < t).length;
   const dueToday = rows.filter(r => r.it.due === t).length;
-  const lateOrders = state.orders.filter(o => !o.deletedAt && o.due && o.due < t && !stats(o).complete).length;
+  const lateOrders = state.orders.filter(o => !o.deletedAt && o.due && o.due < t && !isDone(o) && !paused(o)).length;
   const mine = myName() ? rows.filter(r => same(r.it.assignee, myName())).length : 0;
-  return { late: lateTasks + lateOrders, today: dueToday + state.orders.filter(o => !o.deletedAt && o.due === t && !stats(o).complete).length, mine };
+  return { late: lateTasks + lateOrders, today: dueToday + state.orders.filter(o => !o.deletedAt && o.due === t && !isDone(o) && !paused(o)).length, mine };
 }
 function renderViewsNav() {
   const c = counts(), noOrder = !order();
@@ -950,8 +1010,8 @@ function renderViewsNav() {
 const whenLabel = d => { const t = today(); return d < t ? `Overdue, ${fmtDate(d).replace(/, \d{4}$/, '')}` : d === t ? 'Today' : new Date(d + 'T00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
 function dueEntries() {
   const t = today(), week = addDays(t, 7), out = [];
-  taskRows().forEach(r => { if (!r.it.done && r.it.due && r.it.due <= week) out.push({ o: r.o, it: r.it, title: r.label, due: r.it.due }); });
-  state.orders.forEach(o => { if (!o.deletedAt && o.due && o.due <= week && !stats(o).complete) out.push({ o, title: 'Whole order due', due: o.due }); });
+  taskRows().forEach(r => { if (!r.it.done && !paused(r.o) && r.it.due && r.it.due <= week) out.push({ o: r.o, it: r.it, title: r.label, due: r.it.due }); });
+  state.orders.forEach(o => { if (!o.deletedAt && o.due && o.due <= week && !isDone(o) && !paused(o)) out.push({ o, title: 'Whole order due', due: o.due }); });
   return out.sort((a, b) => a.due.localeCompare(b.due) || a.o.client.localeCompare(b.o.client));
 }
 const dueRow = e => `<div class="drow" data-open="${e.o.id}" ${e.it ? `data-item="${e.it.id}"` : ''}>
@@ -964,11 +1024,12 @@ function stageOf(o) { // the first main task that isn't finished yet
 function renderToday() {
   const t = today(), entries = dueEntries();
   const late = entries.filter(e => e.due < t), now = entries.filter(e => e.due === t), soon = entries.filter(e => e.due > t);
-  const active = state.orders.filter(o => !o.deletedAt && !stats(o).complete);
+  const active = state.orders.filter(o => !o.deletedAt && !isDone(o) && !paused(o));
+  const ready = state.orders.filter(o => !o.deletedAt && toRelease(o)), waiting = state.orders.filter(o => !o.deletedAt && paused(o));
   // finished orders that still owe come first
   const unpaid = state.orders.filter(o => !o.deletedAt && owes(o)).sort((a, b) => stats(b).complete - stats(a).complete || balanceOf(b) - balanceOf(a));
   const stages = new Map();
-  active.forEach(o => { const s = stageOf(o) || 'Not started'; if (!stages.has(s)) stages.set(s, []); stages.get(s).push(o); });
+  active.forEach(o => { const s = toRelease(o) ? 'Ready to release' : stageOf(o) || 'Not started'; if (!stages.has(s)) stages.set(s, []); stages.get(s).push(o); });
   const section = (title, list, empty) => `<h3>${title} <small>${list.length || ''}</small></h3>
     <div class="dlist">${list.length ? list.map(dueRow).join('') : `<p class="dash-empty">${empty}</p>`}</div>`;
   $('#main').innerHTML = `<div class="wrap dash">
@@ -979,9 +1040,17 @@ function renderToday() {
       <div class="stat"><b>${soon.length}</b><span>Due in the next 7 days</span></div>
       <div class="stat"><b>${active.length}</b><span>Orders in progress</span></div>
     </div>
+    ${ready.length ? `<h3>Ready to release <small>${ready.length}</small></h3>
+    <div class="dlist">${ready.map(o => `<div class="drow" data-open="${o.id}"><div><div class="t">${esc(o.client)}</div>
+      <div class="m">${jo(o)}, every task done${o.addr ? ', for delivery' : ', for pickup'}</div></div>
+      <div class="when ${owes(o) ? 'late' : ''}">${owes(o) ? `${peso(balanceOf(o))} to collect` : 'Paid'}</div></div>`).join('')}</div>` : ''}
     ${late.length ? section('Overdue', late, '') : ''}
     ${section('Due today', now, 'Nothing is due today.')}
     ${section('Next 7 days', soon, 'Nothing is due this week. Add due dates to orders and tasks to see them here.')}
+    ${waiting.length ? `<h3>Waiting on the client <small>${waiting.length}</small></h3>
+    <div class="dlist">${waiting.map(o => `<div class="drow" data-open="${o.id}"><div><div class="t">${esc(o.client)}</div>
+      <div class="m">${STATUS[o.status]}${o.statusAt ? ` since ${fmtDate(o.statusAt)}` : ''}</div></div>
+      <div class="when">${o.due ? esc(whenLabel(o.due)) : ''}</div></div>`).join('')}</div>` : ''}
     ${unpaid.length ? `<h3>Unpaid balance <small>${peso(unpaid.reduce((a, o) => a + balanceOf(o), 0))} in all</small></h3>
     <div class="dlist">${unpaid.map(o => `<div class="drow" data-open="${o.id}"><div><div class="t">${esc(o.client)}</div>
       <div class="m">${stats(o).complete ? 'Order done, not fully paid' : `${peso(paidOf(o))} of ${peso(num(o.price))} paid`}</div></div>
@@ -996,7 +1065,7 @@ let calMonth = today().slice(0, 7), calDay = today();
 function allDue() { // every unfinished task and unfinished order that has a due date
   const out = [];
   taskRows().forEach(r => { if (!r.it.done && r.it.due) out.push({ o: r.o, it: r.it, title: r.label, due: r.it.due }); });
-  state.orders.forEach(o => { if (!o.deletedAt && o.due && !stats(o).complete) out.push({ o, title: 'Whole order due', due: o.due }); });
+  state.orders.forEach(o => { if (!o.deletedAt && o.due && !isDone(o)) out.push({ o, title: 'Whole order due', due: o.due }); });
   return out;
 }
 function renderCal() {
@@ -1072,8 +1141,8 @@ function visibleOrders() {
   const q = $('#search').value.trim().toLowerCase();
   return state.orders.filter(o => {
     if (o.deletedAt) return false;
-    if (q && !(o.client + ' ' + (o.desc || '')).toLowerCase().includes(q)) return false;
-    const c = stats(o).complete;
+    if (q && !(`${o.client} ${o.desc || ''} ${jo(o)} ${o.phone || ''} ${telOf(o.phone)}`).toLowerCase().includes(q)) return false;
+    const c = isDone(o);
     return filter === 'all' || (filter === 'done' ? c : !c);
   });
 }
@@ -1082,13 +1151,15 @@ function renderList() {
   const t = today();
   $('#orderList').innerHTML = list.length ? list.map(o => {
     const s = stats(o), pcs = orderPcs(o), nx = s.complete ? null : nextTask(o);
-    const late = !s.complete && o.due && o.due < t;
+    const late = !isDone(o) && o.due && o.due < t;
+    const tag = toRelease(o) ? '<span class="next ready">Ready to release</span>' : paused(o) ? `<span class="next wait">${STATUS[o.status]}</span>`
+      : nx ? `<span class="next">Next: ${esc(nx.label)}${nx.it.assignee ? ` (${esc(nx.it.assignee)})` : ''}</span>` : o.released ? `<span class="next">${esc(o.released.how)}</span>` : '';
     return `<div class="order ${o.id === selectedId ? 'active' : ''}" data-id="${o.id}" tabindex="0">
       <div class="row1"><span class="name">${esc(o.client)}</span>
         <span class="right"><span class="count">${s.done}/${s.total}</span>
           <button class="odel" data-del="${o.id}" title="Delete order" aria-label="Delete order for ${esc(o.client)}">${TRASH_ICON}</button></span></div>
-      ${pcs || o.due ? `<div class="meta">${pcs ? `<span>${pcs} pcs</span>` : ''}${o.due ? `<span class="${late ? 'late' : ''}">${late ? 'Overdue' : 'Due'} ${fmtDate(o.due)}</span>` : ''}</div>` : ''}
-      ${nx || owes(o) ? `<div class="meta">${nx ? `<span class="next">Next: ${esc(nx.label)}${nx.it.assignee ? ` (${esc(nx.it.assignee)})` : ''}</span>` : ''}${owes(o) ? `<span class="owe">${peso(balanceOf(o))} unpaid</span>` : ''}</div>` : ''}
+      ${pcs || o.due || o.no ? `<div class="meta">${o.no ? `<span class="jo">${jo(o)}</span>` : ''}${pcs ? `<span>${pcs} pcs</span>` : ''}${o.due ? `<span class="${late ? 'late' : ''}">${late ? 'Overdue' : 'Due'} ${fmtDate(o.due)}</span>` : ''}</div>` : ''}
+      ${tag || owes(o) ? `<div class="meta">${tag}${owes(o) ? `<span class="owe">${peso(balanceOf(o))} unpaid</span>` : ''}</div>` : ''}
       <div class="bar ${s.complete ? 'full' : ''}"><div style="width:${s.pct}%"></div></div>
     </div>`;
   }).join('') + '' : `<p class="list-empty">${state.orders.length ? (filter === 'done' ? 'No completed orders yet.' : filter === 'active' ? 'Nothing in progress. Every order is done.' : 'No orders match your search.') : 'No orders yet. Use "New order" to add your first one.'}</p>`;
@@ -1118,14 +1189,14 @@ function renderMain() {
           ${extra}
           ${!group && it.done ? `<span class="doneat">Done ${fmtShort(it.doneAt)}${it.doneBy ? ` by ${esc(it.doneBy)}` : ''}</span>` : ''}
           ${it.due ? `<label>Due <input type="date" data-act="due" value="${esc(it.due)}"></label>` : '<span class="unset"><button class="mini" data-act="duepick">+ Due date</button><input type="date" data-act="due" value="" hidden aria-label="Due date"></span>'}
-          ${group ? '' : `<label class="${it.assignee ? '' : 'unset'}">For <input type="text" class="who" list="dlPeople" data-act="who" value="${esc(it.assignee || '')}" placeholder="Anyone" autocomplete="off"></label>`}
+          <label class="${it.assignee ? '' : 'unset'}" ${group ? 'title="Gives every unfinished sub-task to this person"' : ''}>For <input type="text" class="who" list="dlPeople" data-act="who" value="${esc(it.assignee || '')}" placeholder="${group ? 'All sub-tasks' : 'Anyone'}" autocomplete="off"></label>
           ${late ? '<span class="late">Overdue</span>' : ''}
           ${group ? '' : '<button class="mini unset" data-act="fpic" title="Attach a picture, e.g. the mockup or the DTF file">+ Picture</button><button class="mini unset" data-act="flink" title="Add a link to the file, e.g. Google Drive">+ Link</button>'}
         </div>
         ${it.sizeLabels?.length ? renderVariants(it) : ''}
         ${!group && it.files?.length ? filesBlock(it) : ''}
         <textarea class="note ${it.note ? '' : 'unset'}" data-act="note" rows="1" placeholder="Add a note">${esc(it.note)}</textarea>
-        ${!it.due || !it.note || !group ? `<button class="more" data-act="more">${openItems.has(it.id) ? 'Hide' : `+ ${[!it.due && 'Due', !group && !it.assignee && 'For', !it.note && 'note', !group && 'file'].filter(Boolean).join(', ')}`}</button>` : ''}
+        ${!it.due || !it.note || !group ? `<button class="more" data-act="more">${openItems.has(it.id) ? 'Hide' : `+ ${[!it.due && 'Due', !it.assignee && 'For', !it.note && 'note', !group && 'file'].filter(Boolean).join(', ')}`}</button>` : ''}
       </div>
       <div class="tools">
         <button class="ghost" data-act="up" title="Move up" aria-label="Move up">↑</button>
@@ -1135,7 +1206,7 @@ function renderMain() {
     </div>`;
   }).join('');
   const parents = items.filter(i => i.level === 0);
-  const late = !s.complete && o.due && o.due < t;
+  const late = !isDone(o) && o.due && o.due < t;
   const pcs = orderPcs(o);
   $('#main').innerHTML = `<div class="wrap">
     <div class="head">
@@ -1143,6 +1214,7 @@ function renderMain() {
         <h2>${esc(o.client)}</h2>
         ${o.desc ? `<div class="notes">${esc(o.desc)}</div>` : ''}
         <div class="sub">
+          ${o.no ? `<span class="jo">${jo(o)}</span>` : ''}
           ${o.due ? `<span class="${late ? 'late' : ''}">${late ? 'Overdue, was due' : 'Due'} ${fmtDate(o.due)}</span>` : ''}
           ${o.templateName ? `<span>Template: ${esc(o.templateName)}</span>` : ''}
           <span>Created ${fmt(o.created)}</span>
@@ -1156,7 +1228,7 @@ function renderMain() {
             <button id="btnEdit">Edit order</button>
             <button id="btnDup" title="Make a new order with the same checklist, variations and sizes">Duplicate order</button>
             <button id="btnSaveTpl" title="Reuse this order's checklist for future orders">Save as template</button>
-            ${s.complete ? '<button id="btnArchiveOrder" title="Put this completed order away in the Archive">Archive</button>' : ''}
+            ${isDone(o) ? '<button id="btnArchiveOrder" title="Put this completed order away in the Archive">Archive</button>' : ''}
             <button class="danger" id="btnDelOrder">Delete order</button>
           </div>
         </details>
@@ -1165,11 +1237,12 @@ function renderMain() {
     <div class="summary">
       <div class="num">${s.done}<small> / ${s.total}</small></div>
       <div class="grow">
-        <div class="lbl"><span>${s.complete ? '<span class="done-badge">Order complete</span>' : `${s.total - s.done} task${s.total - s.done === 1 ? '' : 's'} left`}</span><span>${s.pct}%</span></div>
+        <div class="lbl"><span>${s.complete ? `<span class="done-badge">${o.released ? esc(o.released.how) : 'All tasks done'}</span>` : `${s.total - s.done} task${s.total - s.done === 1 ? '' : 's'} left`}</span><span>${s.pct}%</span></div>
         <div class="bar ${s.complete ? 'full' : ''}"><div style="width:${s.pct}%"></div></div>
       </div>
       ${hasQty(o) ? `<div class="pcs"><div class="num" id="sumPcs">${pcs}</div><span>pieces</span></div>` : ''}
     </div>
+    ${statusBar(o, s)}
     ${clientCard(o)}
     <div class="list">
       ${rows || '<p class="hint" style="padding:16px 18px;margin:0">This order has no tasks yet. Add one below.</p>'}
@@ -1184,19 +1257,26 @@ function renderMain() {
     </div>
   </div>`;
 }
+let cpOpen = innerWidth > 760; // the card starts folded on phones so the checklist comes first
 function clientCard(o) {
   const tel = telOf(o.phone), link = linkOf(o.link), price = num(o.price), paid = paidOf(o), bal = price - paid;
-  const pays = o.payments || [];
-  return `<div class="cp">
-    <div class="cp-grid">
+  const pays = o.payments || [], unit = num(o.unit), addon = num(o.addon), big = bigPcs(o);
+  const peek = [o.phone, price ? (bal > 0.004 ? `${peso(bal)} balance` : 'Paid in full') : paid ? `${peso(paid)} paid` : '', o.addr ? 'For delivery' : ''].filter(Boolean).join(', ') || 'Add the phone, price and payments';
+  return `<details class="cp" ${cpOpen ? 'open' : ''}><summary><b>Client &amp; payment</b><span class="cp-peek ${price && bal > 0.004 ? 'owe' : ''}">${esc(peek)}</span></summary>
+    <div class="cp-grid cp-2">
       <label class="cp-f"><span>Client phone</span><div class="row">
         <input type="tel" data-oact="phone" value="${esc(o.phone || '')}" placeholder="0917 123 4567" autocomplete="off">
         ${tel ? `<a class="btn-s" href="tel:${esc(tel)}">Call</a><a class="btn-s" href="sms:${esc(tel)}">Text</a>` : ''}</div></label>
       <label class="cp-f"><span>Messenger or Facebook link</span><div class="row">
         <input type="url" data-oact="link" value="${esc(o.link || '')}" placeholder="m.me/username" autocomplete="off">
         ${link ? `<a class="btn-s" href="${esc(link)}" target="_blank" rel="noopener">Message</a>` : ''}</div></label>
-      <label class="cp-f"><span>Price of the order</span><div class="row"><span class="peso"><input type="text" inputmode="decimal" data-oact="price" value="${esc(o.price || '')}" placeholder="0"></span></div></label>
     </div>
+    <div class="cp-grid cp-3">
+      <label class="cp-f"><span>Price per piece</span><div class="row"><span class="peso"><input type="text" inputmode="decimal" data-oact="unit" value="${esc(o.unit || '')}" placeholder="Optional"></span></div></label>
+      <label class="cp-f"><span>Add-on for 2XL and up</span><div class="row"><span class="peso"><input type="text" inputmode="decimal" data-oact="addon" value="${esc(o.addon || '')}" placeholder="0"></span></div></label>
+      <label class="cp-f"><span>Price of the order</span><div class="row"><span class="peso"><input type="text" inputmode="decimal" data-oact="price" value="${esc(o.price || '')}" placeholder="0" ${unit ? 'readonly title="Worked out from the price per piece. Clear the price per piece to type your own."' : ''}></span></div></label>
+    </div>
+    ${unit ? `<p class="cp-calc">${orderPcs(o)} pcs × ${peso(unit)}${addon && big ? ` + ${big} pcs 2XL and up × ${peso(addon)}` : ''} = <b>${peso(price)}</b></p>` : ''}
     <div class="pay">
       <div>
         <div class="pay-list">${pays.length ? pays.map(p => `<div class="pay-row"><b>${peso(num(p.amt))}</b>
@@ -1214,19 +1294,33 @@ function clientCard(o) {
         <span>${price ? (bal > 0.004 ? `balance, ${peso(paid)} of ${peso(price)} paid` : bal < -0.004 ? `overpaid by ${peso(-bal)}` : `${peso(price)} paid in full`) : 'paid so far. Add the price to see the balance.'}</span>
       </div>
     </div>
-  </div>`;
+    <div class="cp-grid cp-2 cp-del">
+      <label class="cp-f"><span>Delivery address</span><input type="text" data-oact="addr" value="${esc(o.addr || '')}" placeholder="Leave blank if the client picks it up" autocomplete="off"></label>
+      <label class="cp-f"><span>Courier and tracking no.</span><input type="text" data-oact="track" value="${esc(o.track || '')}" placeholder="e.g. LBC 1234 5678 9012" autocomplete="off"></label>
+    </div>
+  </details>`;
 }
+function statusBar(o, s) {
+  if (o.released) return `<div class="relbar gone"><div><b>${esc(o.released.how)}</b><span>${fmtDate(o.released.at.slice(0, 10))}${o.released.by ? ` by ${esc(o.released.by)}` : ''}${o.track ? `, ${esc(o.track)}` : ''}</span></div>
+    <button data-oact="unrelease" title="Move the order back to In progress">Undo</button></div>`;
+  if (s.complete) return `<div class="relbar ready"><div><b>Every task is done</b><span>${owes(o) ? `Collect ${peso(balanceOf(o))}, then mark` : 'Mark'} how the client got the order. It moves to Completed.</span></div>
+    <div class="row">${RELEASE.map(h => `<button class="primary" data-oact="release" data-how="${h}">${h}</button>`).join('')}</div></div>`;
+  return `<div class="relbar ${paused(o) ? 'paused' : ''}"><label>Status <select data-oact="status">
+      <option value="">Working on it</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    <span>${paused(o) ? `Since ${fmtDate(o.statusAt || today())}. Not counted as overdue while it waits.` : 'Set "Waiting for client" while the mockup is out for approval.'}</span></div>`;
+}
+$('#main').addEventListener('toggle', e => { if (e.target.classList?.contains('cp')) cpOpen = e.target.open; }, true);
 function duplicateOrder(o) {
   const c = clone(o);
   Object.assign(c, { id: uid(), client: `${o.client} (copy)`, created: new Date().toISOString(), due: '' });
-  ['deletedAt', 'deletedBy', 'archivedAt', 'price', 'payments'].forEach(k => delete c[k]);
+  ['deletedAt', 'deletedBy', 'archivedAt', 'price', 'payments', 'no', 'status', 'statusAt', 'released', 'addr', 'track'].forEach(k => delete c[k]);
   c.items = c.items.map(it => {
     const n = { ...it, id: uid(), done: false, doneAt: null };
     ['doneBy', 'files', 'due', 'assignee'].forEach(k => delete n[k]);
     if (n.variants) n.variants = n.variants.map(v => ({ ...v, id: uid() }));
     return n;
   });
-  state.orders.unshift(c); selectedId = c.id; save(); render();
+  state.orders.unshift(c); selectedId = c.id; autoPrice(c); numberOrders(); save(); render();
   openOrderDialog(c); $('#oClient').select();
   toast('Copy made: same checklist, variations and sizes. Rename it and set the due date.');
 }
@@ -1239,6 +1333,11 @@ function addPayment() {
 $('#main').addEventListener('click', e => {
   const b = e.target.closest('[data-oact]'); if (!b || !order()) return;
   if (b.dataset.oact === 'payadd') return addPayment();
+  if (b.dataset.oact === 'release') {
+    const o = order(); o.released = { how: b.dataset.how, at: new Date().toISOString(), ...(myName() ? { by: myName() } : {}) }; delete o.status;
+    save(); render(); return toast(`${o.client}: ${b.dataset.how.toLowerCase()}. Moved to Completed.`);
+  }
+  if (b.dataset.oact === 'unrelease') { delete order().released; save(); render(); return toast('Back in progress'); }
   if (b.dataset.oact === 'paydel') {
     const o = order(), p = (o.payments || []).find(x => x.id === b.dataset.pid); if (!p) return;
     askConfirm('Remove this payment?', `<p style="margin:0"><b>${peso(num(p.amt))}</b>${p.note ? ` (${esc(p.note)})` : ''} from ${fmtDate(p.date)} will be removed from this order.</p>`, 'Remove payment')
@@ -1247,11 +1346,14 @@ $('#main').addEventListener('click', e => {
 });
 $('#main').addEventListener('keydown', e => { if ((e.target.id === 'payAmt' || e.target.id === 'payNote') && e.key === 'Enter') addPayment(); });
 $('#main').addEventListener('change', e => {
-  const k = e.target.dataset.oact, o = order(); if (!k || !o || !['phone', 'link', 'price'].includes(k)) return;
-  const v = e.target.value.trim().slice(0, k === 'link' ? 200 : 30);
-  if (k === 'price' && v && !num(v)) { e.target.value = o.price || ''; return toast('Enter the price as a number, e.g. 12500'); }
-  if (v) o[k] = k === 'price' ? String(num(v)) : v; else delete o[k];
-  save(); render();
+  const k = e.target.dataset.oact, o = order(); if (!k || !o) return;
+  if (k === 'status') { if (e.target.value) { o.status = e.target.value; o.statusAt = today(); } else { delete o.status; delete o.statusAt; } save(); return render(); }
+  if (!['phone', 'link', 'price', 'unit', 'addon', 'addr', 'track'].includes(k)) return;
+  const money = ['price', 'unit', 'addon'].includes(k);
+  const v = e.target.value.trim().slice(0, k === 'link' || k === 'addr' ? 200 : k === 'track' ? 80 : 30);
+  if (money && v && !num(v)) { e.target.value = o[k] || ''; return toast('Enter the amount as a number, e.g. 350'); }
+  if (v) o[k] = money ? String(num(v)) : v; else delete o[k];
+  autoPrice(o); save(); render();
 });
 // ---- task files ----
 // A task's files: it.files = [{ id, name, img, link }]. The picture itself (shrunk to a preview) lives on this
@@ -1430,7 +1532,7 @@ function renderVariants(it) {
     </div>
   </div>`;
 }
-function render() { fillDatalists(); renderList(); renderMain(); renderTrash(); }
+function render() { if (numberOrders()) save(); fillDatalists(); renderList(); renderMain(); renderTrash(); }
 document.addEventListener('click', e => { document.querySelectorAll('details.menu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.menu-list button')) d.open = false; }); });
 new MutationObserver(() => fillThumbs()).observe($('#main'), { childList: true });
 
@@ -1456,7 +1558,7 @@ function buildReceipt(o) {
   $('#printSheet').innerHTML = `
     <div class="ps-head">
       <div><div class="kind">${kind}</div><h1>${esc(biz || o.client)}</h1></div>
-      <div class="right">Date ${fmtDate(today())}<br>Order created ${fmtDate(o.created.slice(0, 10))}</div>
+      <div class="right">${o.no ? `${jo(o)}<br>` : ''}Date ${fmtDate(today())}<br>Order created ${fmtDate(o.created.slice(0, 10))}</div>
     </div>
     <div class="ps-meta">
       <div><small>Client</small><b>${esc(o.client)}</b></div>
@@ -1465,10 +1567,11 @@ function buildReceipt(o) {
       <div><small>Total pieces</small><b>${hasQty(o) ? orderPcs(o) : '—'}</b></div>
     </div>
     ${o.desc ? `<div class="ps-notes"><b>Order:</b> ${esc(o.desc)}</div>` : ''}
+    ${o.addr ? `<div class="ps-notes"><b>Deliver to:</b> ${esc(o.addr)}${o.track ? ` (${esc(o.track)})` : ''}</div>` : ''}
     ${qtyTables(o)}
     <div class="ps-h2">Amount</div>
     <table class="ps-money">
-      <tr><td>Price of the order</td><td class="n">${price ? peso(price) : '—'}</td></tr>
+      <tr><td>Price of the order${num(o.unit) ? ` (${orderPcs(o)} pcs × ${peso(num(o.unit))}${num(o.addon) && bigPcs(o) ? `, plus ${bigPcs(o)} pcs 2XL and up × ${peso(num(o.addon))}` : ''})` : ''}</td><td class="n">${price ? peso(price) : '—'}</td></tr>
       ${pays.map(p => `<tr><td>Payment, ${fmtDate(p.date)}${p.note ? ` (${esc(p.note)})` : ''}</td><td class="n">− ${peso(num(p.amt))}</td></tr>`).join('')}
       <tr class="tot"><td>${pays.length ? (bal > 0.004 ? 'Balance due' : 'Paid in full') : 'Total'}</td><td class="n">${pays.length ? peso(Math.max(bal, 0)) : price ? peso(price) : '—'}</td></tr>
     </table>
@@ -1501,7 +1604,7 @@ function buildPrintSheet() {
   }).join('');
   $('#printSheet').innerHTML = `
     <div class="ps-head">
-      <div><div class="kind">JOB SHEET</div><h1>${esc(o.client)}</h1></div>
+      <div><div class="kind">JOB SHEET${o.no ? ` ${jo(o)}` : ''}</div><h1>${esc(o.client)}</h1></div>
       <div class="right">Printed ${fmt(new Date().toISOString())}<br>Created ${fmt(o.created)}</div>
     </div>
     <div class="ps-meta">
@@ -1511,6 +1614,7 @@ function buildPrintSheet() {
       <div><small>Progress</small><b>${s.done} of ${s.total} tasks</b></div>
     </div>
     ${o.desc ? `<div class="ps-notes"><b>Order notes:</b> ${esc(o.desc)}</div>` : ''}
+    ${o.addr ? `<div class="ps-notes"><b>Deliver to:</b> ${esc(o.addr)}${o.track ? ` (${esc(o.track)})` : ''}</div>` : ''}
     ${tables}
     <div class="ps-h2">Checklist</div>
     <div class="ps-list">${rows || '<div class="ps-row"><span></span><div>No tasks</div><span></span></div>'}</div>
@@ -1584,7 +1688,7 @@ function housekeep() {
   const before = state.orders.length;
   state.orders = state.orders.filter(o => { const gone = o.deletedAt && o.deletedAt < cutoff; if (gone && isOwnerOrSolo()) dropFiles(o.items); return !gone; });
   let archived = 0;
-  state.orders.filter(o => !o.deletedAt && stats(o).complete && lastDone(o) && lastDone(o) < cutoff).forEach(o => { archiveOrder(o); archived++; });
+  state.orders.filter(o => !o.deletedAt && isDone(o) && (o.released.at || lastDone(o)) < cutoff).forEach(o => { archiveOrder(o); archived++; });
   if (state.orders.length !== before || archived) { save(); render(); }
 }
 function renderTrash() {
@@ -1670,6 +1774,7 @@ function openOrderDialog(o) {
   $('#oTitle').textContent = o ? 'Edit order' : 'New order';
   $('#oSave').textContent = o ? 'Save changes' : 'Create order';
   $('#oClient').value = o?.client || ''; $('#oDesc').value = o?.desc || ''; $('#oDue').value = o?.due || '';
+  ['#oPhone', '#oPrice', '#oDown', '#oDownHow'].forEach(s => { $(s).value = ''; });
   $('#oItems').innerHTML = ''; $('#oSaveTpl').checked = false; $('#oTplName').hidden = true; $('#oTplName').value = '';
   chosen = null;
   if (o) showStep2(); else showStep1();
@@ -1692,6 +1797,7 @@ function showStep2() {
   $('#oStep1').hidden = true; $('#oStep2').hidden = false; $('#oSave').hidden = false;
   $('#oChosenRow').hidden = !!editingOrder;
   $('#oDescField').hidden = !editingOrder; // new orders: details go in the checklist itself
+  $('#oMoney').hidden = !!editingOrder; // after that, phone and payments live in Client & payment
   $('#oCustom').hidden = !chosen?.custom;
   if (chosen?.custom) $('#oSubtitle').textContent = 'Add the client, then build the checklist.';
   $('#oChosen').textContent = chosen?.custom ? 'Custom checklist' : chosen?.tpl?.name || '';
@@ -1714,6 +1820,7 @@ $('#oSave').addEventListener('click', () => {
   const client = $('#oClient').value.trim();
   if (!editingOrder && !chosen) return showStep1();
   if (!client) { $('#oClient').focus(); return toast('Enter the client name'); }
+  for (const s of ['#oPrice', '#oDown']) if (!editingOrder && $(s).value.trim() && !num($(s).value)) { $(s).focus(); return toast('Enter the amount as a number, e.g. 5000'); }
   if (editingOrder) {
     Object.assign(editingOrder, { client, desc: $('#oDesc').value.trim(), due: $('#oDue').value });
   } else {
@@ -1731,7 +1838,11 @@ $('#oSave').addEventListener('click', () => {
     }
     const o = { id: uid(), client, desc: '', due: $('#oDue').value, created: new Date().toISOString(),
       templateName, items: tplItems.map(i => newItem(i.title, i.level, i.qty)) };
-    state.orders.unshift(o); selectedId = o.id;
+    const phone = $('#oPhone').value.trim().slice(0, 30), price = num($('#oPrice').value), down = num($('#oDown').value);
+    if (phone) o.phone = phone;
+    if (price) o.price = String(price);
+    if (down) o.payments = [{ id: uid(), amt: down, date: today(), note: ['Down payment', $('#oDownHow').value.trim()].filter(Boolean).join(', ').slice(0, 60), ...(myName() ? { by: myName() } : {}) }];
+    state.orders.unshift(o); selectedId = o.id; numberOrders();
     if (filter === 'done') { filter = 'active'; [...$('#tabs').children].forEach(b => b.classList.toggle('on', b.dataset.f === 'active')); }
   }
   save(); $('#dlgOrder').close(); render(); if (!editingOrder) showMain(); toast(editingOrder ? 'Changes saved' : 'Order created');
@@ -1811,9 +1922,10 @@ $('#main').addEventListener('change', e => {
   const o = order(), row = e.target.closest('.item'); if (!o || !row) return;
   if (e.target.dataset.act === 'due') { o.items.find(i => i.id === row.dataset.id).due = e.target.value; save(); render(); }
   if (e.target.dataset.act === 'who') {
-    const it = o.items.find(i => i.id === row.dataset.id), v = e.target.value.trim().slice(0, 40);
-    if (v) it.assignee = v; else delete it.assignee;
-    save(); renderList(); fillDatalists();
+    const it = o.items.find(i => i.id === row.dataset.id), v = e.target.value.trim().slice(0, 40), i = o.items.indexOf(it);
+    const kids = isGroup(o.items, i) ? childrenOf(o.items, i).filter(k => !k.done) : [];
+    [it, ...kids].forEach(x => { if (v) x.assignee = v; else delete x.assignee; });
+    save(); if (kids.length) { render(); toast(v ? `${kids.length} sub-task${kids.length === 1 ? '' : 's'} given to ${v}` : 'Sub-tasks unassigned'); } else { renderList(); fillDatalists(); }
   }
 });
 $('#main').addEventListener('input', e => {
@@ -1831,6 +1943,7 @@ $('#main').addEventListener('input', e => {
       vEl.querySelector('.vtotal b').textContent = varTotal(v);
       const g = row.querySelector('.grand b'); if (g) g.textContent = qtyTotal(it);
       if ($('#sumPcs')) $('#sumPcs').textContent = orderPcs(o);
+      if (autoPrice(o) && $('#main .cp')) $('#main .cp').outerHTML = clientCard(o);
       renderList();
     }
     save(); return;
@@ -1978,7 +2091,7 @@ const safeName = s => String(s).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g,
 function printOrder() { window.print(); }
 $('#btnExportCsv').addEventListener('click', async () => {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const rows = [['Client', 'Order notes', 'Order due', 'Main task', 'Sub-task', 'Quantity', 'Assigned to', 'Status', 'Done at', 'Done by', 'Task due', 'Notes', 'Client phone', 'Price', 'Paid', 'Balance', 'Files']];
+  const rows = [['Order no', 'Client', 'Order notes', 'Order due', 'Main task', 'Sub-task', 'Quantity', 'Assigned to', 'Status', 'Done at', 'Done by', 'Task due', 'Notes', 'Client phone', 'Price', 'Paid', 'Balance', 'Files', 'Order status']];
   let archived = [];
   try { archived = await archiveStore.list(); } catch (e) { toast('Archive not included: could not load it'); }
   [...state.orders.filter(o => !o.deletedAt), ...archived].forEach(o => {
@@ -1986,7 +2099,7 @@ $('#btnExportCsv').addEventListener('click', async () => {
     o.items.forEach((it, i) => {
       if (it.level === 0) parent = it.title;
       if (isGroup(o.items, i)) return;
-      rows.push([o.client, o.desc, o.due, it.level ? parent : it.title, it.level ? it.title : '', qtyText(it), it.assignee || '', it.done ? (o.archivedAt ? 'Done (archived)' : 'Done') : 'Pending', it.doneAt ? fmt(it.doneAt) : '', it.doneBy || '', it.due, it.note, o.phone || '', o.price || '', o.payments?.length ? paidOf(o) : '', num(o.price) ? balanceOf(o) : '', [...new Set((it.files || []).map(f => f.link).filter(Boolean))].join(' ')]);
+      rows.push([jo(o), o.client, o.desc, o.due, it.level ? parent : it.title, it.level ? it.title : '', qtyText(it), it.assignee || '', it.done ? (o.archivedAt ? 'Done (archived)' : 'Done') : 'Pending', it.doneAt ? fmt(it.doneAt) : '', it.doneBy || '', it.due, it.note, o.phone || '', o.price || '', o.payments?.length ? paidOf(o) : '', num(o.price) ? balanceOf(o) : '', [...new Set((it.files || []).map(f => f.link).filter(Boolean))].join(' '), o.released ? `${o.released.how} ${fmtDate(o.released.at.slice(0, 10))}` : STATUS[o.status] || '']);
     });
   });
   if (await download(`ops-checklist-${today()}.csv`, '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n'), 'text/csv')) toast('Exported');
@@ -2025,7 +2138,7 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=10').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=11').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
