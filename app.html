@@ -639,6 +639,23 @@
   .ps-mock img { width: 100%; max-height: 95mm; object-fit: contain; border: 1px solid #000; background: #fff; }
   .ps-mock.n1 img { max-height: 165mm; }
   .ps-nopic { border: 1.5px dashed #000; padding: 18px; text-align: center; margin-bottom: 14px; font-size: 10pt; }
+  .ms-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; background: #000; color: #fff; padding: 12px 16px; border-radius: 4px; }
+  .ms-head .kind { font-family: var(--font-display); font-size: 10pt; letter-spacing: .22em; }
+  .ms-head h1 { margin: 2px 0 0; font-family: var(--font-display); font-size: 30pt; line-height: 1; text-transform: uppercase; }
+  .ms-head .right { text-align: right; font-size: 10pt; }
+  .ms-list { margin-top: 12px; }
+  .ms-row { display: grid; grid-template-columns: 34px 1fr 30px; gap: 12px; align-items: center; padding: 10px 4px; border-bottom: 1.5px solid #000; break-inside: avoid; }
+  .ms-no { font-family: var(--font-display); font-size: 20pt; font-weight: 700; text-align: center; }
+  .ms-t { font-family: var(--font-display); font-size: 14pt; font-weight: 600; line-height: 1.2; }
+  .ms-s { font-size: 9.5pt; color: #333; margin-top: 2px; }
+  .ms-s.late { font-weight: 700; color: #000; }
+  .ms-box { width: 26px; height: 26px; border: 2.5px solid #000; border-radius: 4px; display: inline-block; }
+  .ms-done { display: flex; align-items: center; gap: 10px; margin-top: 22px; font-family: var(--font-display); font-size: 13pt; break-inside: avoid; }
+  .ms-done .line { margin-left: auto; width: 45%; border-top: 1px solid #000; padding-top: 3px; font-family: var(--font); font-size: 9pt; }
+  .mission-print { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+  .mission-print label { display: flex; align-items: center; gap: 8px; }
+  .mission-print input { width: auto; }
+  .mission-print svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 4px; }
   .ps-sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 26px; font-size: 9pt; break-inside: avoid; }
   .ps-sign div { border-top: 1px solid #000; padding-top: 3px; }
 </style>
@@ -1224,7 +1241,9 @@ function renderMine() {
     <div class="head"><div><h2>${same(mineWho, myName()) ? 'My tasks' : `Tasks for ${esc(mineWho || '…')}`}</h2>
       <div class="sub"><span>${todo.length + dTodo.length} to do</span>${done ? `<span>${done} done</span>` : ''}</div>
       ${people.length > 1 ? `<label class="who-pick">Show tasks for <select id="mineWho">${people.map(p => `<option ${same(p, mineWho) ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>` : ''}
-    </div></div>
+    </div>
+    ${mineWho ? `<div class="mission-print"><label>Missions for <input type="date" id="mpDay" value="${addDays(today(), 1)}" aria-label="Day of the mission list"></label>
+      <button id="btnMissions" type="button">Print missions</button></div>` : ''}</div>
     <form class="todo-add" id="todoAdd" autocomplete="off">
       <input id="tdTitle" type="text" maxlength="120" placeholder="Add a task, e.g. Clean the heat press" aria-label="Task">
       <input id="tdWho" type="text" list="tdPeople" maxlength="40" placeholder="For" value="${esc(pickWho)}" aria-label="For">
@@ -1255,6 +1274,7 @@ $('#main').addEventListener('submit', e => {
 });
 $('#main').addEventListener('click', e => {
   if (order()) return; // the order page has its own handler
+  if (e.target.closest('#btnMissions')) return printMissions(mineWho, $('#mpDay').value || today());
   const dt = e.target.closest('[data-dtoggle]');
   if (dt) { const d = state.todos.find(x => x.id === dt.dataset.dtoggle); if (d) { setDone(d, dt.checked); save(); if (dt.checked) toast(`Done: ${d.title}`); setTimeout(render, 350); } return; }
   const dd = e.target.closest('[data-ddel]');
@@ -1794,7 +1814,36 @@ function mockPics(o) {
   const mock = o.items.filter(it => /mock/i.test(it.title)).flatMap(pics);
   return (mock.length ? mock : o.items.flatMap(pics)).slice(0, 4);
 }
+// Mission list: everything one person should do on one day, on paper, with a box to tick
+let missionFor = null;
+function missionsOf(who, day) {
+  const daily = state.todos.filter(d => !d.done && same(d.who, who) && (!d.date || d.date <= day))
+    .sort((a, b) => todoDate(a).localeCompare(todoDate(b)))
+    .map(d => ({ title: d.title, sub: d.date && d.date < day ? `Left over from ${fmtDate(d.date)}` : '', late: d.date && d.date < day }));
+  const orders = taskRows().filter(r => !r.it.done && same(r.it.assignee, who) && !isDone(r.o) && !paused(r.o) && (!r.it.due || r.it.due <= day))
+    .sort((a, b) => (a.o.prio || 1e6) - (b.o.prio || 1e6) || (a.it.due || '9999').localeCompare(b.it.due || '9999'))
+    .map(r => ({ title: r.label, sub: [`${r.o.client}${r.o.no ? ` (${jo(r.o)})` : ''}`, hasQty(r.o) ? `${orderPcs(r.o)} pcs` : '', r.it.due ? `due ${fmtDate(r.it.due)}` : '', r.it.note || ''].filter(Boolean).join(', '), late: r.it.due && r.it.due < day }));
+  return [...daily, ...orders];
+}
+async function printMissions(who, day) {
+  const list = missionsOf(who, day);
+  if (!list.length) return toast(`${who} has nothing to do on ${fmtDate(day)}. Add a daily task or assign a task first.`);
+  missionFor = { who, day }; printKind = 'missions'; buildPrintSheet(); window.print();
+  setTimeout(() => { printKind = 'job'; missionFor = null; }, 1000);
+}
+function buildMissions({ who, day }) {
+  const list = missionsOf(who, day), when = new Date(day + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  $('#printSheet').innerHTML = `
+    <div class="ms-head"><div><div class="kind">MISSION LIST</div><h1>${esc(who)}</h1></div>
+      <div class="right"><b>${when}</b><br>${list.length} mission${list.length === 1 ? '' : 's'}</div></div>
+    <div class="ms-list">${list.map((m, i) => `<div class="ms-row">
+      <span class="ms-no">${i + 1}</span>
+      <div><div class="ms-t">${esc(m.title)}</div>${m.sub ? `<div class="ms-s ${m.late ? 'late' : ''}">${esc(m.sub)}</div>` : ''}</div>
+      <span class="ms-box"></span></div>`).join('')}</div>
+    <div class="ms-done"><span class="ms-box"></span> <b>MISSION COMPLETE</b><span class="line">Checked by</span></div>`;
+}
 function buildPrintSheet() {
+  if (printKind === 'missions' && missionFor) return buildMissions(missionFor);
   const o = order();
   if (o && printKind === 'receipt') return buildReceipt(o);
   if (!o) { $('#printSheet').innerHTML = '<p>Select an order in Ops Checklist, then print again.</p>'; return; }
@@ -2412,7 +2461,7 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=23').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=24').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
