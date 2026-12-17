@@ -14,6 +14,7 @@
   // Already using the app on this device? Go straight to it. (Add ?about to see this page anyway.)
   (function () {
     try {
+      localStorage.setItem('opsChecklist.intro', '1'); // app.html sends first-time visitors here once
       if (location.search.includes('about')) return;
       const data = JSON.parse(localStorage.getItem('opsChecklist.v1') || 'null');
       if (localStorage.getItem('opsChecklist.sync') || (data && data.orders && data.orders.length)) location.replace('app.html');
@@ -21,8 +22,11 @@
   })();
   (function () {
     let t = null;
-    try { t = localStorage.getItem('opsChecklist.theme'); } catch (e) {}
-    if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    try {
+      t = localStorage.getItem('opsChecklist.theme');
+      if (!localStorage.getItem('opsChecklist.neonSet')) { t = 'neon'; localStorage.setItem('opsChecklist.theme', t); localStorage.setItem('opsChecklist.neonSet', '1'); }
+    } catch (e) {}
+    if (!t) t = 'neon';
     document.documentElement.dataset.theme = t;
   })();
 </script>
@@ -39,6 +43,13 @@
     --ok: #3FC78E; --tag: #E6E8F4; --tag-ink: #0F1228;
     --shadow: 0 1px 2px rgba(0,0,0,.3), 0 18px 50px rgba(0,0,0,.4);
   }
+  [data-theme="neon"] {
+    --bg: #12081F; --panel: #1C0F33; --panel-2: #26153F; --line: #382156; --line-strong: #563280;
+    --text: #FFF0F7; --muted: #B89CCB; --accent: #FF3E8A; --accent-hover: #FF6BA5; --accent-ink: #1A0716; --accent-soft: #3F1541;
+    --ok: #2BE3C4; --tag: #FFAE45; --tag-ink: #1A0716;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 18px 60px rgba(255,46,136,.12);
+  }
+  :root { --sunset: linear-gradient(100deg, #FF2E88 0%, #FF5B6E 45%, #FFAE45 100%); }
   :root {
     --font: "Segoe UI Variable Text", "Segoe UI", -apple-system, system-ui, sans-serif;
     --font-display: Bahnschrift, "DIN Alternate", "Segoe UI Variable Display", -apple-system, sans-serif;
@@ -50,7 +61,10 @@
 
   /* top bar */
   .top { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
-  .logo { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 700; font-size: 19px; text-decoration: none; }
+  .top > div { display: flex; align-items: center; gap: 4px; }
+  .top .theme, .top .btn { white-space: nowrap; }
+  @media (max-width: 420px) { .top .theme { font-size: 12.5px; padding: 6px; } .logo { font-size: 17px; } }
+  .logo { white-space: nowrap; display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 700; font-size: 19px; text-decoration: none; }
   .logo svg { width: 32px; height: 32px; }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-weight: 600; text-decoration: none; border-radius: 10px; padding: 12px 20px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--text); cursor: pointer; }
   .btn:hover { background: var(--panel-2); }
@@ -142,6 +156,38 @@
   .end p { color: var(--muted); margin: 0 0 26px; }
   footer { border-top: 1px solid var(--line); padding: 24px 0 40px; color: var(--muted); font-size: 13.5px; }
 
+  /* neon: night sky, sunset accent, game-style type */
+  [data-theme="neon"] body { background: radial-gradient(1200px 600px at 85% -10%, rgba(255,46,136,.22), transparent 60%), radial-gradient(900px 500px at -10% 30%, rgba(63,169,255,.12), transparent 60%), var(--bg); background-attachment: fixed; }
+  [data-theme="neon"] .hero h1 { font-style: italic; text-transform: uppercase; letter-spacing: .01em; background: var(--sunset); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 24px rgba(255,62,138,.25)); padding-right: .1em; }
+  [data-theme="neon"] h2 { font-style: italic; }
+  [data-theme="neon"] .btn.primary { background: var(--sunset) border-box; border-color: transparent; color: #fff; font-family: var(--font-display); font-weight: 800; font-style: italic;
+    text-transform: uppercase; letter-spacing: .05em; box-shadow: 0 4px 22px rgba(255,62,138,.35); }
+  [data-theme="neon"] .btn.primary:hover { filter: brightness(1.08); box-shadow: 0 4px 30px rgba(255,62,138,.55); }
+  [data-theme="neon"] .job { box-shadow: 0 0 0 1px rgba(255,62,138,.25), 0 20px 60px rgba(255,46,136,.18); }
+  [data-theme="neon"] .job-bar div { background: var(--sunset); }
+  [data-theme="neon"] .done .box { box-shadow: 0 0 10px rgba(43,227,196,.5); }
+  [data-theme="neon"] section { border-top-color: rgba(255,62,138,.18); }
+  .kick { display: inline-block; margin-bottom: 16px; padding: 3px 12px; font-family: var(--font-display); font-weight: 800; font-style: italic; font-size: 13px; letter-spacing: .16em; text-transform: uppercase;
+    color: #fff; background: var(--sunset); transform: skewX(-12deg); }
+  .box.wait { border-color: #E8A317; background: repeating-linear-gradient(135deg, #E8A317 0 4px, #C98500 4px 8px); }
+  .wait-chip { display: inline-block; font-size: 12px; font-weight: 700; color: #FFD27A; background: rgba(255,174,69,.16); border-radius: 999px; padding: 1px 8px; }
+  [data-theme="light"] .wait-chip { color: #8A5A00; background: #FFE9B8; }
+  /* joining a crew */
+  .crew { padding: 0 0 72px; }
+  .crew-box { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 28px; align-items: center; padding: 26px 28px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; }
+  .crew-box::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--sunset); }
+  .crew-box h2 { margin: 0 0 8px; font-size: clamp(24px, 3vw, 30px); }
+  .crew-box ol { margin: 0; padding-left: 20px; color: var(--muted); display: grid; gap: 4px; }
+  .crew-box ol b { color: var(--text); }
+  /* mission complete preview */
+  .mc-demo { margin-top: 34px; padding: 26px 16px; text-align: center; background: linear-gradient(90deg, transparent, rgba(10,6,20,.92) 14%, rgba(10,6,20,.92) 86%, transparent);
+    border-top: 2px solid; border-bottom: 2px solid; border-image: linear-gradient(90deg, transparent, #FF2E88 25%, #FFAE45 75%, transparent) 1; }
+  .mc-demo .big { font-family: var(--font-display); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: clamp(30px, 6vw, 56px); line-height: 1; transform: skewX(-8deg);
+    background: var(--sunset); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 rgba(0,0,0,.6)); }
+  .mc-demo .what { margin-top: 8px; color: #fff; font-weight: 700; }
+  .mc-demo .rep { margin-top: 6px; font-family: var(--font-display); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: .12em; color: #2BE3C4; text-shadow: 0 0 14px rgba(43,227,196,.6); }
+  @media (max-width: 860px) { .crew-box { grid-template-columns: 1fr; } .crew-box .btn { width: 100%; } }
   @media (max-width: 860px) {
     .hero { grid-template-columns: 1fr; gap: 44px; padding-top: 16px; }
     .job { transform: none; }
@@ -172,42 +218,53 @@
     </a>
     <div>
       <button class="theme" id="theme" type="button"></button>
-      <a class="btn small" href="app.html">Open the app</a>
+      <a class="btn small" href="app.html">Open app</a>
     </div>
   </header>
 
   <div class="hero">
     <div>
-      <h1>Every client project, every step, on one checklist.</h1>
-      <p class="lead">Ops Checklist tracks each client's project through every step of your process. Your whole team sees the same list: what's done, what's next, what's late and who did it. No more chasing updates in group chats.</p>
+      <span class="kick">Ops Checklist</span>
+      <h1>Every order. Every step. Every mission.</h1>
+      <p class="lead">Track each client's order from design to release. Give your crew their missions for the day, approve their work, and see who did what. No more chasing updates in group chats.</p>
       <div class="cta">
-        <a class="btn primary" href="app.html">Start tracking for free</a>
-        <a class="btn" href="#get">See what you get</a>
+        <a class="btn primary" href="app.html">Open the app</a>
+        <a class="btn" href="app.html?join">I have an invite code</a>
       </div>
-      <p class="note">For any business that delivers work in steps. Works on PC, iPhone and iPad, no install needed.</p>
+      <p class="note">Works on PC, iPhone and Android. No install needed.</p>
     </div>
 
     <div class="job" aria-label="Example client project in Ops Checklist">
-      <div class="job-head"><h3>Dela Cruz Wedding</h3><span>Due Feb 14</span></div>
-      <div class="job-kind">Event package</div>
+      <div class="job-head"><h3>Barangay Fun Run</h3><span>Due Feb 14</span></div>
+      <div class="job-kind">Event shirts, DTF print</div>
       <div class="job-bar"><div></div></div>
-      <div class="task done"><span class="box"></span><div><div class="t">Contract signed</div><div class="by">Done Jan 6 by Rica</div></div></div>
-      <div class="task"><span class="box"></span><div><div class="t">Venue</div></div></div>
-      <div class="task sub done"><span class="box"></span><div><div class="t">Site visit</div><div class="by">Done Jan 9 by Mark</div></div></div>
-      <div class="task sub"><span class="box"></span><div><div class="t">Floor plan approved</div><div class="late">Overdue</div></div></div>
-      <div class="task done"><span class="box"></span><div>
-        <div class="t">Giveaways ordered</div>
-        <div class="by">Done Jan 12 by Joy</div>
+      <div class="task done"><span class="box"></span><div><div class="t">Design</div><div class="by">Done Jan 6 by Niel</div></div></div>
+      <div class="task done"><span class="box"></span><div><div class="t">Mock up</div><div class="by">Done Jan 7 by Niel, approved by the owner</div></div></div>
+      <div class="task"><span class="box wait"></span><div><div class="t">DTF ready</div><span class="wait-chip">Waiting for approval, Bart</span></div></div>
+      <div class="task"><span class="box"></span><div>
+        <div class="t">T-shirt</div>
+        <div class="late">Due today</div>
         <div class="sizes">
-          <span class="var"><span class="dot"></span>Tote bags, cream</span>
-          <span class="size"><b>Small</b><i>40</i></span><span class="size"><b>Large</b><i>80</i></span>
+          <span class="var"><span class="dot" style="background:#111"></span>Regular fit, black</span>
+          <span class="size"><b>S</b><i>20</i></span><span class="size"><b>M</b><i>35</i></span><span class="size"><b>L</b><i>35</i></span><span class="size"><b>XL</b><i>20</i></span><span class="size"><b>2XL</b><i>10</i></span>
           <span class="pcs">120 pcs</span>
         </div>
       </div></div>
-      <div class="task"><span class="box"></span><div><div class="t">Day-of setup</div></div></div>
+      <div class="task"><span class="box"></span><div><div class="t">Packaging</div></div></div>
     </div>
   </div>
 </div>
+
+<div class="crew"><div class="wrap">
+  <div class="crew-box">
+    <div>
+      <h2>Joining a crew?</h2>
+      <ol><li>Tap <b>I have an invite code</b> and create your account with your own email.</li><li>Type <b>your name</b>, then the <b>invite code</b> your boss gave you.</li><li>Open <b>My tasks</b>: your missions for the day are there.</li></ol>
+    </div>
+    <a class="btn primary" href="app.html?join">Join your crew</a>
+  </div>
+  <div class="mc-demo" aria-label="What finishing a mission looks like"><div class="big">Mission complete</div><div class="what">Press 120 shirts</div><div class="rep">Respect earned</div></div>
+</div></div>
 
 <section id="get">
   <div class="wrap">
@@ -307,15 +364,15 @@
       <div><h3>iPhone and iPad</h3><p>Open the app in Safari, tap Share, then <b>Add to Home Screen</b>. It gets its own icon and opens like an app.</p></div>
       <div><h3>Windows PC and Mac</h3><p>Open it in Edge, Chrome or Safari. Install it from the address bar for its own window.</p></div>
       <div><h3>Android</h3><p>Open it in Chrome and choose <b>Add to Home screen</b>.</p></div>
-      <div><h3>Light and dark</h3><p>Switch themes for the office or the late-night shift.</p></div>
+      <div><h3>Neon, light and dark</h3><p>Pick the look that suits your shop, from the night-shift neon to plain light.</p></div>
     </div>
   </div>
 </section>
 
 <section class="end">
   <div class="wrap">
-    <h2>Start with your next client.</h2>
-    <p>Set up your process once and run every project the same way.</p>
+    <h2>Start with your next order.</h2>
+    <p>Set up your process once, then hand out the missions.</p>
     <a class="btn primary" href="app.html">Open Ops Checklist</a>
   </div>
 </section>
@@ -324,9 +381,10 @@
 
 <script>
   const btn = document.getElementById('theme');
-  const label = () => { btn.textContent = document.documentElement.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode'; };
+  const NEXT = { neon: 'light', light: 'dark', dark: 'neon' }, NAMES = { neon: 'Neon', light: 'Light', dark: 'Dark' };
+  const label = () => { btn.textContent = `${NAMES[NEXT[document.documentElement.dataset.theme] || 'neon']} mode`; };
   btn.addEventListener('click', () => {
-    const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    const t = NEXT[document.documentElement.dataset.theme] || 'neon';
     document.documentElement.dataset.theme = t;
     try { localStorage.setItem('opsChecklist.theme', t); } catch (e) {}
     label();

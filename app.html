@@ -13,6 +13,15 @@
 <title>Ops Checklist</title>
 
 <script>
+  // First time on this device (QR scan, home-screen icon, shared link)? Show the landing page once so they know what the app is for.
+  (function () {
+    try {
+      if (localStorage.getItem('opsChecklist.intro') || localStorage.getItem('opsChecklist.sync')) return;
+      const data = JSON.parse(localStorage.getItem('opsChecklist.v1') || 'null');
+      if (data && data.orders && data.orders.length) return;
+      location.replace('./?about');
+    } catch (e) {}
+  })();
   // apply saved theme before first paint (no flash)
   (function () {
     let t = null;
@@ -244,8 +253,60 @@
   .chip.late { border-color: var(--danger); color: var(--danger); }
   .dash-empty { color: var(--muted); padding: 16px; margin: 0; }
   .who-pick { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--muted); font-size: 13px; }
-  .who-pick select { width: auto; min-width: 160px; }
-  .todo-add { display: grid; grid-template-columns: 1fr 150px 150px auto; gap: 8px; margin-top: 18px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+  .who-pick .ta-chips { flex: 0 1 auto; }
+  .who-tag { display: inline-block; margin-right: 6px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--accent); border: 1px solid currentColor; }
+  .ta-chip.ta-all { font-style: italic; letter-spacing: .03em; }
+  .sub .wait { color: #E8A317; font-weight: 700; }
+  [data-theme="dark"] .sub .wait, [data-theme="neon"] .sub .wait { color: #FFC25C; }
+  .rank { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12.5px; color: var(--muted); flex-wrap: wrap; }
+  .rank-name { font-family: var(--font-display); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: .1em; font-size: 13px; color: var(--ok); padding: 2px 10px; border: 1.5px solid currentColor; transform: skewX(-10deg); }
+  .rank-bar { width: 110px; height: 6px; border-radius: 6px; background: var(--panel-2); overflow: hidden; }
+  .rank-bar i { display: block; height: 100%; background: linear-gradient(90deg, #2BE3C4, #3FA9FF); border-radius: 6px; }
+  .ta-new { margin-top: 12px; padding: 9px 18px; border: 1.5px dashed var(--accent); border-radius: 10px; background: transparent; color: var(--accent); font-family: var(--font-display); font-weight: 800; font-style: italic;
+    letter-spacing: .06em; text-transform: uppercase; font-size: 14px; cursor: pointer; }
+  .ta-new:hover { background: var(--accent-soft); box-shadow: 0 0 14px rgba(255, 62, 138, .3); }
+  .ta-new.open { border-style: solid; color: var(--muted); border-color: var(--line); text-transform: none; font-style: normal; letter-spacing: 0; }
+  .board { margin-top: 16px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+  .board-h { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; color: var(--muted); font-size: 13px; flex-wrap: wrap; }
+  .board-row { display: grid; grid-template-columns: 24px minmax(60px, 120px) 1fr 34px; gap: 10px; align-items: center; padding: 5px 0; }
+  .board-no { font-family: var(--font-display); font-weight: 800; font-style: italic; color: var(--muted); }
+  .board-row:first-of-type .board-no { color: #FFAE45; }
+  .board-who { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .board-bar { height: 8px; border-radius: 8px; background: var(--panel-2); overflow: hidden; }
+  .board-bar i { display: block; height: 100%; background: linear-gradient(90deg, #FF2E88, #FF5B6E 55%, #FFAE45); border-radius: 8px; }
+  .board-row b { text-align: right; font-family: var(--font-display); }
+  .join-card { position: relative; margin: 10px 4px; padding: 18px 16px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+  .join-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, #FF2E88, #FF5B6E 50%, #FFAE45); }
+  .join-card h3 { margin: 12px 0 8px; font-family: var(--font-display); font-size: 19px; line-height: 1.2; }
+  .join-card ol { margin: 0 0 14px; padding-left: 20px; color: var(--muted); font-size: 13.5px; display: grid; gap: 6px; }
+  .join-card ol b { color: var(--text); }
+  .join-card .ta-go { width: 100%; justify-content: center; margin: 0; }
+  .join-solo { display: block; margin: 12px auto 0; background: none; border: 0; color: var(--muted); font-size: 12.5px; text-decoration: underline; cursor: pointer; }
+  .todo-add { position: relative; display: grid; gap: 12px; margin-top: 18px; padding: 16px 18px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+  .todo-add::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, #FF2E88, #FF5B6E 50%, #FFAE45); }
+  .ta-top { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .ta-tag { display: inline-block; padding: 3px 12px 3px 10px; font-family: var(--font-display); font-weight: 800; font-style: italic; font-size: 13px; letter-spacing: .14em; text-transform: uppercase;
+    color: #fff; background: linear-gradient(100deg, #FF2E88, #FF7A59); transform: skewX(-12deg); }
+  .ta-hint { color: var(--muted); font-size: 13px; }
+  .ta-title { display: flex; align-items: center; gap: 10px; border-bottom: 2px solid var(--line); padding: 2px 2px 8px; transition: border-color .15s; }
+  .ta-title:focus-within { border-color: var(--accent); }
+  .ta-title svg { flex: none; width: 22px; height: 22px; color: var(--accent); }
+  .todo-add .ta-title input { border: 0; background: none; box-shadow: none; padding: 4px 0; font-size: 19px; font-weight: 700; font-family: var(--font-display); outline: none; }
+  .ta-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .ta-lab { width: 34px; font-family: var(--font-display); font-weight: 700; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .ta-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 0; }
+  .ta-chip { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font-weight: 600; font-size: 13.5px; cursor: pointer; }
+  .ta-chip:hover { border-color: var(--accent); }
+  .ta-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 14px rgba(255, 62, 138, .35); }
+  .todo-add .ta-chips input { width: 150px; padding: 6px 10px; font-size: 13.5px; }
+  .ta-go { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding: 11px 22px; border: 0; cursor: pointer; color: #fff; font-family: var(--font-display); font-weight: 800; font-style: italic;
+    font-size: 15px; letter-spacing: .06em; text-transform: uppercase; background: linear-gradient(100deg, #FF2E88, #FF5B6E 55%, #FFAE45); transform: skewX(-10deg); border-radius: 4px;
+    box-shadow: 0 3px 16px rgba(255, 62, 138, .35); }
+  .ta-go > * { transform: skewX(10deg); }
+  .ta-go svg { width: 18px; height: 18px; transition: transform .15s; }
+  .ta-go:hover { filter: brightness(1.08); box-shadow: 0 4px 24px rgba(255, 62, 138, .55); }
+  .ta-go:hover svg { transform: skewX(10deg) translateX(3px); }
+  .ta-go:focus-visible, .ta-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .drow.daily { cursor: default; }
   .ask-chip { display: inline-block; font-size: 11.5px; font-weight: 700; color: #8A5A00; background: #FFE9B8; border-radius: 999px; padding: 1px 8px; }
   [data-theme="dark"] .ask-chip, [data-theme="neon"] .ask-chip { color: #FFD27A; background: rgba(255,174,69,.16); }
@@ -258,9 +319,53 @@
   .mini.ok-btn { background: var(--ok); color: #fff; border-color: var(--ok); }
   [data-theme="neon"] .mini.ok-btn { color: #06202A; }
   .drow.daily.isdone .t { text-decoration: line-through; color: var(--muted); }
+  /* My tasks checkboxes: slanted neon box, sunset fill + pop when ticked */
+  .drow.mine { grid-template-columns: 30px 1fr auto; }
+  .drow.mine input[type="checkbox"] { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; margin: 0 0 0 2px; padding: 0; cursor: pointer; opacity: 1;
+    border: 2px solid var(--accent); border-radius: 3px; background: transparent center / 70% no-repeat; transform: skewX(-12deg);
+    box-shadow: 0 0 0 0 rgba(255, 62, 138, 0), inset 0 0 6px rgba(255, 62, 138, .18); transition: box-shadow .15s, border-color .15s, background-color .15s; }
+  .drow.mine input[type="checkbox"]:hover { box-shadow: 0 0 10px rgba(255, 62, 138, .55), inset 0 0 8px rgba(255, 62, 138, .3); }
+  .drow.mine input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .drow.mine input[type="checkbox"]:checked { border-color: transparent;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6'/%3E%3C/svg%3E"), linear-gradient(120deg, #FF2E88, #FF5B6E 55%, #FFAE45);
+    background-size: 70%, 100%; box-shadow: 0 0 14px rgba(255, 62, 138, .6); }
+  .drow.mine input[type="checkbox"]:checked:focus { animation: ck-pop .35s ease-out; }
+  .drow.mine input[type="checkbox"].asking:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6'/%3E%3C/svg%3E"), repeating-linear-gradient(135deg, #E8A317 0 5px, #C98500 5px 10px);
+    box-shadow: 0 0 12px rgba(232, 163, 23, .5); opacity: 1; }
+  .drow.mine.isdone input[type="checkbox"]:checked { animation: none; box-shadow: none; filter: saturate(.7); }
+  #mission { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; pointer-events: none; background: rgba(5, 3, 12, .45); opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s; }
+  #mission.show { opacity: 1; visibility: visible; pointer-events: auto; cursor: pointer; }
+  .mc-band { width: 100%; padding: 26px 16px 24px; text-align: center; background: linear-gradient(90deg, transparent, rgba(10, 6, 20, .95) 14%, rgba(10, 6, 20, .95) 86%, transparent);
+    border-top: 2px solid; border-bottom: 2px solid; border-image: linear-gradient(90deg, transparent, #FF2E88 25%, #FFAE45 75%, transparent) 1; }
+  .mc-big { font-family: var(--font-display); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: .04em; line-height: 1;
+    font-size: clamp(34px, 9vw, 78px); transform: skewX(-8deg); background: linear-gradient(100deg, #FF2E88, #FF5B6E 45%, #FFAE45); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .6)) drop-shadow(0 0 18px rgba(255, 62, 138, .45)); }
+  .mc-ask .mc-big { background: linear-gradient(100deg, #FFC25C, #E8A317); -webkit-background-clip: text; background-clip: text; font-size: clamp(28px, 7vw, 56px); filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .6)); }
+  .mc-kick { margin-bottom: 4px; font-family: var(--font-display); font-weight: 700; font-style: italic; text-transform: uppercase; letter-spacing: .3em; font-size: clamp(13px, 3vw, 18px); color: #fff; }
+  #mission.show .mc-kick { animation: mc-up .4s ease-out both; }
+  .mc-welcome .mc-big { overflow-wrap: anywhere; }
+  .mc-title { margin-top: 10px; color: #fff; font-weight: 700; font-size: clamp(15px, 3.4vw, 20px); text-shadow: 0 2px 6px rgba(0, 0, 0, .8); }
+  .mc-rep { margin-top: 8px; font-family: var(--font-display); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: .12em; font-size: clamp(16px, 3.8vw, 24px);
+    color: #2BE3C4; text-shadow: 0 0 14px rgba(43, 227, 196, .6), 0 2px 0 rgba(0, 0, 0, .6); }
+  .mc-ask .mc-rep { color: #FFD27A; text-shadow: 0 2px 0 rgba(0, 0, 0, .6); letter-spacing: .06em; }
+  .mc-note { margin-top: 6px; color: rgba(255, 255, 255, .75); font-size: 13px; letter-spacing: .04em; }
+  #mission.show .mc-band { animation: mc-band .45s cubic-bezier(.2, .9, .3, 1.2) both; }
+  #mission.show .mc-big { animation: mc-slam .5s cubic-bezier(.2, .9, .3, 1.3) both; }
+  #mission.show .mc-title { animation: mc-up .4s .25s ease-out both; }
+  #mission.show .mc-rep { animation: mc-rep .5s .55s cubic-bezier(.2, .9, .3, 1.4) both; }
+  #mission.show .mc-note { animation: mc-up .4s .8s ease-out both; }
+  @keyframes mc-band { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  @keyframes mc-slam { 0% { opacity: 0; transform: skewX(-8deg) scale(1.8); letter-spacing: .3em; } 100% { opacity: 1; transform: skewX(-8deg) scale(1); letter-spacing: .04em; } }
+  @keyframes mc-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes mc-rep { 0% { opacity: 0; transform: translateX(-40px) skewX(-8deg); } 100% { opacity: 1; transform: skewX(-8deg); } }
+  @media (prefers-reduced-motion: reduce) { #mission.show .mc-band, #mission.show .mc-big, #mission.show .mc-title, #mission.show .mc-rep, #mission.show .mc-note { animation: none; } }
+  @media print { #mission { display: none !important; } }
+  @keyframes ck-pop { 0% { transform: skewX(-12deg) scale(.7); box-shadow: 0 0 0 0 rgba(255, 62, 138, .9); } 55% { transform: skewX(-12deg) scale(1.18); }
+    100% { transform: skewX(-12deg) scale(1); box-shadow: 0 0 0 12px rgba(255, 62, 138, 0); } }
+  @media (prefers-reduced-motion: reduce) { .drow.mine input[type="checkbox"]:checked:focus { animation: none; } }
   .drow .dx { border: none; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 0 2px 0 8px; cursor: pointer; }
   .drow .dx:hover { color: var(--danger); }
-  @media (max-width: 760px) { .todo-add { grid-template-columns: 1fr 1fr; } .todo-add #tdTitle { grid-column: 1 / -1; } .todo-add button { grid-column: 1 / -1; } }
+  @media (max-width: 760px) { .who-pick { flex-direction: column; align-items: flex-start; } .todo-add { padding: 14px; } .ta-hint { display: none; } .todo-add .ta-chips input { width: 130px; } .ta-go { width: 100%; justify-content: center; margin: 4px 0 0; } }
   .item.flash { animation: flash 1.6s ease-out; }
   @keyframes flash { from { background: var(--accent-soft); } }
   .wrap { max-width: 880px; padding: 32px 40px 60px; }
@@ -697,7 +802,7 @@
       </svg>
       <div>
         <h1>Ops Checklist</h1>
-        <p>Production tracker for client orders</p>
+        <p id="brandSub">Production tracker for client orders</p>
         <p class="sync" id="syncStatus" hidden></p>
       </div>
       <button class="gear" id="btnSettings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -914,7 +1019,7 @@ let state = load();
 let selectedId = null;
 let filter = 'active';
 let view = 'today'; // what the main pane shows when no order is open: 'today' or 'mine'
-let mineWho = '';
+let mineWho = '', missionFormOpen = false;
 const openItems = new Set(); // tasks whose empty Due / For / note fields are shown on phones
 
 function load() {
@@ -962,6 +1067,12 @@ function persistLocal() {
 window.ops = {
   get: () => ({ orders: state.orders, templates: state.templates, todos: state.todos }),
   apply(orders, templates, todos) {
+    const me = myName(), waiting = new Set();
+    if (me) { taskRows().forEach(r => r.it.ask && same(r.it.ask.by, me) && waiting.add(r.it.id)); state.todos.forEach(d => d.ask && same(d.ask.by, me) && waiting.add(d.id)); }
+    if (waiting.size) setTimeout(() => {
+      const ok = [...taskRows().map(r => r.it), ...state.todos].filter(it => waiting.has(it.id) && it.done);
+      if (ok.length) missionBanner('done', ok.length > 1 ? `${ok.length} missions approved` : ok[0].title, ok[0].okBy ? `Approved by ${ok[0].okBy}` : 'Approved');
+    }, 0);
     orders.forEach(upgradeOrder);
     state.orders = orders; state.templates = templates; if (todos) state.todos = todos;
     sortState(); persistLocal(); fillDatalists(); scheduleRender(); renderTrash();
@@ -970,7 +1081,8 @@ window.ops = {
   uploadPendingFiles: () => uploadPendingFiles(),
   takeLocalArchive() { const a = state.archive || []; state.archive = []; persistLocal(); return a; },
   toast: (...a) => toast(...a), esc: s => esc(s), askConfirm: (...a) => askConfirm(...a), askText: (...a) => askText(...a),
-  refresh: () => { fillDatalists(); renderList(); if (!order()) renderMain(); },
+  refresh: () => { fillDatalists(); renderList(); if (!order()) renderMain(); renderTeamName(); },
+  welcome: title => missionBanner('welcome', title),
   roleChanged: () => render(),
   dpState: o => num(o.price) && downOf(o) ? (needsDown(o) ? 'due' : 'paid') : '',
   setSync: (text, cls) => { if (!text) { $('#syncStatus').hidden = true; return; } setSync(text, cls); },
@@ -1157,6 +1269,7 @@ function renderViewsNav() {
   $('#cntToday').textContent = c.late + c.today || '';
   $('#cntToday').classList.toggle('hot', c.late > 0);
   $('#cntMine').textContent = c.mine || '';
+  renderTeamName();
   [...$('#views').children].forEach(b => b.classList.toggle('on', noOrder && b.dataset.view === view));
   renderTabbar();
 }
@@ -1252,45 +1365,62 @@ const todoDate = d => d.date || '9999';
 function renderMine() {
   const rows = taskRows(), todos = state.todos;
   const people = [...new Set([myName(), ...Object.values(window.SYNC?.names || {}), ...rows.map(r => r.it.assignee), ...todos.map(d => d.who)].map(x => (x || '').trim()).filter(Boolean))];
-  if (!mineWho || !people.some(p => same(p, mineWho))) mineWho = people.find(p => same(p, myName())) || people[0] || '';
-  const mine = rows.filter(r => mineWho && same(r.it.assignee, mineWho));
+  if (mineWho !== '*' && (!mineWho || !people.some(p => same(p, mineWho)))) mineWho = people.find(p => same(p, myName())) || people[0] || '';
+  const ALL = mineWho === '*', isFor = x => ALL ? !!(x || '').trim() : !!mineWho && same(x, mineWho);
+  const mine = rows.filter(r => isFor(r.it.assignee));
   const todo = mine.filter(r => !r.it.done).sort((a, b) => (a.it.due || '9999').localeCompare(b.it.due || '9999'));
-  const dl = todos.filter(d => mineWho && same(d.who, mineWho)), dTodo = dl.filter(d => !d.done).sort((a, b) => todoDate(a).localeCompare(todoDate(b)));
-  const dDone = dl.filter(d => d.done && (d.doneAt || '').slice(0, 10) === today());
+  const dl = todos.filter(d => isFor(d.who)), dTodo = dl.filter(d => !d.done).sort((a, b) => todoDate(a).localeCompare(todoDate(b)));
+  const dDone = ALL ? [] : dl.filter(d => d.done && d.doneAt && new Date(d.doneAt).toLocaleDateString('en-CA') === today());
   const done = mine.length - todo.length + dl.length - dTodo.length;
   const byOrder = new Map(); todo.forEach(r => { if (!byOrder.has(r.o)) byOrder.set(r.o, []); byOrder.get(r.o).push(r); });
   const canDel = d => canMoney() || same(d.by, myName());
   const okList = window.SYNC?.shop && canMoney() ? asks() : [];
   const dRow = d => `<div class="drow mine daily ${d.done ? 'isdone' : ''}">
       <input type="checkbox" class="${d.ask && !d.done ? 'asking' : ''}" data-dtoggle="${d.id}" ${d.done || d.ask ? 'checked' : ''} aria-label="Mark ${esc(d.title)} done">
-      <div><div class="t">${esc(d.title)}</div><div class="m">${d.done ? doneText(d) : d.ask ? askChip(d) : d.by && !same(d.by, mineWho) ? `From ${esc(d.by)}` : ''}</div></div>
+      <div><div class="t">${esc(d.title)}</div><div class="m">${ALL ? `<span class="who-tag">${esc(d.who)}</span>` : ''}${d.done ? doneText(d) : d.ask ? askChip(d) : d.by && !same(d.by, mineWho) ? `From ${esc(d.by)}` : ''}</div></div>
       <div class="when ${!d.done && d.date && d.date < today() ? 'late' : ''}">${d.date ? whenLabel(d.date) : 'Any day'}${canDel(d) ? ` <button class="dx" data-ddel="${d.id}" aria-label="Remove ${esc(d.title)}">×</button>` : ''}</div></div>`;
-  const pickWho = same(mineWho, myName()) || !mineWho ? (myName() || '') : mineWho;
+  const nWait = todo.filter(r => r.it.ask).length + dTodo.filter(d => d.ask).length, nTodo = todo.length + dTodo.length - nWait;
+  const rk = !ALL && mineWho ? rankOf(mineWho) : null, board = ALL ? leaderboard(people) : [];
+  const pickWho = ALL ? '' : same(mineWho, myName()) || !mineWho ? (myName() || '') : mineWho;
   $('#main').innerHTML = `<div class="wrap dash">
-    <div class="head"><div><h2>${same(mineWho, myName()) ? 'My tasks' : `Tasks for ${esc(mineWho || '…')}`}</h2>
-      <div class="sub"><span>${todo.length + dTodo.length} to do</span>${done ? `<span>${done} done</span>` : ''}</div>
-      ${people.length > 1 ? `<label class="who-pick">Show tasks for <select id="mineWho">${people.map(p => `<option ${same(p, mineWho) ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>` : ''}
+    <div class="head"><div><h2>${ALL ? "Everyone's tasks" : same(mineWho, myName()) ? 'My tasks' : `Tasks for ${esc(mineWho || '…')}`}</h2>
+      <div class="sub"><span>${nTodo} to do</span>${nWait ? `<span class="wait">${nWait} for ${esc(bossName() || "the boss")}'s approval</span>` : ''}${done ? `<span>${done} done</span>` : ''}</div>
+      ${rk ? `<div class="rank"><span class="rank-name">${rk.name}</span><span class="rank-bar"><i style="width:${rk.pct}%"></i></span><span class="rank-n">${rk.n} mission${rk.n === 1 ? '' : 's'}${rk.next ? `, ${rk.next.at - rk.n} to ${rk.next.name}` : ''}</span></div>` : ''}
+      ${people.length > 1 ? `<div class="who-pick"><span>Show tasks for</span><div class="ta-chips"><button type="button" class="ta-chip ${ALL ? 'on' : ''}" data-mwho="*">Everyone</button>${people.map(p => `<button type="button" class="ta-chip ${!ALL && same(p, mineWho) ? 'on' : ''}" data-mwho="${esc(p)}">${esc(p)}</button>`).join('')}</div></div>` : ''}
     </div>
-    ${mineWho ? `<div class="mission-print"><label>Missions for <input type="date" id="mpDay" value="${addDays(today(), 1)}" aria-label="Day of the mission list"></label>
-      <button id="btnMissions" class="btn-mission" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Print missions</button></div>` : ''}</div>
-    <form class="todo-add" id="todoAdd" autocomplete="off">
-      <input id="tdTitle" type="text" maxlength="120" placeholder="Add a task, e.g. Clean the heat press" aria-label="Task">
-      <input id="tdWho" type="text" list="tdPeople" maxlength="40" placeholder="For" value="${esc(pickWho)}" aria-label="For">
-      <datalist id="tdPeople">${people.map(p => `<option value="${esc(p)}">`).join('')}</datalist>
-      <input id="tdDate" type="date" value="${today()}" aria-label="Day">
-      <button class="primary" type="submit">Add task</button>
-    </form>
+    ${mineWho && !ALL ? `<div class="mission-print"><label>Missions for <input type="date" id="mpDay" value="${addDays(today(), 1)}" aria-label="Day of the mission list"></label>
+      <button id="btnMissions" class="btn-mission" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Print missions</button></div>` : ''}
+    <button id="btnNewMission" class="ta-new ${missionFormOpen ? 'open' : ''}" type="button" aria-expanded="${missionFormOpen}">${missionFormOpen ? 'Close' : '+ New mission'}</button></div>
+    ${board.length ? `<div class="board"><div class="board-h"><span class="ta-tag">Top crew</span><span>Missions done in the last 7 days</span></div>
+      ${board.map((b, i) => `<div class="board-row"><span class="board-no">${i + 1}</span><span class="board-who">${esc(b.who)}</span><span class="board-bar"><i style="width:${Math.max(4, Math.round(b.n / board[0].n * 100))}%"></i></span><b>${b.n}</b></div>`).join('')}</div>` : ''}
+    ${missionFormOpen ? `<form class="todo-add" id="todoAdd" autocomplete="off">
+      <div class="ta-top"><span class="ta-tag">New mission</span><span class="ta-hint">Give someone a job for the day</span></div>
+      <label class="ta-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+        <input id="tdTitle" type="text" maxlength="120" placeholder="What needs doing?" aria-label="Task"></label>
+      <div class="ta-row">
+        <span class="ta-lab">For</span>
+        <div class="ta-chips">${people.length > 1 ? '<button type="button" class="ta-chip ta-all" data-tdall>Everyone</button>' : ''}${people.map(p => `<button type="button" class="ta-chip ${same(p, pickWho) ? 'on' : ''}" data-tdwho="${esc(p)}">${esc(p)}</button>`).join('')}
+          <input id="tdWho" type="text" list="tdPeople" maxlength="80" placeholder="${people.length ? 'Other name' : 'Name'}" value="${people.some(p => same(p, pickWho)) ? '' : esc(pickWho)}" aria-label="For someone else (separate names with a comma)"></div>
+        <datalist id="tdPeople">${people.map(p => `<option value="${esc(p)}">`).join('')}</datalist>
+      </div>
+      <div class="ta-row">
+        <span class="ta-lab">Day</span>
+        <div class="ta-chips"><button type="button" class="ta-chip on" data-tdday="0">Today</button><button type="button" class="ta-chip" data-tdday="1">Tomorrow</button>
+          <input id="tdDate" type="date" value="${today()}" aria-label="Day"></div>
+        <button class="ta-go" type="submit"><span>Assign mission</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+      </div>
+    </form>` : ''}
     ${okList.length ? `<h3 class="ok-h">Waiting for your approval <small>${okList.length}</small></h3>
     <div class="dlist ok-list">${okList.map(a => `<div class="drow okrow">
       <div><div class="t">${esc(a.title)}</div><div class="m">${esc(a.it.ask.by || 'Staff')} says it's done, ${esc(a.sub)}${a.it.ask.at ? `, ${fmtShort(a.it.ask.at)}` : ''}</div></div>
       <div class="ok-acts"><button class="mini ok-btn" data-approve="${a.kind}|${a.kind === 'd' ? a.it.id : a.o.id}|${a.it.id}">Approve</button><button class="mini" data-approve="${a.kind}|${a.kind === 'd' ? a.it.id : a.o.id}|${a.it.id}" data-no="1">Send back</button></div></div>`).join('')}</div>` : ''}
     <h3>Daily tasks <small>${dTodo.length || ''}</small></h3>
-    <div class="dlist">${dTodo.length || dDone.length ? dTodo.map(dRow).join('') + dDone.map(dRow).join('') : '<p class="dash-empty">No daily tasks. Add one above: what to do, for whom, and which day.</p>'}</div>
+    <div class="dlist">${dTodo.length || dDone.length ? dTodo.map(dRow).join('') + dDone.map(dRow).join('') : '<p class="dash-empty">No daily missions. Tap "+ New mission" to give someone a job.</p>'}</div>
     <h3>Order tasks <small>${todo.length || ''}</small></h3>
     <div class="dlist">${todo.length ? [...byOrder].map(([o, rs]) => `<div class="dgroup" data-open="${o.id}">${esc(o.client)}</div>` + rs.map(r => `
       <div class="drow mine" data-open="${o.id}" data-item="${r.it.id}">
         <input type="checkbox" class="${r.it.ask ? 'asking' : ''}" data-mtoggle="${o.id}|${r.it.id}" ${r.it.ask ? 'checked' : ''} aria-label="Mark ${esc(r.label)} done">
-        <div><div class="t">${esc(r.label)}</div>${r.it.ask || r.it.note ? `<div class="m">${askChip(r.it)}${r.it.ask && r.it.note ? ' ' : ''}${esc(r.it.note || '')}</div>` : ''}</div>
+        <div><div class="t">${esc(r.label)}</div>${ALL || r.it.ask || r.it.note ? `<div class="m">${ALL ? `<span class="who-tag">${esc(r.it.assignee)}</span>` : ''}${askChip(r.it)}${r.it.ask && r.it.note ? ' ' : ''}${esc(r.it.note || '')}</div>` : ''}</div>
         <div class="when ${r.it.due && r.it.due < today() ? 'late' : ''}">${r.it.due ? whenLabel(r.it.due) : ''}</div></div>`).join('')).join('')
       : `<p class="dash-empty">${!rows.some(r => r.it.assignee) ? 'No order tasks are assigned yet. Open an order and type a name in the "For" box of a task to assign it.' : 'All done. Nothing left on this list.'}</p>`}</div>
   </div>`;
@@ -1298,16 +1428,29 @@ function renderMine() {
 $('#main').addEventListener('submit', e => {
   if (e.target.id !== 'todoAdd') return;
   e.preventDefault();
-  const title = $('#tdTitle').value.trim(), who = $('#tdWho').value.trim();
+  const title = $('#tdTitle').value.trim();
+  const whos = [...document.querySelectorAll('#todoAdd .ta-chip.on[data-tdwho]')].map(b => b.dataset.tdwho);
+  $('#tdWho').value.split(',').map(x => x.trim()).filter(Boolean).forEach(n => { if (!whos.some(w => same(w, n))) whos.push(n); });
   if (!title) return $('#tdTitle').focus();
-  if (!who) { toast('Type who will do it'); return $('#tdWho').focus(); }
-  state.todos.push({ id: uid(), title, who, date: $('#tdDate').value || '', done: false, created: new Date().toISOString(), ...(myName() ? { by: myName() } : {}) });
-  save(); mineWho = who; renderMain(); renderViewsNav?.();
-  toast(`Task added for ${who}`); setTimeout(() => $('#tdTitle')?.focus(), 0);
+  if (!whos.length) { toast('Pick who will do it'); return $('#tdWho').focus(); }
+  const grp = whos.length > 1 ? uid() : null, at = new Date().toISOString(), date = $('#tdDate').value || '';
+  whos.forEach(who => state.todos.push({ id: uid(), title, who, date, done: false, created: at, ...(grp ? { grp } : {}), ...(myName() ? { by: myName() } : {}) }));
+  save(); mineWho = whos.length > 1 ? '*' : whos[0]; renderMain(); renderViewsNav?.();
+  toast(`Mission added for ${whos.length > 3 ? `${whos.length} people` : whos.join(', ')}`); setTimeout(() => $('#tdTitle')?.focus(), 0);
 });
 $('#main').addEventListener('click', e => {
   if (order()) return; // the order page has its own handler
   if (e.target.closest('#btnMissions')) return printMissions(mineWho, $('#mpDay').value || today());
+  if (e.target.closest('#btnNewMission')) { missionFormOpen = !missionFormOpen; renderMain(); if (missionFormOpen) setTimeout(() => $('#tdTitle')?.focus(), 0); return; }
+  const tw = e.target.closest('[data-tdwho]');
+  const syncAll = () => { const cs = [...document.querySelectorAll('#todoAdd [data-tdwho]')]; document.querySelector('#todoAdd [data-tdall]')?.classList.toggle('on', cs.length > 0 && cs.every(b => b.classList.contains('on'))); };
+  if (tw) { tw.classList.toggle('on'); syncAll(); return; }
+  const tall = e.target.closest('[data-tdall]');
+  if (tall) { const on = !tall.classList.contains('on'); document.querySelectorAll('#todoAdd [data-tdwho]').forEach(b => b.classList.toggle('on', on)); syncAll(); return; }
+  const mw = e.target.closest('[data-mwho]');
+  if (mw) { mineWho = mw.dataset.mwho; return renderMain(); }
+  const tdd = e.target.closest('[data-tdday]');
+  if (tdd) { $('#tdDate').value = addDays(today(), +tdd.dataset.tdday); document.querySelectorAll('#todoAdd [data-tdday]').forEach(b => b.classList.toggle('on', b === tdd)); return; }
   const dt = e.target.closest('[data-dtoggle]');
   if (dt) { const d = state.todos.find(x => x.id === dt.dataset.dtoggle); if (d) { const m = tick(d, dt.checked); if (m === null) { dt.checked = true; return toast('Only an owner can undo a done task'); } save(); toast(m); setTimeout(render, 350); } return; }
   const ap = e.target.closest('[data-approve]');
@@ -1327,7 +1470,8 @@ $('#main').addEventListener('click', e => {
   const el = e.target.closest('[data-open]');
   if (el) openOrder(el.dataset.open, el.dataset.item);
 });
-$('#main').addEventListener('change', e => { if (e.target.id === 'mineWho') { mineWho = e.target.value; renderMain(); } });
+$('#main').addEventListener('change', e => { if (e.target.id === 'mineWho') { mineWho = e.target.value; renderMain(); }
+  if (e.target.id === 'tdDate') document.querySelectorAll('#todoAdd [data-tdday]').forEach(b => b.classList.toggle('on', addDays(today(), +b.dataset.tdday) === e.target.value)); });
 function setDone(it, done) {
   it.done = done; it.doneAt = done ? new Date().toISOString() : null;
   const by = done && myName(); // who ticked it, when signed in to a team
@@ -1339,7 +1483,9 @@ function tick(it, checked) {
   if (checked) {
     if (canMoney()) { approve(it); return `Done: ${it.title}`; }
     it.ask = { by: myName() || 'Staff', at: new Date().toISOString() };
-    return `Sent to the owner for approval: ${it.title}`;
+    missionBanner('ask', it.title);
+    checkAllClear(it.assignee || it.who);
+    return `Sent to ${bossName() || 'the boss'} for approval: ${it.title}`;
   }
   if (it.ask && !it.done) { const who = it.ask.by; delete it.ask; return canMoney() && !same(who, myName()) ? `Sent back to ${who}: ${it.title}` : `Approval request cancelled: ${it.title}`; }
   if (it.done && !canMoney()) return null; // staff can't undo a done task
@@ -1350,6 +1496,107 @@ function approve(it) {
   setDone(it, true);
   if (who) { it.doneBy = who; if (myName() && !same(who, myName())) it.okBy = myName(); }
   delete it.ask;
+  const by = it.doneBy || who, n = by ? doneCount(by) : 0, up = by && RANKS.find(r => r.at === n && r.at > 0);
+  missionBanner('done', it.title, up ? `${same(by, myName()) ? 'New rank' : `${by} ranked up`}: ${up.name}` : who && !same(who, myName()) ? `Approved for ${who}` : '');
+  checkAllClear(it.assignee || it.who);
+}
+// GTA-style full-screen banner: 'done' = mission complete, 'ask' = sent to the owner
+function respectCount() { // my finished tasks in the last 7 days
+  const me = myName(), from = Date.now() - 7 * 864e5;
+  const mine = it => it.done && it.doneAt && Date.parse(it.doneAt) >= from && (me ? same(it.doneBy, me) : true);
+  return taskRows().filter(r => mine(r.it)).length + state.todos.filter(mine).length;
+}
+// Sound made by the app itself (Web Audio): a bass hit and a rising synth chord for "mission complete", a soft blip for "submitted".
+let audioCtx = null;
+const getAudio = () => { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) { audioCtx = null; } return audioCtx; };
+// phones only allow sound after a tap: unlock on the first one, so the approval sound can play later
+document.addEventListener('pointerdown', function unlock() { getAudio(); document.removeEventListener('pointerdown', unlock); }, { passive: true });
+function missionSound(done) {
+  const ac = getAudio(); if (!ac) return;
+  const t0 = ac.currentTime + .02, out = ac.createGain(); out.gain.value = .55; out.connect(ac.destination);
+  const tone = (freq, at, len, type = 'sawtooth', vol = .22, cut = 2600) => {
+    const o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
+    o.type = type; o.frequency.setValueAtTime(freq, at); f.type = 'lowpass'; f.frequency.setValueAtTime(cut, at); f.Q.value = 4;
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + .015); g.gain.exponentialRampToValueAtTime(.0008, at + len);
+    o.connect(f).connect(g).connect(out); o.start(at); o.stop(at + len + .05);
+  };
+  if (!done) { tone(660, t0, .14, 'triangle', .2); tone(990, t0 + .1, .2, 'triangle', .18); return; }
+  // bass drop
+  const b = ac.createOscillator(), bg = ac.createGain();
+  b.type = 'sine'; b.frequency.setValueAtTime(140, t0); b.frequency.exponentialRampToValueAtTime(42, t0 + .45);
+  bg.gain.setValueAtTime(.9, t0); bg.gain.exponentialRampToValueAtTime(.001, t0 + .6); b.connect(bg).connect(out); b.start(t0); b.stop(t0 + .65);
+  // rising stab then a held major chord (A minor up to C major), with a little detune for width
+  [[220, 0], [261.6, .09], [329.6, .18]].forEach(([f, d]) => tone(f, t0 + d, .22, 'square', .1, 1800));
+  [523.3, 659.3, 784, 1046.5].forEach((f, i) => { tone(f, t0 + .3, 1.5, 'sawtooth', .09, 3200); tone(f * 1.006, t0 + .3, 1.5, 'sawtooth', .06, 2400); });
+  tone(130.8, t0 + .3, 1.3, 'triangle', .28, 900);
+  // shimmer
+  [2093, 2637, 3136].forEach((f, i) => tone(f, t0 + .42 + i * .07, .5, 'sine', .05, 8000));
+}
+function renderTeamName() {
+  const t = window.SYNC?.shop && window.SYNC.title, el = $('#brandSub');
+  if (el) el.textContent = t ? t : 'Production tracker for client orders';
+  document.title = t ? `${t} · Ops Checklist` : 'Ops Checklist';
+}
+// the team creator's name (the boss), as typed in Account & sync
+const bossName = () => { const S = window.SYNC; return (S?.shop && S.owner && S.names?.[S.owner]) || ''; };
+const RANKS = [{ at: 0, name: 'Rookie' }, { at: 10, name: 'Runner' }, { at: 30, name: 'Pro' }, { at: 75, name: 'Veteran' }, { at: 150, name: 'Legend' }];
+function doneCount(who, sinceMs = 0) {
+  const ok = it => it.done && same(it.doneBy, who) && (!sinceMs || Date.parse(it.doneAt || 0) >= sinceMs);
+  return taskRows().filter(r => ok(r.it)).length + state.todos.filter(ok).length;
+}
+function rankOf(who) {
+  const n = doneCount(who), i = RANKS.findLastIndex(r => n >= r.at), cur = RANKS[i], next = RANKS[i + 1];
+  return { n, name: cur.name, next, pct: next ? Math.round((n - cur.at) / (next.at - cur.at) * 100) : 100 };
+}
+function leaderboard(people) {
+  const from = Date.now() - 7 * 864e5;
+  return people.map(who => ({ who, n: doneCount(who, from) })).filter(b => b.n > 0).sort((a, b) => b.n - a.n).slice(0, 5);
+}
+function checkAllClear(who) { // that person has nothing left for today: one more banner after the first
+  if (!who || missionsOf(who, today()).length) return;
+  const wait = taskRows().filter(r => r.it.ask && !r.it.done && same(r.it.assignee, who)).length + state.todos.filter(d => d.ask && !d.done && same(d.who, who)).length;
+  setTimeout(() => missionBanner('clear', who, wait ? `${wait} waiting for ${bossName() || 'the boss'}'s approval` : ''), 3000);
+}
+const joinCard = () => `<div class="join-card">
+  <span class="ta-tag">Join your crew</span>
+  <h3>Got an invite code from your boss?</h3>
+  <ol><li><b>Sign in</b> with your own email and a password (new here? tap <b>Create account</b>).</li><li>Type <b>your name</b> so the team knows who did what.</li><li>Enter the <b>invite code</b> under "Join a team".</li></ol>
+  <button class="ta-go" type="button" data-joinnow><span>Sign in and join</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+  <button class="join-solo" type="button" data-solo>No code? Start my own list on this device</button>
+</div>`;
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-joinnow]')) return $('#btnAccount').click();
+  if (e.target.closest('[data-solo]')) { localStorage.setItem('opsChecklist.solo', '1'); renderList(); }
+});
+function missionBanner(kind, title, note) {
+  let el = $('#mission');
+  if (!el) { el = document.createElement('div'); el.id = 'mission'; el.setAttribute('role', 'status'); el.addEventListener('click', () => el.classList.remove('show')); document.body.appendChild(el); }
+  if (kind === 'clear') {
+    el.className = 'mc-done mc-clear';
+    el.innerHTML = `<div class="mc-band"><div class="mc-kick">${esc(title)}</div><div class="mc-big">All missions clear</div>
+      <div class="mc-rep">Day complete</div><div class="mc-note">${esc(note || 'Nothing left for today')}</div></div>`;
+    void el.offsetWidth; el.classList.add('show'); missionSound(true);
+    clearTimeout(el._h); el._h = setTimeout(() => el.classList.remove('show'), 3200);
+    return;
+  }
+  if (kind === 'welcome') {
+    el.className = 'mc-done mc-welcome';
+    el.innerHTML = `<div class="mc-band"><div class="mc-kick">Welcome to</div><div class="mc-big">${esc(title || 'the crew')}</div>
+      <div class="mc-rep">You're in the crew</div><div class="mc-note">Your missions show up in My tasks</div></div>`;
+    void el.offsetWidth; el.classList.add('show'); missionSound(true);
+    clearTimeout(el._h); el._h = setTimeout(() => el.classList.remove('show'), 4200);
+    return;
+  }
+  const done = kind === 'done', n = done ? respectCount() : 0;
+  el.className = done ? 'mc-done' : 'mc-ask';
+  el.innerHTML = `<div class="mc-band"><div class="mc-big">${done ? 'Mission complete' : 'Mission submitted'}</div>
+    <div class="mc-title">${esc(title || '')}</div>
+    <div class="mc-rep">${done ? 'Respect earned' : `For ${esc(bossName() || 'the boss')}'s approval`}</div>
+    ${note || (done && n > 1) ? `<div class="mc-note">${esc(note || `${n} missions this week`)}</div>` : ''}</div>`;
+  void el.offsetWidth; el.classList.add('show');
+  missionSound(done);
+  setTimeout(() => $("#toast").classList.remove("show"), 0); // the banner says it already
+  clearTimeout(el._h); el._h = setTimeout(() => el.classList.remove('show'), done ? 2800 : 2000);
 }
 const askChip = it => it.ask && !it.done ? `<span class="ask-chip">Waiting for approval${it.ask.by ? `, ${esc(it.ask.by)}` : ''}</span>` : '';
 const doneText = it => `Done${it.doneBy ? ` by ${esc(it.doneBy)}` : ''}${it.okBy ? `, approved by ${esc(it.okBy)}` : ''}`;
@@ -1393,6 +1640,7 @@ function renderList() {
       <div class="bar ${s.complete ? 'full' : ''}"><div style="width:${s.pct}%"></div></div>
     </div>`;
   }).join('') + '' : `<p class="list-empty">${state.orders.length ? (filter === 'done' ? 'No completed orders yet.' : filter === 'active' ? 'Nothing in progress. Every order is done.' : 'No orders match your search.') : 'No orders yet. Use "New order" to add your first one.'}</p>`;
+  if (!state.orders.length && !window.SYNC?.user && !localStorage.getItem('opsChecklist.solo')) $('#orderList').innerHTML = joinCard();
   renderViewsNav();
 }
 
@@ -2531,8 +2779,9 @@ $('#btnAccount').addEventListener('click', () => {
   if (window.openAccount) return window.openAccount();
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
+if (/[?&]join\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=27').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=28').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];

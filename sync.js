@@ -28,7 +28,7 @@ const SYNC_KEY = 'opsChecklist.sync';
 const APP_URL = new URL('app.html', location.href).href;
 
 const O = window.ops; // bridge to the app: get(), apply(), toast(), esc(), askConfirm(), setSync()
-const SY = window.SYNC = { loading: false, user: null, shop: null, code: null, names: {}, owner: null, admins: [], boss: null, myName: '', status: 'off', msg: '', busy: false };
+const SY = window.SYNC = { title: '', justJoined: false, loading: false, user: null, shop: null, code: null, names: {}, owner: null, admins: [], boss: null, myName: '', status: 'off', msg: '', busy: false };
 
 let fb = null;            // { A: auth module, F: firestore module, auth, db }
 let base = new Map();     // record id -> hash, as last agreed with the server
@@ -281,7 +281,7 @@ window.syncPay = (orderId, p) => {
 function connect(shop) {
   const { F, db } = fb;
   disconnect();
-  SY.shop = shop; SY.code = null; SY.names = {}; SY.owner = null; SY.admins = []; SY.boss = null;
+  SY.shop = shop; SY.code = null; SY.names = {}; SY.owner = null; SY.admins = []; SY.boss = null; SY.title = '';
   srv = { items: null, money: null, pay: null };
   localStorage.setItem(SYNC_KEY, JSON.stringify({ shop, uid: SY.user.uid }));
   base = loadBase(shop);
@@ -292,7 +292,8 @@ function connect(shop) {
   unsubShop = F.onSnapshot(F.doc(db, 'shops', shop), snap => {
     if (!live() || !snap.exists()) return;
     const s = snap.data();
-    SY.names = s.names || {}; SY.owner = s.owner; SY.code = s.code || null; SY.admins = s.admins || [];
+    SY.names = s.names || {}; SY.owner = s.owner; SY.code = s.code || null; SY.admins = s.admins || []; SY.title = s.title || '';
+    if (SY.justJoined) { SY.justJoined = false; O.welcome?.(SY.title); }
     updateMyName();
     const boss = s.owner === SY.user.uid || SY.admins.includes(SY.user.uid);
     if (boss !== SY.boss) setRole(boss, shop, live);
@@ -439,7 +440,7 @@ async function run(fn) {
 async function act(a, arg) {
   // Read the fields now: the card is redrawn (and emptied) while working.
   const val = id => document.getElementById(id)?.value || '';
-  const email = val('syEmail').trim(), pass = val('syPass'), code = val('syCode'), name = val('syName').trim();
+  const email = val('syEmail').trim(), pass = val('syPass'), code = val('syCode'), name = val('syName').trim(), team = val('syTeam').trim();
   if (a === 'signin' || a === 'signup') return run(async () => {
     if (!email) throw new Error('Type your email.');
     await ensureAuth();
@@ -461,6 +462,13 @@ async function act(a, arg) {
     SY.names[SY.user.uid] = name.slice(0, 40); updateMyName();
     O.toast('Name saved');
   });
+  if (a === 'team') return run(async () => {
+    if (!team) throw new Error('Type a team name.');
+    const { F, db } = fb;
+    await F.updateDoc(F.doc(db, 'shops', SY.shop), { title: team.slice(0, 40) });
+    SY.title = team.slice(0, 40); O.refresh();
+    O.toast('Team name saved');
+  });
   if (a === 'join') return run(async () => {
     const c = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (c.length !== 8) throw new Error('The invite code has 8 letters and numbers, like ABCD-2345.');
@@ -474,7 +482,7 @@ async function act(a, arg) {
       `<p style="margin:0">You'll see the team's orders and they'll see yours.${orders.length ? ` The ${orders.length} order${orders.length === 1 ? '' : 's'} on this device will be added to the team's.` : ''}</p>`, 'Join team');
     if (!ok) return;
     await F.updateDoc(F.doc(db, 'shops', shop), { members: F.arrayUnion(u.uid), ['names.' + u.uid]: SY.myName || defaultName(u) });
-    connect(shop);
+    connect(shop); SY.justJoined = true;
     O.toast('Joined! Loading the team\'s orders…');
   });
   if (a === 'role') return run(async () => {
@@ -531,9 +539,9 @@ async function act(a, arg) {
     if (!ok) return;
     disconnect();
     localStorage.removeItem(SYNC_KEY);
-    SY.shop = SY.code = null; SY.names = {}; SY.myName = ''; SY.admins = []; SY.boss = null;
+    SY.shop = SY.code = null; SY.names = {}; SY.myName = ''; SY.admins = []; SY.boss = null; SY.title = '';
     await fb?.A.signOut(fb.auth);
-    setStatus('off'); O.toast('Signed out');
+    setStatus('off'); O.refresh(); O.toast('Signed out');
   }
 }
 
@@ -565,7 +573,11 @@ function card() {
       <button ${busy}>Save</button>
     </form>
     ${SY.shop ? `
-    <h4 class="acc-h">Your team</h4>
+    <h4 class="acc-h">Your team${SY.title ? `: ${esc(SY.title)}` : ''}</h4>
+    ${iOwn ? `<form class="acc-inline" id="syTeamForm">
+      <label class="field" style="margin:0;flex:1"><span>Team name (teammates see "Welcome to …" when they join)</span><input type="text" id="syTeam" maxlength="40" value="${esc(SY.title || '')}" placeholder="e.g. Billagroso"></label>
+      <button ${busy}>Save</button>
+    </form>` : ''}
     <ul class="acc-team">${team || '<li class="hint">Loading…</li>'}</ul>
     <p class="hint">Owners see everything. Staff see orders, sizes and tasks, but not prices, payments or balances; they can still record a payment.${iOwn ? ' New teammates join as staff.' : ''}</p>
     <h4 class="acc-h">Invite a teammate</h4>
@@ -604,6 +616,7 @@ document.getElementById('accBody').addEventListener('submit', e => {
   if (e.target.id === 'syAuthForm') act('signin');
   if (e.target.id === 'syJoinForm') act('join');
   if (e.target.id === 'syNameForm') act('name');
+  if (e.target.id === 'syTeamForm') act('team');
 });
 
 // ---------- start ----------
