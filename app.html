@@ -148,7 +148,7 @@
   #btnBack[hidden] { display: none; }
   #btnBack[hidden] + #mbarTitle { color: var(--text); font-family: var(--font-display); font-size: 16px; padding-left: 6px; }
   main { overflow-y: auto; min-height: 0; }
-  .views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .views { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
   .views button { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; padding: 8px 11px; }
   .views button.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
   .vcount { font-family: var(--font-display); font-size: 12.5px; color: var(--muted); font-weight: 600; }
@@ -426,7 +426,7 @@
   @media (max-width: 760px) {
     :root { --tabbar-h: calc(58px + env(safe-area-inset-bottom)); }
     body { padding-bottom: var(--tabbar-h); }
-    .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
       height: var(--tabbar-h); padding-bottom: env(safe-area-inset-bottom);
       background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); }
     .tabbar button { position: relative; border: none; background: none; border-radius: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 0 4px; color: var(--muted); font-size: 11px; font-weight: 600; }
@@ -449,6 +449,46 @@
     .sizes { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; overflow: visible; }
     .size input { padding: 8px 7px; }
   }
+
+
+  /* More menu on the order page */
+  details.menu { position: relative; margin: 0; border: 0; padding: 0; }
+  details.menu > summary { list-style: none; cursor: pointer; padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font-size: 14px; font-weight: 500; }
+  details.menu > summary::-webkit-details-marker { display: none; }
+  details.menu > summary::after { content: " \25BE"; color: var(--muted); }
+  details.menu[open] > summary { border-color: var(--accent); }
+  .menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 190px; display: grid; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+  .menu-list button { border: none; background: none; text-align: left; padding: 9px 10px; border-radius: 7px; font-size: 14px; }
+  .menu-list button:hover { background: var(--panel-2); }
+  /* calendar */
+  .cal-head { display: flex; align-items: center; gap: 8px; margin: 20px 0 10px; }
+  .cal-head b { font-family: var(--font-display); font-size: 18px; font-weight: 600; flex: 1; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
+  .cal .wd { padding: 6px 8px; font-size: 11.5px; font-weight: 700; color: var(--muted); background: var(--panel-2); border-bottom: 1px solid var(--line); }
+  .cday { min-height: 92px; padding: 5px 6px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); cursor: pointer; display: flex; flex-direction: column; gap: 3px; min-width: 0; text-align: left; background: none; border-radius: 0; border-right: none; border-bottom: none; font: inherit; color: inherit; }
+  .cday:nth-child(7n+1) { border-left: none; }
+  .cday:hover { background: var(--panel-2); }
+  .cday.out { color: var(--muted); opacity: .55; }
+  .cday .dn { font-family: var(--font-display); font-size: 13px; font-weight: 600; }
+  .cday.today .dn { color: var(--accent-ink); background: var(--accent); border-radius: 6px; padding: 0 6px; align-self: flex-start; }
+  .cday.sel { box-shadow: inset 0 0 0 2px var(--accent); }
+  .cchip { font-size: 11.5px; padding: 1px 6px; border-radius: 5px; background: var(--accent-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cchip.late { background: var(--danger-soft); color: var(--danger); }
+  .cmore { font-size: 11px; color: var(--muted); }
+  .cdots { display: none; }
+  @media (max-width: 760px) {
+    .cday { min-height: 52px; padding: 4px; align-items: center; }
+    .cday .cchip, .cday .cmore { display: none; }
+    .cdots { display: block; font-size: 11px; font-weight: 700; color: var(--accent); }
+    .cdots.late { color: var(--danger); }
+    .head .actions { width: 100%; }
+  }
+  /* receipt */
+  .ps-money { width: 100%; border-collapse: collapse; font-size: 10.5pt; margin-top: 6px; }
+  .ps-money td { padding: 6px 4px; border-bottom: 1px solid #bbb; }
+  .ps-money td.n { text-align: right; font-family: var(--font-display); white-space: nowrap; }
+  .ps-money tr.tot td { border-bottom: none; border-top: 2px solid #000; font-weight: 700; font-size: 12pt; }
+  .ps-fine { font-size: 8.5pt; color: #444; margin-top: 18px; }
 
   /* ---------- printable job sheet (always black on white, whatever the theme) ---------- */
   #printSheet { display: none; }
@@ -508,6 +548,7 @@
       <div class="views" id="views">
         <button data-view="today"><span>Today</span><span class="vcount" id="cntToday"></span></button>
         <button data-view="mine"><span>My tasks</span><span class="vcount" id="cntMine"></span></button>
+        <button data-view="cal"><span>Calendar</span></button>
       </div>
       <input type="text" id="search" placeholder="Search clients" aria-label="Search clients">
       <div class="seg" id="tabs" role="tablist">
@@ -655,6 +696,7 @@
   <button data-tab="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Orders</span></button>
   <button data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Today</span><i class="badge" id="tabBadgeToday"></i></button>
   <button data-tab="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span>My tasks</span><i class="badge mute" id="tabBadgeMine"></i></button>
+  <button data-tab="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg><span>Calendar</span></button>
   <button data-tab="new" class="tab-new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New order</span></button>
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -902,7 +944,7 @@ function renderViewsNav() {
   $('#cntToday').textContent = c.late + c.today || '';
   $('#cntToday').classList.toggle('hot', c.late > 0);
   $('#cntMine').textContent = c.mine || '';
-  [...$('#views').children].forEach(b => b.classList.toggle('on', noOrder && b.dataset.view === (view === 'mine' ? 'mine' : 'today')));
+  [...$('#views').children].forEach(b => b.classList.toggle('on', noOrder && b.dataset.view === view));
   renderTabbar();
 }
 const whenLabel = d => { const t = today(); return d < t ? `Overdue, ${fmtDate(d).replace(/, \d{4}$/, '')}` : d === t ? 'Today' : new Date(d + 'T00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
@@ -950,6 +992,39 @@ function renderToday() {
       : '<p class="dash-empty">No orders in progress. Click "+ New order" to add one.</p>'}</div>
   </div>`;
 }
+let calMonth = today().slice(0, 7), calDay = today();
+function allDue() { // every unfinished task and unfinished order that has a due date
+  const out = [];
+  taskRows().forEach(r => { if (!r.it.done && r.it.due) out.push({ o: r.o, it: r.it, title: r.label, due: r.it.due }); });
+  state.orders.forEach(o => { if (!o.deletedAt && o.due && !stats(o).complete) out.push({ o, title: 'Whole order due', due: o.due }); });
+  return out;
+}
+function renderCal() {
+  const [y, m] = calMonth.split('-').map(Number), first = new Date(y, m - 1, 1), t = today();
+  const start = new Date(first); start.setDate(1 - first.getDay());
+  const byDay = new Map(); allDue().forEach(e => { if (!byDay.has(e.due)) byDay.set(e.due, []); byDay.get(e.due).push(e); });
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  let cells = '';
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i); const k = iso(d), list = byDay.get(k) || [];
+    if (i === 35 && d.getMonth() !== m - 1) break; // five rows are enough this month
+    const orders = list.filter(e => !e.it), late = k < t;
+    cells += `<button class="cday ${d.getMonth() !== m - 1 ? 'out' : ''} ${k === t ? 'today' : ''} ${k === calDay ? 'sel' : ''}" data-calday="${k}">
+      <span class="dn">${d.getDate()}</span>
+      ${orders.slice(0, 2).map(e => `<span class="cchip ${late ? 'late' : ''}">${esc(e.o.client)}</span>`).join('')}
+      ${list.length > Math.min(orders.length, 2) ? `<span class="cmore">${orders.length > 2 ? `+${orders.length - 2} orders, ` : ''}${list.length - orders.length} task${list.length - orders.length === 1 ? '' : 's'}</span>` : ''}
+      ${list.length ? `<span class="cdots ${late ? 'late' : ''}">${list.length}</span>` : ''}</button>`;
+  }
+  const dayList = (byDay.get(calDay) || []).sort((a, b) => !!a.it - !!b.it || a.o.client.localeCompare(b.o.client));
+  $('#main').innerHTML = `<div class="wrap dash">
+    <div class="head"><div><h2>Calendar</h2><div class="sub"><span>Due dates of every order and task that isn't done yet</span></div></div></div>
+    <div class="cal-head"><b>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</b>
+      <button data-calnav="-1" aria-label="Previous month">‹</button><button data-calnav="0">Today</button><button data-calnav="1" aria-label="Next month">›</button></div>
+    <div class="cal">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(w => `<div class="wd">${w}</div>`).join('')}${cells}</div>
+    <h3>${new Date(calDay + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} <small>${dayList.length || ''}</small></h3>
+    <div class="dlist">${dayList.length ? dayList.map(dueRow).join('') : '<p class="dash-empty">Nothing is due on this day.</p>'}</div>
+  </div>`;
+}
 function renderMine() {
   const rows = taskRows(), people = [...new Set([myName(), ...Object.values(window.SYNC?.names || {}), ...rows.map(r => r.it.assignee)].map(x => (x || '').trim()).filter(Boolean))];
   if (!mineWho || !people.some(p => same(p, mineWho))) mineWho = people.find(p => same(p, myName())) || people[0] || '';
@@ -979,6 +1054,9 @@ $('#main').addEventListener('click', e => {
     if (it) { setDone(it, cb.checked); save(); toast(`Done: ${it.title}`); setTimeout(render, 350); }
     return;
   }
+  const cd = e.target.closest('[data-calday]'); if (cd) { calDay = cd.dataset.calday; return renderCal(); }
+  const cn = e.target.closest('[data-calnav]');
+  if (cn) { const [y, m] = calMonth.split('-').map(Number), d = new Date(y, m - 1 + +cn.dataset.calnav, 1); calMonth = cn.dataset.calnav === '0' ? today().slice(0, 7) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; if (cn.dataset.calnav === '0') calDay = today(); return renderCal(); }
   const el = e.target.closest('[data-open]');
   if (el) openOrder(el.dataset.open, el.dataset.item);
 });
@@ -1019,9 +1097,9 @@ function renderList() {
 
 function renderMain() {
   const o = order();
-  $('#mbarTitle').textContent = o ? o.client : view === 'mine' ? 'My tasks' : 'Today';
+  $('#mbarTitle').textContent = o ? o.client : { mine: 'My tasks', cal: 'Calendar' }[view] || 'Today';
   $('#btnBack').hidden = !o; // Today and My tasks are reached from the tab bar
-  if (!o) return view === 'mine' ? renderMine() : renderToday();
+  if (!o) return view === 'mine' ? renderMine() : view === 'cal' ? renderCal() : renderToday();
   const s = stats(o), t = today(), items = o.items;
   const rows = items.map((it, i) => {
     const group = isGroup(items, i);
@@ -1039,7 +1117,7 @@ function renderMain() {
         <div class="meta">
           ${extra}
           ${!group && it.done ? `<span class="doneat">Done ${fmtShort(it.doneAt)}${it.doneBy ? ` by ${esc(it.doneBy)}` : ''}</span>` : ''}
-          <label class="${it.due ? '' : 'unset'}">Due <input type="date" data-act="due" value="${esc(it.due)}"></label>
+          ${it.due ? `<label>Due <input type="date" data-act="due" value="${esc(it.due)}"></label>` : '<span class="unset"><button class="mini" data-act="duepick">+ Due date</button><input type="date" data-act="due" value="" hidden aria-label="Due date"></span>'}
           ${group ? '' : `<label class="${it.assignee ? '' : 'unset'}">For <input type="text" class="who" list="dlPeople" data-act="who" value="${esc(it.assignee || '')}" placeholder="Anyone" autocomplete="off"></label>`}
           ${late ? '<span class="late">Overdue</span>' : ''}
           ${group ? '' : '<button class="mini unset" data-act="fpic" title="Attach a picture, e.g. the mockup or the DTF file">+ Picture</button><button class="mini unset" data-act="flink" title="Add a link to the file, e.g. Google Drive">+ Link</button>'}
@@ -1071,11 +1149,17 @@ function renderMain() {
         </div>
       </div>
       <div class="actions">
-        <button id="btnPrint" title="Print a job sheet for this order (Ctrl+P)">Print</button>
-        <button id="btnEdit">Edit order</button>
-        <button id="btnSaveTpl" title="Reuse this order's checklist for future orders">Save as template</button>
-        ${s.complete ? '<button id="btnArchiveOrder" title="Put this completed order away in the Archive">Archive</button>' : ''}
-        <button class="danger" id="btnDelOrder">Delete order</button>
+        <button class="primary" id="btnPrint" title="Print a job sheet for production (Ctrl+P)">Print job sheet</button>
+        <button id="btnReceipt" title="Print a receipt or quotation for the client, with the price and payments">Receipt</button>
+        <details class="menu"><summary>More</summary>
+          <div class="menu-list">
+            <button id="btnEdit">Edit order</button>
+            <button id="btnDup" title="Make a new order with the same checklist, variations and sizes">Duplicate order</button>
+            <button id="btnSaveTpl" title="Reuse this order's checklist for future orders">Save as template</button>
+            ${s.complete ? '<button id="btnArchiveOrder" title="Put this completed order away in the Archive">Archive</button>' : ''}
+            <button class="danger" id="btnDelOrder">Delete order</button>
+          </div>
+        </details>
       </div>
     </div>
     <div class="summary">
@@ -1131,6 +1215,20 @@ function clientCard(o) {
       </div>
     </div>
   </div>`;
+}
+function duplicateOrder(o) {
+  const c = clone(o);
+  Object.assign(c, { id: uid(), client: `${o.client} (copy)`, created: new Date().toISOString(), due: '' });
+  ['deletedAt', 'deletedBy', 'archivedAt', 'price', 'payments'].forEach(k => delete c[k]);
+  c.items = c.items.map(it => {
+    const n = { ...it, id: uid(), done: false, doneAt: null };
+    ['doneBy', 'files', 'due', 'assignee'].forEach(k => delete n[k]);
+    if (n.variants) n.variants = n.variants.map(v => ({ ...v, id: uid() }));
+    return n;
+  });
+  state.orders.unshift(c); selectedId = c.id; save(); render();
+  openOrderDialog(c); $('#oClient').select();
+  toast('Copy made: same checklist, variations and sizes. Rename it and set the due date.');
 }
 function addPayment() {
   const o = order(), amt = num($('#payAmt').value);
@@ -1333,15 +1431,14 @@ function renderVariants(it) {
   </div>`;
 }
 function render() { fillDatalists(); renderList(); renderMain(); renderTrash(); }
+document.addEventListener('click', e => { document.querySelectorAll('details.menu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.menu-list button')) d.open = false; }); });
 new MutationObserver(() => fillThumbs()).observe($('#main'), { childList: true });
 
 // ---- printable job sheet: built right before printing (Print button or Ctrl+P) ----
-function buildPrintSheet() {
-  const o = order();
-  if (!o) { $('#printSheet').innerHTML = '<p>Select an order in Ops Checklist, then print again.</p>'; return; }
-  const s = stats(o), items = o.items, pcs = orderPcs(o);
-  const qtyItems = items.filter(it => it.sizeLabels?.length && it.variants?.length);
-  const tables = qtyItems.map(it => {
+let printKind = 'job'; // 'job' (production) or 'receipt' (for the client)
+const BIZ_KEY = 'opsChecklist.bizName';
+function qtyTables(o) {
+  return o.items.filter(it => it.sizeLabels?.length && it.variants?.length).map(it => {
     const labels = it.sizeLabels;
     const colTotal = li => it.variants.reduce((a, v) => a + (parseInt(v.sizes[li]?.n, 10) || 0), 0);
     return `<div class="ps-h2">${esc(it.title)}: sizes and quantities</div>
@@ -1352,6 +1449,47 @@ function buildPrintSheet() {
         ${it.variants.length > 1 ? `<tfoot><tr><td colspan="2">Total</td>${labels.map((_, li) => `<td class="n">${colTotal(li) || ''}</td>`).join('')}<td class="n t">${qtyTotal(it)}</td></tr></tfoot>` : ''}
       </table>`;
   }).join('');
+}
+function buildReceipt(o) {
+  const price = num(o.price), pays = o.payments || [], paid = paidOf(o), bal = price - paid, biz = localStorage.getItem(BIZ_KEY) || '';
+  const kind = pays.length ? 'ACKNOWLEDGMENT RECEIPT' : 'QUOTATION';
+  $('#printSheet').innerHTML = `
+    <div class="ps-head">
+      <div><div class="kind">${kind}</div><h1>${esc(biz || o.client)}</h1></div>
+      <div class="right">Date ${fmtDate(today())}<br>Order created ${fmtDate(o.created.slice(0, 10))}</div>
+    </div>
+    <div class="ps-meta">
+      <div><small>Client</small><b>${esc(o.client)}</b></div>
+      <div><small>Contact</small><b>${esc(o.phone || '—')}</b></div>
+      <div><small>Due date</small><b>${o.due ? fmtDate(o.due) : '—'}</b></div>
+      <div><small>Total pieces</small><b>${hasQty(o) ? orderPcs(o) : '—'}</b></div>
+    </div>
+    ${o.desc ? `<div class="ps-notes"><b>Order:</b> ${esc(o.desc)}</div>` : ''}
+    ${qtyTables(o)}
+    <div class="ps-h2">Amount</div>
+    <table class="ps-money">
+      <tr><td>Price of the order</td><td class="n">${price ? peso(price) : '—'}</td></tr>
+      ${pays.map(p => `<tr><td>Payment, ${fmtDate(p.date)}${p.note ? ` (${esc(p.note)})` : ''}</td><td class="n">− ${peso(num(p.amt))}</td></tr>`).join('')}
+      <tr class="tot"><td>${pays.length ? (bal > 0.004 ? 'Balance due' : 'Paid in full') : 'Total'}</td><td class="n">${pays.length ? peso(Math.max(bal, 0)) : price ? peso(price) : '—'}</td></tr>
+    </table>
+    <div class="ps-sign"><div>${pays.length ? 'Received by' : 'Prepared by'}</div><div>Client</div><div>Date</div></div>
+    ${pays.length ? '<p class="ps-fine">This acknowledges the payments listed above. It is not an official receipt.</p>' : '<p class="ps-fine">Prices are good for 15 days unless stated otherwise.</p>'}`;
+}
+async function printReceipt(o) {
+  if (!num(o.price) && !(o.payments || []).length) return toast('Add the price of the order first (in Client & payment).');
+  if (localStorage.getItem(BIZ_KEY) == null) {
+    const name = await askText('Your business name', 'Shown at the top of receipts and quotations. Saved on this device; change it any time with the same button.', '', 'Save', 'Enter your business name');
+    localStorage.setItem(BIZ_KEY, name || '');
+  }
+  printKind = 'receipt'; buildPrintSheet(); window.print();
+  setTimeout(() => { printKind = 'job'; }, 1000);
+}
+function buildPrintSheet() {
+  const o = order();
+  if (o && printKind === 'receipt') return buildReceipt(o);
+  if (!o) { $('#printSheet').innerHTML = '<p>Select an order in Ops Checklist, then print again.</p>'; return; }
+  const s = stats(o), items = o.items, pcs = orderPcs(o);
+  const tables = qtyTables(o);
   const rows = items.map((it, i) => {
     const group = isGroup(items, i);
     const done = group ? childrenOf(items, i).every(k => k.done) : it.done;
@@ -1616,10 +1754,17 @@ $('#main').addEventListener('click', e => {
   if (id === 'btnDelOrder') return deleteOrder(o);
   if (id === 'btnArchiveOrder') { archiveOrder(o); save(); render(); return toast('Moved to Archive. Open it from Archive in the sidebar.'); }
   if (id === 'btnPrint') return printOrder();
+  if (id === 'btnReceipt') return printReceipt(o);
+  if (id === 'btnDup') return duplicateOrder(o);
   const row = e.target.closest('.item'); if (!row) return;
   const items = o.items, idx = items.findIndex(i => i.id === row.dataset.id), it = items[idx];
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'toggle') { setDone(it, e.target.checked); save(); render(); }
+  if (act === 'duepick') {
+    const inp = e.target.nextElementSibling; e.target.hidden = true; inp.hidden = false; inp.focus();
+    try { inp.showPicker(); } catch {}
+    return;
+  }
   if (act === 'fpic') { pickFor = { o, it }; $('#filePick').click(); return; }
   if (act === 'flink') {
     askLink('').then(l => { if (!l) return; (it.files ||= []).push({ id: uid(), name: linkName(l), img: false, link: l }); save(); render(); toast('Link added'); });
@@ -1880,7 +2025,7 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=9').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=10').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
