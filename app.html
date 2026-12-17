@@ -253,6 +253,10 @@
   .dp.ok { background: color-mix(in srgb, var(--ok) 12%, var(--panel)); color: var(--ok); }
   .dp.due { background: color-mix(in srgb, var(--danger) 10%, var(--panel)); color: var(--danger); }
   .dp button { font-size: 12.5px; padding: 4px 10px; }
+  .dp.wait { background: var(--panel-2); color: var(--muted); }
+  .role { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--panel-2); color: var(--muted); }
+  .role.own { background: var(--accent-soft); color: var(--accent); }
+  .acc-team li > span:last-child { display: inline-flex; gap: 2px; }
   .cp-calc { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
   .cp-calc b { color: var(--text); font-family: var(--font-display); }
   .cp-del { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
@@ -646,7 +650,7 @@
       <div id="oMoney">
         <label class="field"><span>Client phone</span><input type="tel" id="oPhone" placeholder="0917 123 4567" autocomplete="off"></label>
         <div class="o-two">
-          <label class="field"><span>Price of the order</span><input type="text" inputmode="decimal" id="oPrice" placeholder="Optional"></label>
+          <label class="field" id="oPriceF"><span>Price of the order</span><input type="text" inputmode="decimal" id="oPrice" placeholder="Optional"></label>
           <label class="field"><span>Down payment</span><input type="text" inputmode="decimal" id="oDown" placeholder="Optional"></label>
         </div>
         <label class="field"><span>Paid through</span><input type="text" id="oDownHow" placeholder="e.g. GCash, cash, bank"></label>
@@ -868,6 +872,8 @@ window.ops = {
   takeLocalArchive() { const a = state.archive || []; state.archive = []; persistLocal(); return a; },
   toast: (...a) => toast(...a), esc: s => esc(s), askConfirm: (...a) => askConfirm(...a), askText: (...a) => askText(...a),
   refresh: () => { fillDatalists(); renderList(); if (!order()) renderMain(); },
+  roleChanged: () => render(),
+  dpState: o => num(o.price) && downOf(o) ? (needsDown(o) ? 'due' : 'paid') : '',
   setSync: (text, cls) => { if (!text) { $('#syncStatus').hidden = true; return; } setSync(text, cls); },
 };
 
@@ -924,6 +930,8 @@ const peso = n => '₱' + (Math.round(n * 100) / 100).toLocaleString('en-PH', { 
 const paidOf = o => (o.payments || []).reduce((a, p) => a + num(p.amt), 0);
 const balanceOf = o => num(o.price) - paidOf(o);
 const owes = o => num(o.price) > 0 && balanceOf(o) > 0.004;
+// Signed in to a team, only owners see money. On its own (not signed in), the device shows everything.
+const canMoney = () => !window.SYNC?.shop || window.SYNC.boss === true;
 const DP_DEFAULT = '50%';
 const downOf = o => { const d = String(o.down ?? DP_DEFAULT).trim(); if (!d || d === '0') return 0; return /%$/.test(d) ? Math.round(num(o.price) * num(d)) / 100 : num(d); };
 const needsDown = o => downOf(o) > 0 && paidOf(o) < downOf(o) - 0.004; // down payment not complete yet
@@ -1069,7 +1077,7 @@ function renderToday() {
   const active = state.orders.filter(o => !o.deletedAt && !isDone(o) && !paused(o));
   const ready = state.orders.filter(o => !o.deletedAt && toRelease(o)), waiting = state.orders.filter(o => !o.deletedAt && paused(o));
   // finished orders that still owe come first
-  const unpaid = state.orders.filter(o => !o.deletedAt && owes(o)).sort((a, b) => stats(b).complete - stats(a).complete || balanceOf(b) - balanceOf(a));
+  const unpaid = state.orders.filter(o => canMoney() && !o.deletedAt && owes(o)).sort((a, b) => stats(b).complete - stats(a).complete || balanceOf(b) - balanceOf(a));
   const stages = new Map();
   active.forEach(o => { const s = toRelease(o) ? 'Ready to release' : stageOf(o) || 'Not started'; if (!stages.has(s)) stages.set(s, []); stages.get(s).push(o); });
   const section = (title, list, empty) => `<h3>${title} <small>${list.length || ''}</small></h3>
@@ -1085,7 +1093,7 @@ function renderToday() {
     ${ready.length ? `<h3>Ready to release <small>${ready.length}</small></h3>
     <div class="dlist">${ready.map(o => `<div class="drow" data-open="${o.id}"><div><div class="t">${esc(o.client)}</div>
       <div class="m">${jo(o)}, every task done${o.addr ? ', for delivery' : ', for pickup'}</div></div>
-      <div class="when ${owes(o) ? 'late' : ''}">${owes(o) ? `${peso(balanceOf(o))} to collect` : 'Paid'}</div></div>`).join('')}</div>` : ''}
+      <div class="when ${owes(o) ? 'late' : ''}">${!canMoney() ? '' : owes(o) ? `${peso(balanceOf(o))} to collect` : 'Paid'}</div></div>`).join('')}</div>` : ''}
     ${late.length ? section('Overdue', late, '') : ''}
     ${section('Due today', now, 'Nothing is due today.')}
     ${section('Next 7 days', soon, 'Nothing is due this week. Add due dates to orders and tasks to see them here.')}
@@ -1189,6 +1197,8 @@ function visibleOrders() {
   });
 }
 const prioOn = () => filter !== 'done' && !$('#search').value.trim(); // drag only on the full In progress / All list
+const moneyTag = o => !canMoney() ? (o.dp === 'due' && !stats(o).complete ? '<span class="owe">Waiting for down payment</span>' : '')
+  : needsDown(o) && !stats(o).complete ? '<span class="owe">No down payment yet</span>' : owes(o) ? `<span class="owe">${peso(balanceOf(o))} unpaid</span>` : '';
 function renderList() {
   const list = visibleOrders().sort((a, b) => (isDone(a) ? 1e9 : a.prio || 1e6) - (isDone(b) ? 1e9 : b.prio || 1e6));
   const t = today();
@@ -1203,7 +1213,7 @@ function renderList() {
         <span class="right"><span class="count">${s.done}/${s.total}</span>
           <button class="odel" data-del="${o.id}" title="Delete order" aria-label="Delete order for ${esc(o.client)}">${TRASH_ICON}</button></span></div>
       ${pcs || o.due || o.no ? `<div class="meta">${o.no ? `<span class="jo">${jo(o)}</span>` : ''}${pcs ? `<span>${pcs} pcs</span>` : ''}${o.due ? `<span class="${late ? 'late' : ''}">${late ? 'Overdue' : 'Due'} ${fmtDate(o.due)}</span>` : ''}</div>` : ''}
-      ${tag || owes(o) ? `<div class="meta">${tag}${needsDown(o) && !stats(o).complete ? '<span class="owe">No down payment yet</span>' : owes(o) ? `<span class="owe">${peso(balanceOf(o))} unpaid</span>` : ''}</div>` : ''}
+      ${tag || moneyTag(o) ? `<div class="meta">${tag}${moneyTag(o)}</div>` : ''}
       <div class="bar ${s.complete ? 'full' : ''}"><div style="width:${s.pct}%"></div></div>
     </div>`;
   }).join('') + '' : `<p class="list-empty">${state.orders.length ? (filter === 'done' ? 'No completed orders yet.' : filter === 'active' ? 'Nothing in progress. Every order is done.' : 'No orders match your search.') : 'No orders yet. Use "New order" to add your first one.'}</p>`;
@@ -1266,7 +1276,7 @@ function renderMain() {
       </div>
       <div class="actions">
         <button class="primary" id="btnPrint" title="Print a job sheet for production (Ctrl+P)">Print job sheet</button>
-        <button id="btnReceipt" title="Print a receipt or quotation for the client, with the price and payments">Receipt</button>
+        ${canMoney() ? '<button id="btnReceipt" title="Print a receipt or quotation for the client, with the price and payments">Receipt</button>' : ''}
         <details class="menu"><summary>More</summary>
           <div class="menu-list">
             <button id="btnEdit">Edit order</button>
@@ -1302,7 +1312,38 @@ function renderMain() {
   </div>`;
 }
 let cpOpen = innerWidth > 760; // the card starts folded on phones so the checklist comes first
+function staffCard(o) { // staff: contact, delivery, whether the down payment is in, and a way to record a payment
+  const tel = telOf(o.phone), link = linkOf(o.link);
+  const dpText = o.dp === 'paid' ? 'Down payment received' : o.dp === 'due' ? 'Waiting for down payment' : '';
+  const peek = [o.phone, dpText, o.addr ? 'For delivery' : ''].filter(Boolean).join(', ') || 'Client contact and delivery';
+  return `<details class="cp" ${cpOpen ? 'open' : ''}><summary><b>Client &amp; delivery</b><span class="cp-peek ${o.dp === 'due' ? 'owe' : ''}">${esc(peek)}</span></summary>
+    <div class="cp-grid cp-2">
+      <label class="cp-f"><span>Client phone</span><div class="row">
+        <input type="tel" data-oact="phone" value="${esc(o.phone || '')}" placeholder="0917 123 4567" autocomplete="off">
+        ${tel ? `<a class="btn-s" href="tel:${esc(tel)}">Call</a><a class="btn-s" href="sms:${esc(tel)}">Text</a>` : ''}</div></label>
+      <label class="cp-f"><span>Messenger or Facebook link</span><div class="row">
+        <input type="url" data-oact="link" value="${esc(o.link || '')}" placeholder="m.me/username" autocomplete="off">
+        ${link ? `<a class="btn-s" href="${esc(link)}" target="_blank" rel="noopener">Message</a>` : ''}</div></label>
+    </div>
+    <div class="pay" style="grid-template-columns:1fr">
+      <div>
+        ${o.dp === 'paid' ? '<div class="dp ok">✓ Down payment received</div>' : o.dp === 'due' ? '<div class="dp due">✕ Waiting for down payment</div>' : ''}
+        <div class="pay-row"><span class="m">Received a payment? Record it here. The owner sees the amount.</span></div>
+        <div class="pay-add">
+          <span class="peso"><input type="text" class="amt" inputmode="decimal" id="payAmt" placeholder="Amount" aria-label="Payment amount"></span>
+          <input type="text" id="payNote" placeholder="e.g. Down payment, GCash" aria-label="Payment note">
+          <button data-oact="payadd">Record payment</button>
+        </div>
+      </div>
+    </div>
+    <div class="cp-grid cp-2 cp-del">
+      <label class="cp-f"><span>Delivery address</span><input type="text" data-oact="addr" value="${esc(o.addr || '')}" placeholder="Leave blank if the client picks it up" autocomplete="off"></label>
+      <label class="cp-f"><span>Courier and tracking no.</span><input type="text" data-oact="track" value="${esc(o.track || '')}" placeholder="e.g. LBC 1234 5678 9012" autocomplete="off"></label>
+    </div>
+  </details>`;
+}
 function clientCard(o) {
+  if (!canMoney()) return staffCard(o);
   const tel = telOf(o.phone), link = linkOf(o.link), price = num(o.price), paid = paidOf(o), bal = price - paid;
   const pays = o.payments || [], unit = num(o.unit), addon = num(o.addon), big = bigPcs(o);
   const peek = [o.phone, needsDown(o) ? 'No down payment yet' : '', price ? (bal > 0.004 ? `${peso(bal)} balance` : 'Paid in full') : paid ? `${peso(paid)} paid` : '', o.addr ? 'For delivery' : ''].filter(Boolean).join(', ') || 'Add the phone, price and payments';
@@ -1351,7 +1392,7 @@ function clientCard(o) {
 function statusBar(o, s) {
   if (o.released) return `<div class="relbar gone"><div><b>${esc(o.released.how)}</b><span>${fmtDate(o.released.at.slice(0, 10))}${o.released.by ? ` by ${esc(o.released.by)}` : ''}${o.track ? `, ${esc(o.track)}` : ''}</span></div>
     <button data-oact="unrelease" title="Move the order back to In progress">Undo</button></div>`;
-  if (s.complete) return `<div class="relbar ready"><div><b>Every task is done</b><span>${owes(o) ? `Collect ${peso(balanceOf(o))}, then mark` : 'Mark'} how the client got the order. It moves to Completed.</span></div>
+  if (s.complete) return `<div class="relbar ready"><div><b>Every task is done</b><span>${canMoney() && owes(o) ? `Collect ${peso(balanceOf(o))}, then mark` : 'Mark'} how the client got the order. It moves to Completed.</span></div>
     <div class="row">${RELEASE.map(h => `<button class="primary" data-oact="release" data-how="${h}">${h}</button>`).join('')}</div></div>`;
   return `<div class="relbar ${paused(o) ? 'paused' : ''}"><label>Status <select data-oact="status">
       <option value="">Working on it</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
@@ -1375,6 +1416,7 @@ function duplicateOrder(o) {
 function addPayment() {
   const o = order(), amt = num($('#payAmt').value);
   if (!amt) { $('#payAmt').focus(); return toast('Enter the amount paid'); }
+  if (!canMoney()) return staffPay(o, amt, $('#payNote').value);
   (o.payments ||= []).push({ id: uid(), amt, date: today(), note: $('#payNote').value.trim().slice(0, 60), ...(myName() ? { by: myName() } : {}) });
   save(); render(); toast(`Payment of ${peso(amt)} added`);
 }
@@ -1394,6 +1436,12 @@ $('#main').addEventListener('click', e => {
       .then(ok => { if (!ok) return; o.payments = o.payments.filter(x => x !== p); save(); render(); });
   }
 });
+function staffPay(o, amt, note) {
+  const p = { id: uid(), amt, date: today(), note: String(note || '').trim().slice(0, 60), ...(myName() ? { by: myName() } : {}) };
+  window.syncPay(o.id, p).catch(err => { console.error(err); toast('Could not record the payment. Check your internet and try again.'); });
+  if ($('#payAmt')) { $('#payAmt').value = ''; $('#payNote').value = ''; }
+  toast(`Payment of ${peso(amt)} recorded for ${o.client}. The owner sees it.`);
+}
 $('#main').addEventListener('keydown', e => { if ((e.target.id === 'payAmt' || e.target.id === 'payNote') && e.key === 'Enter') addPayment(); });
 $('#main').addEventListener('change', e => {
   const k = e.target.dataset.oact, o = order(); if (!k || !o) return;
@@ -1636,6 +1684,7 @@ function buildReceipt(o) {
     ${pays.length ? '<p class="ps-fine">This acknowledges the payments listed above. It is not an official receipt.</p>' : '<p class="ps-fine">Prices are good for 15 days unless stated otherwise.</p>'}`;
 }
 async function printReceipt(o) {
+  if (!canMoney()) return;
   if (!num(o.price) && !(o.payments || []).length) return toast('Add the price of the order first (in Client & payment).');
   if (localStorage.getItem(BIZ_KEY) == null) {
     const name = await askText('Your business name', 'Shown at the top of receipts and quotations. Saved on this device; change it any time with the same button.', '', 'Save', 'Enter your business name');
@@ -1904,6 +1953,7 @@ function showStep2() {
   $('#oChosenRow').hidden = !!editingOrder;
   $('#oDescField').hidden = !editingOrder; // new orders: details go in the checklist itself
   $('#oMoney').hidden = !!editingOrder; // after that, phone and payments live in Client & payment
+  $('#oPriceF').hidden = !canMoney(); $('#oMoney .o-two').style.gridTemplateColumns = canMoney() ? '' : '1fr';
   $('#oCustom').hidden = !chosen?.custom;
   if (chosen?.custom) $('#oSubtitle').textContent = 'Add the client, then build the checklist.';
   $('#oChosen').textContent = chosen?.custom ? 'Custom checklist' : chosen?.tpl?.name || '';
@@ -1946,8 +1996,9 @@ $('#oSave').addEventListener('click', () => {
       templateName, items: tplItems.map(i => newItem(i.title, i.level, i.qty)) };
     const phone = $('#oPhone').value.trim().slice(0, 30), price = num($('#oPrice').value), down = num($('#oDown').value);
     if (phone) o.phone = phone;
-    if (price) o.price = String(price);
-    if (down) o.payments = [{ id: uid(), amt: down, date: today(), note: ['Down payment', $('#oDownHow').value.trim()].filter(Boolean).join(', ').slice(0, 60), ...(myName() ? { by: myName() } : {}) }];
+    if (price && canMoney()) o.price = String(price);
+    if (down && !canMoney()) setTimeout(() => staffPay(o, down, ['Down payment', $('#oDownHow').value.trim()].filter(Boolean).join(', ')), 0);
+    else if (down) o.payments = [{ id: uid(), amt: down, date: today(), note: ['Down payment', $('#oDownHow').value.trim()].filter(Boolean).join(', ').slice(0, 60), ...(myName() ? { by: myName() } : {}) }];
     state.orders.unshift(o); selectedId = o.id; numberOrders();
     if (filter === 'done') { filter = 'active'; [...$('#tabs').children].forEach(b => b.classList.toggle('on', b.dataset.f === 'active')); }
   }
@@ -2208,7 +2259,9 @@ $('#btnExportCsv').addEventListener('click', async () => {
       rows.push([jo(o), o.client, o.desc, o.due, it.level ? parent : it.title, it.level ? it.title : '', qtyText(it), it.assignee || '', it.done ? (o.archivedAt ? 'Done (archived)' : 'Done') : 'Pending', it.doneAt ? fmt(it.doneAt) : '', it.doneBy || '', it.due, it.note, o.phone || '', o.price || '', o.payments?.length ? paidOf(o) : '', num(o.price) ? balanceOf(o) : '', [...new Set((it.files || []).map(f => f.link).filter(Boolean))].join(' '), o.released ? `${o.released.how} ${fmtDate(o.released.at.slice(0, 10))}` : STATUS[o.status] || '']);
     });
   });
-  if (await download(`ops-checklist-${today()}.csv`, '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n'), 'text/csv')) toast('Exported');
+  const cut = canMoney() ? [] : ['Price', 'Paid', 'Balance'].map(h => rows[0].indexOf(h));
+  const out = rows.map(r => r.filter((_, i) => !cut.includes(i)));
+  if (await download(`ops-checklist-${today()}.csv`, '﻿' + out.map(r => r.map(q).join(',')).join('\r\n'), 'text/csv')) toast('Exported');
 });
 $('#btnBackup').addEventListener('click', async () => {
   let archive = [];
@@ -2241,7 +2294,9 @@ const HOSTED = /^https?:$/.test(location.protocol);
 $('#accClose').addEventListener('click', () => $('#dlgAccount').close());
 function openSettings() {
   const st = $('#syncStatus');
-  $('#setWho').textContent = !st.hidden && st.textContent ? `${st.textContent}${myName() ? `, signed in as ${myName()}` : ''}` : 'Not signed in. Orders are saved on this device only.';
+  const role = window.SYNC?.shop ? (window.SYNC.boss ? ' (owner)' : window.SYNC.boss === false ? ' (staff)' : '') : '';
+  $('#setWho').textContent = !st.hidden && st.textContent ? `${st.textContent}${myName() ? `, signed in as ${myName()}${role}` : ''}` : 'Not signed in. Orders are saved on this device only.';
+  $('#btnRestore').hidden = $('#btnBizName').hidden = !canMoney(); // replacing the team's data and receipts are for owners
   $('#bizNow').textContent = localStorage.getItem(BIZ_KEY) ? `${localStorage.getItem(BIZ_KEY)}, shown on receipts and quotations` : 'Shown at the top of receipts and quotations';
   if (!$('#dlgSettings').open) $('#dlgSettings').showModal();
 }
@@ -2263,7 +2318,7 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=14').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=15').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>

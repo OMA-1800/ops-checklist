@@ -45,6 +45,12 @@ service cloud.firestore {
     function isShopMember(shop) {
       return signedIn() && request.auth.uid in get(/databases/$(database)/documents/shops/$(shop)).data.members;
     }
+    // Owners: the team's creator, and members the creator made owners (shops/{id}.admins).
+    function isShopOwner(shop) {
+      let s = get(/databases/$(database)/documents/shops/$(shop)).data;
+      return signedIn() && request.auth.uid in s.members
+        && (s.owner == request.auth.uid || request.auth.uid in s.get('admins', []));
+    }
 
     // A team: only its members can see it. The owner never changes.
     // The owner can change anything (add or remove members, new invite code).
@@ -84,6 +90,19 @@ service cloud.firestore {
       // Archived (completed) orders, one doc each: members only.
       match /archive/{order} {
         allow read, write: if isShopMember(shop);
+      }
+
+      // Money: price, price per piece, add-on and down payment of each order. Owners only.
+      match /money/{order} {
+        allow read, write: if isShopOwner(shop);
+      }
+
+      // Payments, one doc each. Owners read and change them.
+      // Any member can add a new one in their own name (staff record payments they receive).
+      match /pay/{payment} {
+        allow read, update, delete: if isShopOwner(shop);
+        allow create: if isShopOwner(shop)
+          || (isShopMember(shop) && request.resource.data.by == request.auth.uid);
       }
     }
 

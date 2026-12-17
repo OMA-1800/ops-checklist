@@ -9,6 +9,10 @@
 // - This device keeps the hash of every record as it last agreed with the server ("base").
 //   Anything that differs from base was changed here and is sent up; everything else follows the server.
 // - The Firebase code only loads when sync is used, so the app still opens offline.
+// - Roles: the team's creator and anyone in shops/{id}.admins are owners. Money (price, price per piece,
+//   add-on, down payment) lives in shops/{id}/money and each payment in shops/{id}/pay, which only owners
+//   can read (the database rules enforce it). Staff can add a payment but not read one. Order records carry
+//   only "dp" ('paid' or 'due') so staff know whether the down payment is in, without amounts.
 
 const FB_VER = '10.14.1';
 const CFG = {
@@ -24,11 +28,13 @@ const SYNC_KEY = 'opsChecklist.sync';
 const APP_URL = new URL('app.html', location.href).href;
 
 const O = window.ops; // bridge to the app: get(), apply(), toast(), esc(), askConfirm(), setSync()
-const SY = window.SYNC = { loading: false, user: null, shop: null, code: null, names: {}, owner: null, myName: '', status: 'off', msg: '', busy: false };
+const SY = window.SYNC = { loading: false, user: null, shop: null, code: null, names: {}, owner: null, admins: [], boss: null, myName: '', status: 'off', msg: '', busy: false };
 
 let fb = null;            // { A: auth module, F: firestore module, auth, db }
 let base = new Map();     // record id -> hash, as last agreed with the server
-let unsubItems = null, unsubShop = null;
+let unsubItems = null, unsubShop = null, unsubMoney = null, unsubPay = null;
+let srv = { items: null, money: null, pay: null }; // latest server records per collection
+const payOwner = new Map(); // payment record id -> order id, to tell a removed payment from an archived order
 let gen = 0;               // bumps on every connect, so late events from a previous team are ignored
 
 let fbP = null;
@@ -59,6 +65,10 @@ function hash(s) { // cyrb53
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 const plain = o => JSON.parse(JSON.stringify(o));
+const MONEY = ['price', 'unit', 'addon', 'down'];
+const isMoneyId = id => id.startsWith('m_') || id.startsWith('p_');
+const colOf = id => id.startsWith('m_') ? 'money' : id.startsWith('p_') ? 'pay' : 'items';
+const stripMoney = o => { const c = plain(o); MONEY.forEach(k => delete c[k]); delete c.payments; return c; };
 
 // This device's data as records: id -> { k, d }
 function localItems() {
@@ -66,6 +76,14 @@ function localItems() {
   const m = new Map(), put = (id, k, d) => m.set(id, { k, d: plain(d) });
   orders.forEach(o => {
     const { items, ...head } = o;
+    if (SY.boss) { // owners: the money goes to its own records, the order keeps only whether the down payment is in
+      const money = {};
+      MONEY.forEach(k => { if (head[k] !== undefined && head[k] !== '') money[k] = head[k]; delete head[k]; });
+      if (Object.keys(money).length) put('m_' + o.id, 'money', { ...money, order: o.id });
+      (head.payments || []).forEach((p, i) => put('p_' + p.id, 'pay', { ...p, order: o.id, pos: i }));
+      delete head.payments;
+      const dp = O.dpState?.(o); if (dp) head.dp = dp; else delete head.dp;
+    }
     put('o_' + o.id, 'order', head);
     (items || []).forEach((it, i) => put('i_' + o.id + '_' + it.id, 'task', { ...it, order: o.id, pos: i }));
   });
@@ -73,7 +91,11 @@ function localItems() {
   return m;
 }
 function applyItems(items) {
-  const all = [...items.values()], tasks = new Map();
+  const all = [...items.values()], tasks = new Map(), money = new Map(), pays = new Map();
+  all.forEach(x => {
+    if (x.k === 'money') money.set(x.d.order, x.d);
+    if (x.k === 'pay') { if (!pays.has(x.d.order)) pays.set(x.d.order, []); pays.get(x.d.order).push(x.d); }
+  });
   all.filter(x => x.k === 'task').forEach(x => {
     if (!tasks.has(x.d.order)) tasks.set(x.d.order, []);
     tasks.get(x.d.order).push(x.d);
@@ -83,6 +105,10 @@ function applyItems(items) {
     if (ts) o.items = ts.slice().sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0) || String(a.id).localeCompare(String(b.id)))
       .map(t => { const { order, pos, ...it } = plain(t); return it; });
     else o.items = o.items || []; // older format kept tasks inside the order
+    const mo = money.get(o.id), ps = pays.get(o.id);
+    if (mo) MONEY.forEach(k => { if (mo[k] !== undefined) o[k] = mo[k]; else delete o[k]; });
+    if (ps) o.payments = ps.slice().sort((a, b) => (a.pos ?? 1e6) - (b.pos ?? 1e6) || String(a.date).localeCompare(String(b.date)))
+      .map(p => { const { order, pos, ...rest } = plain(p); return rest; });
     return o;
   });
   const templates = all.filter(x => x.k === 'tpl').map(x => plain(x.d)).sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0))
@@ -100,14 +126,24 @@ function loadBase(shop) {
 // Merge: what changed on this device (vs base) wins; everything else follows the server.
 // server = null means "nothing new from the server, just send my changes".
 function reconcile(server) {
-  if (!fb || !SY.shop || !SY.user) return;
+  if (!fb || !SY.shop || !SY.user || SY.boss === null) return; // wait until this account's role is known
   const { F, db } = fb;
-  const local = localItems();
+  const local = localItems(), orderIds = new Set(O.get().orders.map(o => o.id));
   const ids = new Set([...local.keys(), ...base.keys(), ...(server ? server.keys() : [])]);
-  const result = new Map(), writes = [];
+  const result = new Map(), writes = [], keep = new Map();
   let differsFromLocal = false;
+  for (const [id, v] of [...local, ...(server || [])]) if (id.startsWith('p_') && v?.d?.order) payOwner.set(id, v.d.order);
   for (const id of ids) {
     const l = local.get(id), ls = l ? stable(l) : null, lh = l ? hash(ls) : null;
+    if (isMoneyId(id)) {
+      if (!SY.boss) continue; // staff never read or write money records
+      const s = server ? server.get(id) : undefined;
+      const ord = id.startsWith('m_') ? id.slice(2) : payOwner.get(id);
+      if (!l && !orderIds.has(ord)) { // its order was archived or deleted: keep the money on the server
+        if (s) result.set(id, s); else if (!server && base.has(id)) keep.set(id, base.get(id));
+        continue;
+      }
+    }
     const changedHere = lh !== (base.get(id) ?? null);
     if (changedHere || !server) {
       if (l) result.set(id, l);
@@ -121,18 +157,24 @@ function reconcile(server) {
     }
   }
   if (writes.length) {
-    const col = F.collection(db, 'shops', SY.shop, 'items');
-    let batch = F.writeBatch(db), n = 0;
-    const commits = [], flush = () => { commits.push(batch.commit()); batch = F.writeBatch(db); n = 0; };
-    for (const [id, v] of writes) {
-      if (v) batch.set(F.doc(col, id), { k: v.k, d: v.d, t: F.serverTimestamp(), by: SY.user.uid });
-      else batch.delete(F.doc(col, id));
-      if (++n >= 400) flush();
+    // one set of batches per collection, so a refused money write can never hold back the tasks
+    const groups = new Map();
+    for (const w of writes) { const c = colOf(w[0]); if (!groups.has(c)) groups.set(c, []); groups.get(c).push(w); }
+    const commits = [];
+    for (const [c, list] of groups) {
+      const col = F.collection(db, 'shops', SY.shop, c);
+      let batch = F.writeBatch(db), n = 0;
+      const flush = () => { commits.push(batch.commit()); batch = F.writeBatch(db); n = 0; };
+      for (const [id, v] of list) {
+        if (v) batch.set(F.doc(col, id), { k: v.k, d: v.d, t: F.serverTimestamp(), by: SY.user.uid });
+        else batch.delete(F.doc(col, id));
+        if (++n >= 400) flush();
+      }
+      if (n) flush();
     }
-    if (n) flush();
     Promise.all(commits).catch(err => { console.error(err); setStatus('error', errMsg(err)); });
   }
-  base = new Map([...result].map(([id, v]) => [id, hash(stable(v))]));
+  base = new Map([...[...result].map(([id, v]) => [id, hash(stable(v))]), ...keep]);
   saveBase();
   if (differsFromLocal) applyItems(result);
 }
@@ -156,21 +198,102 @@ const defaultName = u => (u?.email || '').split('@')[0];
 function updateMyName() { SY.myName = (SY.names[SY.user?.uid] || '').trim() || defaultName(SY.user); }
 
 // ---------- connect ----------
+let tidied = false, serverSeen = false;
+function tidy() {
+  if (tidied || !serverSeen || SY.boss === null) return;
+  tidied = true;
+  O.takeLocalArchive().forEach(o => window.syncArchive.put(o)); // archived before signing in: move it to the team
+  O.housekeep();
+  O.uploadPendingFiles?.(); // pictures added before signing in or while offline
+}
+function tryReconcile() {
+  tidy();
+  if (SY.boss === null || !srv.items || (SY.boss && (!srv.money || !srv.pay))) return;
+  reconcile(new Map([...srv.items, ...(SY.boss ? [...srv.money, ...srv.pay] : [])]));
+  if (SY.boss) moveArchiveMoney();
+}
+function watchMoney(shop, live) {
+  const { F, db } = fb;
+  const watch = name => F.onSnapshot(F.collection(db, 'shops', shop, name), { includeMetadataChanges: true }, snap => {
+    if (!live() || !SY.boss) return;
+    const m = snap.metadata, pre = name === 'money' ? 'm_' : 'p_', had = [...base.keys()].some(k => k.startsWith(pre));
+    if (m.fromCache && !srv[name] && (snap.empty || !had)) return; // wait for the server
+    const map = new Map(); snap.forEach(d => { const x = d.data(); map.set(d.id, { k: x.k, d: x.d }); });
+    srv[name] = map;
+    if (snap.docChanges().length || !m.hasPendingWrites) tryReconcile();
+  }, err => console.warn('money sync', err.code));
+  unsubMoney = watch('money'); unsubPay = watch('pay');
+}
+function setRole(boss, shop, live) {
+  const was = SY.boss;
+  SY.boss = boss;
+  unsubMoney?.(); unsubPay?.(); unsubMoney = unsubPay = null; srv.money = srv.pay = null;
+  if (boss) watchMoney(shop, live);
+  else if (was) { // no longer an owner: remove the money from this device
+    const { orders, templates } = O.get();
+    O.apply(orders.map(stripMoney), templates);
+  }
+  O.roleChanged?.();
+  tryReconcile();
+}
+// Owners, once per team on this device: money inside archived orders moves to the owners-only records.
+let archMoving = false;
+async function moveArchiveMoney() {
+  const key = 'opsChecklist.archMoney.' + SY.shop;
+  if (archMoving || localStorage.getItem(key)) return;
+  archMoving = true;
+  try {
+    const { F, db } = fb, r = await F.getDocs(archCol());
+    const jobs = [];
+    r.forEach(d => {
+      const o = d.data().o;
+      if (!o || !(MONEY.some(k => o[k] !== undefined) || o.payments?.length)) return;
+      jobs.push(writeMoney(o).then(() => F.setDoc(F.doc(archCol(), d.id), { ...d.data(), o: stripMoney(o) })));
+    });
+    await Promise.all(jobs);
+    localStorage.setItem(key, '1');
+  } catch (e) { console.error(e); }
+  archMoving = false;
+}
+function writeMoney(o) { // owners only: save an order's money records directly
+  const { F, db } = fb, by = SY.user.uid, jobs = [], money = {};
+  MONEY.forEach(k => { if (o[k] !== undefined && o[k] !== '') money[k] = o[k]; });
+  if (Object.keys(money).length) jobs.push(F.setDoc(F.doc(db, 'shops', SY.shop, 'money', 'm_' + o.id), { k: 'money', d: plain({ ...money, order: o.id }), t: F.serverTimestamp(), by }));
+  (o.payments || []).forEach((p, i) => jobs.push(F.setDoc(F.doc(db, 'shops', SY.shop, 'pay', 'p_' + p.id), { k: 'pay', d: plain({ ...p, order: o.id, pos: i }), t: F.serverTimestamp(), by })));
+  return Promise.all(jobs);
+}
+function mergeMoney(o) { // owners: put an archived order's money back on it
+  if (!SY.boss || !o) return o;
+  const mo = srv.money?.get('m_' + o.id)?.d;
+  if (mo) MONEY.forEach(k => { if (mo[k] !== undefined) o[k] = mo[k]; });
+  const ps = [...(srv.pay?.values() || [])].map(x => x.d).filter(p => p.order === o.id);
+  if (ps.length) o.payments = ps.sort((a, b) => (a.pos ?? 1e6) - (b.pos ?? 1e6)).map(({ order, pos, ...p }) => p);
+  return o;
+}
+// Staff record a payment straight to the owners-only list; they can add one but not read it back.
+window.syncPay = (orderId, p) => {
+  const { F, db } = fb;
+  return F.setDoc(F.doc(db, 'shops', SY.shop, 'pay', 'p_' + p.id), { k: 'pay', d: plain({ ...p, order: orderId, pos: 1000 }), t: F.serverTimestamp(), by: SY.user.uid });
+};
+
 function connect(shop) {
   const { F, db } = fb;
   disconnect();
-  SY.shop = shop; SY.code = null; SY.names = {}; SY.owner = null;
+  SY.shop = shop; SY.code = null; SY.names = {}; SY.owner = null; SY.admins = []; SY.boss = null;
+  srv = { items: null, money: null, pay: null };
   localStorage.setItem(SYNC_KEY, JSON.stringify({ shop, uid: SY.user.uid }));
   base = loadBase(shop);
   let first = base.size === 0; // first time on this device: merge this device's orders with the team's
   const g = ++gen, live = () => g === gen;
-  let tidied = false; // archive upload + housekeeping run once per connect, after real data arrives
+  tidied = serverSeen = false; // archive upload + housekeeping run once per connect, after real data arrives and the role is known
   setStatus('connecting');
   unsubShop = F.onSnapshot(F.doc(db, 'shops', shop), snap => {
     if (!live() || !snap.exists()) return;
     const s = snap.data();
-    SY.names = s.names || {}; SY.owner = s.owner; SY.code = s.code || null;
+    SY.names = s.names || {}; SY.owner = s.owner; SY.code = s.code || null; SY.admins = s.admins || [];
     updateMyName();
+    const boss = s.owner === SY.user.uid || SY.admins.includes(SY.user.uid);
+    if (boss !== SY.boss) setRole(boss, shop, live);
     if (!s.code && !snap.metadata.fromCache) makeCode(shop).catch(console.error); // teams made before invite codes
     askNameOnce(s.names || {}); // cached names are fine: the server copy often sends no second event
     O.refresh(); // team names feed the "For" suggestions and My tasks
@@ -185,22 +308,17 @@ function connect(shop) {
       if (m.fromCache) return; // wait for the real data from the server
       first = false;
       dropDuplicateTemplates(server);
-      reconcile(server);
+      srv.items = server; tryReconcile();
     } else if (m.fromCache && snap.empty && base.size) {
       // This device's Firebase cache was cleared: wait for the server instead of wiping the orders.
     } else if (snap.docChanges().length || !m.hasPendingWrites) {
-      reconcile(server);
+      srv.items = server; tryReconcile();
     }
-    if (!tidied && !m.fromCache) {
-      tidied = true;
-      O.takeLocalArchive().forEach(o => window.syncArchive.put(o)); // archived before signing in: move it to the team
-      O.housekeep();
-      O.uploadPendingFiles?.(); // pictures added before signing in or while offline
-    }
+    if (!m.fromCache) { serverSeen = true; tidy(); }
     setStatus(m.hasPendingWrites ? 'saving' : m.fromCache ? 'offline' : 'synced');
   }, err => { console.error(err); setStatus('error', err.code === 'permission-denied' ? errMsg(err) : 'Sync stopped. Reopen the app to try again.'); });
 }
-function disconnect() { gen++; unsubItems?.(); unsubShop?.(); unsubItems = unsubShop = null; }
+function disconnect() { gen++; [unsubItems, unsubShop, unsubMoney, unsubPay].forEach(u => u?.()); unsubItems = unsubShop = unsubMoney = unsubPay = null; }
 
 // The starter T-shirt template exists on every new device with its own id. When a device joins,
 // drop its copies of templates the team already has (same name and tasks), so they don't double up.
@@ -256,14 +374,17 @@ window.syncFiles = {
 };
 window.syncArchive = {
   active: () => !!(fb && SY.shop && SY.user),
-  async list() { const r = await fb.F.getDocs(archCol()); const out = []; r.forEach(d => out.push(d.data().o)); return out; },
+  async list() { const r = await fb.F.getDocs(archCol()); const out = []; r.forEach(d => out.push(mergeMoney(d.data().o))); return out; },
   // not awaited: offline, Firestore keeps the write and sends it later
-  put(o) { fb.F.setDoc(fb.F.doc(archCol(), o.id), { o: plain(o), t: fb.F.serverTimestamp(), by: SY.user.uid }).catch(err => { console.error(err); O.toast('Could not save to the Archive: ' + errMsg(err)); }); },
+  put(o) {
+    if (SY.boss) writeMoney(o).catch(console.error);
+    fb.F.setDoc(fb.F.doc(archCol(), o.id), { o: stripMoney(o), t: fb.F.serverTimestamp(), by: SY.user.uid }).catch(err => { console.error(err); O.toast('Could not save to the Archive: ' + errMsg(err)); });
+  },
   async take(id) {
     const ref = fb.F.doc(archCol(), id), d = await fb.F.getDoc(ref);
     if (!d.exists()) return null;
     fb.F.deleteDoc(ref).catch(console.error);
-    return d.data().o;
+    return mergeMoney(d.data().o);
   },
 };
 
@@ -354,6 +475,16 @@ async function act(a, arg) {
     connect(shop);
     O.toast('Joined! Loading the team\'s orders…');
   });
+  if (a === 'role') return run(async () => {
+    const who = SY.names[arg] || 'this teammate', make = !SY.admins.includes(arg);
+    const ok = await O.askConfirm(make ? 'Make an owner?' : 'Make staff?', make
+      ? `<p style="margin:0"><b>${O.esc(who)}</b> will see everything, including prices, payments, balances and receipts.</p>`
+      : `<p style="margin:0"><b>${O.esc(who)}</b> will see orders, sizes and tasks, but not prices, payments or balances. They can still record a payment.</p>`, make ? 'Make owner' : 'Make staff');
+    if (!ok) return;
+    const { F, db } = fb;
+    await F.updateDoc(F.doc(db, 'shops', SY.shop), { admins: make ? F.arrayUnion(arg) : F.arrayRemove(arg) });
+    O.toast(make ? `${who} is now an owner` : `${who} is now staff`);
+  });
   if (a === 'remove') return run(async () => {
     const who = SY.names[arg] || 'this teammate';
     const ok = await O.askConfirm('Remove from team?',
@@ -361,7 +492,7 @@ async function act(a, arg) {
        <p style="margin:0">The invite code changes too, so the old code stops working. Send the new code to anyone still joining.</p>`, 'Remove');
     if (!ok) return;
     const { F, db } = fb, old = SY.code;
-    await F.updateDoc(F.doc(db, 'shops', SY.shop), { members: F.arrayRemove(arg), ['names.' + arg]: F.deleteField() });
+    await F.updateDoc(F.doc(db, 'shops', SY.shop), { members: F.arrayRemove(arg), admins: F.arrayRemove(arg), ['names.' + arg]: F.deleteField() });
     await makeCode(SY.shop);
     if (old) F.deleteDoc(F.doc(db, 'shopInvites', old)).catch(console.error);
     O.toast(`${who} was removed. New invite code made.`);
@@ -398,7 +529,7 @@ async function act(a, arg) {
     if (!ok) return;
     disconnect();
     localStorage.removeItem(SYNC_KEY);
-    SY.shop = SY.code = null; SY.names = {}; SY.myName = '';
+    SY.shop = SY.code = null; SY.names = {}; SY.myName = ''; SY.admins = []; SY.boss = null;
     await fb?.A.signOut(fb.auth);
     setStatus('off'); O.toast('Signed out');
   }
@@ -420,9 +551,10 @@ function card() {
     ? `<span class="sync ${{ synced: '', error: 'bad' }[SY.status] ?? 'busy'}" style="display:inline-flex">${esc(STATUS[SY.status] || '')}</span>${SY.msg ? '<br>' + esc(SY.msg) : ''}`
     : 'Connecting…';
   const iOwn = SY.owner === SY.user.uid;
-  const team = Object.entries(SY.names).sort(([a], [b]) => (b === SY.owner) - (a === SY.owner)).map(([uid, n]) =>
-    `<li><span>${esc(n || 'Teammate')}${uid === SY.user.uid ? ' <span class="hint">(you)</span>' : ''}${uid === SY.owner ? ' <span class="hint">(owner)</span>' : ''}</span>
-      ${iOwn && uid !== SY.user.uid ? `<button class="ghost del" data-sync="remove" data-uid="${esc(uid)}" ${busy}>Remove</button>` : ''}</li>`).join('');
+  const isAdm = uid => uid === SY.owner || SY.admins.includes(uid);
+  const team = Object.entries(SY.names).sort(([a], [b]) => (b === SY.owner) - (a === SY.owner) || isAdm(b) - isAdm(a)).map(([uid, n]) =>
+    `<li><span>${esc(n || 'Teammate')}${uid === SY.user.uid ? ' <span class="hint">(you)</span>' : ''} <span class="role ${isAdm(uid) ? 'own' : ''}">${isAdm(uid) ? 'Owner' : 'Staff'}</span></span>
+      ${iOwn && uid !== SY.user.uid ? `<span><button class="ghost" data-sync="role" data-uid="${esc(uid)}" ${busy}>${isAdm(uid) ? 'Make staff' : 'Make owner'}</button><button class="ghost del" data-sync="remove" data-uid="${esc(uid)}" ${busy}>Remove</button></span>` : ''}</li>`).join('');
   return `
     <p style="margin:0 0 4px">Signed in as <b>${esc(SY.user.email)}</b></p>
     <p class="hint" style="margin-top:0">${status}</p>
@@ -433,6 +565,7 @@ function card() {
     ${SY.shop ? `
     <h4 class="acc-h">Your team</h4>
     <ul class="acc-team">${team || '<li class="hint">Loading…</li>'}</ul>
+    <p class="hint">Owners see everything. Staff see orders, sizes and tasks, but not prices, payments or balances; they can still record a payment.${iOwn ? ' New teammates join as staff.' : ''}</p>
     <h4 class="acc-h">Invite a teammate</h4>
     <div class="acc-code">${SY.code ? showCode(SY.code) : '…'}</div>
     <p class="hint">Your teammate opens the app, signs in with their own email, and enters this code under "Join a team".</p>
