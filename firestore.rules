@@ -76,6 +76,11 @@ service cloud.firestore {
         allow read, write: if isShopMember(shop);
       }
 
+      // Task pictures (small previews), one doc each: members only.
+      match /files/{file} {
+        allow read, write: if isShopMember(shop);
+      }
+
       // Archived (completed) orders, one doc each: members only.
       match /archive/{order} {
         allow read, write: if isShopMember(shop);

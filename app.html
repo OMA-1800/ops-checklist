@@ -224,6 +224,29 @@
   .order .meta .next { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .order .meta .owe { color: var(--danger); font-weight: 600; white-space: nowrap; }
   .order .meta { min-width: 0; }
+  /* task files: picture previews and links to the original */
+  .files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .checker { background: repeating-conic-gradient(var(--panel-2) 0 25%, var(--panel) 0 50%) 0 0 / 16px 16px; }
+  .thumb { position: relative; width: 76px; height: 76px; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .thumb:hover { border-color: var(--accent); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb img:not([src]) { visibility: hidden; }
+  .thumb.missing::after { content: "No preview"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; color: var(--muted); }
+  .thumb .lk { position: absolute; right: 4px; bottom: 4px; background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 700; border-radius: 5px; padding: 1px 5px; }
+  .fchip { display: inline-flex; align-items: center; gap: 6px; height: 36px; align-self: center; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--accent); max-width: 240px; }
+  .fchip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fchip svg, .thumb svg { width: 15px; height: 15px; flex: none; }
+  button.mini { font-size: 12px; padding: 2px 8px; border-radius: 6px; color: var(--accent); font-weight: 600; }
+  #dlgFile { width: min(680px, 94vw); }
+  .fprev { border-radius: 10px; display: grid; place-items: center; min-height: 80px; overflow: hidden; border: 1px solid var(--line); }
+  .fprev img { max-width: 100%; max-height: 62vh; display: block; }
+  .fprev .nopic { color: var(--muted); padding: 24px; text-align: center; }
+  .flinktext { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); word-break: break-all; }
+  .fbtns { flex-wrap: wrap; }
+  .fbtns .grow { flex: 1; }
+  a.btn-a { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-weight: 600; text-decoration: none; border: 1px solid var(--accent); }
+  a.btn-a.ghost-a { background: var(--panel); color: var(--text); border-color: var(--line); font-weight: 500; }
+  a.btn-a[hidden], .fbtns button[hidden] { display: none; }
   .summary { display: flex; align-items: center; gap: 22px; margin: 24px 0 22px; padding: 16px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
   .summary .num { font-family: var(--font-display); font-size: 30px; font-weight: 600; line-height: 1; white-space: nowrap; }
   .summary .num small { font-size: 16px; color: var(--muted); font-weight: 400; }
@@ -503,6 +526,7 @@
       <button id="btnRestore" title="Load a backup file">Restore</button>
       <button class="theme-btn" id="btnTheme"></button>
       <input type="file" id="fileRestore" accept=".json" hidden>
+      <input type="file" id="filePick" accept="image/*" multiple hidden>
     </div>
   </aside>
   <section class="pane">
@@ -588,6 +612,24 @@
   <div class="dlg-head"><h3>Account & sync</h3></div>
   <div class="dlg-body" id="accBody"></div>
   <div class="dlg-foot"><button id="accClose">Close</button></div>
+</dialog>
+
+<dialog id="dlgFile">
+  <div class="dlg-head"><h3 id="fTitle"></h3><p id="fSub"></p></div>
+  <div class="dlg-body">
+    <div class="fprev" id="fPrev"></div>
+    <p class="flinktext" id="fLinkText"></p>
+  </div>
+  <div class="dlg-foot fbtns">
+    <button class="danger" id="fDel">Remove</button>
+    <span class="grow"></span>
+    <button id="fEditLink"></button>
+    <button id="fCopy">Copy link</button>
+    <button id="fShare">Share</button>
+    <a class="btn-a ghost-a" id="fSave" download>Save picture</a>
+    <a class="btn-a" id="fOpen" target="_blank" rel="noopener">Open file</a>
+    <button id="fClose">Close</button>
+  </div>
 </dialog>
 
 <dialog id="dlgText">
@@ -701,6 +743,7 @@ window.ops = {
     sortState(); persistLocal(); fillDatalists(); scheduleRender(); renderTrash();
   },
   housekeep: () => housekeep(),
+  uploadPendingFiles: () => uploadPendingFiles(),
   takeLocalArchive() { const a = state.archive || []; state.archive = []; persistLocal(); return a; },
   toast: (...a) => toast(...a), esc: s => esc(s), askConfirm: (...a) => askConfirm(...a), askText: (...a) => askText(...a),
   refresh: () => { fillDatalists(); renderList(); if (!order()) renderMain(); },
@@ -998,10 +1041,12 @@ function renderMain() {
           <label class="${it.due ? '' : 'unset'}">Due <input type="date" data-act="due" value="${esc(it.due)}"></label>
           ${group ? '' : `<label class="${it.assignee ? '' : 'unset'}">For <input type="text" class="who" list="dlPeople" data-act="who" value="${esc(it.assignee || '')}" placeholder="Anyone" autocomplete="off"></label>`}
           ${late ? '<span class="late">Overdue</span>' : ''}
+          ${group ? '' : '<button class="mini unset" data-act="fpic" title="Attach a picture, e.g. the mockup or the DTF file">+ Picture</button><button class="mini unset" data-act="flink" title="Add a link to the file, e.g. Google Drive">+ Link</button>'}
         </div>
         ${it.sizeLabels?.length ? renderVariants(it) : ''}
+        ${!group && it.files?.length ? filesBlock(it) : ''}
         <textarea class="note ${it.note ? '' : 'unset'}" data-act="note" rows="1" placeholder="Add a note">${esc(it.note)}</textarea>
-        ${!it.due || !it.note || (!group && !it.assignee) ? `<button class="more" data-act="more">${openItems.has(it.id) ? 'Hide' : `+ ${[!it.due && 'Due', !group && !it.assignee && 'For', !it.note && 'note'].filter(Boolean).join(', ')}`}</button>` : ''}
+        ${!it.due || !it.note || !group ? `<button class="more" data-act="more">${openItems.has(it.id) ? 'Hide' : `+ ${[!it.due && 'Due', !group && !it.assignee && 'For', !it.note && 'note', !group && 'file'].filter(Boolean).join(', ')}`}</button>` : ''}
       </div>
       <div class="tools">
         <button class="ghost" data-act="up" title="Move up" aria-label="Move up">↑</button>
@@ -1109,6 +1154,162 @@ $('#main').addEventListener('change', e => {
   if (v) o[k] = k === 'price' ? String(num(v)) : v; else delete o[k];
   save(); render();
 });
+// ---- task files ----
+// A task's files: it.files = [{ id, name, img, link }]. The picture itself (shrunk to a preview) lives on this
+// device in IndexedDB and, when signed in, in the team's database (shops/{id}/files); the original stays wherever
+// the link points (Google Drive, Dropbox...), ready to send to suppliers.
+const LINK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>';
+const hostOf = l => { try { return new URL(l).hostname.replace(/^www\./, ''); } catch { return 'link'; } };
+const linkName = l => /drive\.google|docs\.google/.test(l) ? 'Google Drive file' : /dropbox/.test(l) ? 'Dropbox file' : /canva/.test(l) ? 'Canva design' : hostOf(l);
+function filesBlock(it) {
+  return `<div class="files">${it.files.map(f => f.img
+    ? `<button class="thumb checker" data-act="fview" data-fid="${f.id}" title="${esc(f.name)}"><img alt="${esc(f.name)}">${f.link ? '<span class="lk">LINK</span>' : ''}</button>`
+    : `<button class="fchip" data-act="fview" data-fid="${f.id}" title="${esc(f.link || '')}">${LINK_ICON}<span>${esc(f.name || linkName(f.link))}</span></button>`).join('')}</div>`;
+}
+const IDB = (() => { let p; return () => p ??= new Promise((res, rej) => {
+  const r = indexedDB.open('opsChecklistFiles', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'id' });
+  r.onsuccess = () => res(r.result); r.onerror = () => { p = null; rej(r.error); };
+}); })();
+async function idb(mode, fn) {
+  const db = await IDB();
+  return new Promise((res, rej) => { const tx = db.transaction('files', mode), q = fn(tx.objectStore('files')); tx.oncomplete = () => res(q?.result); tx.onerror = () => rej(tx.error); });
+}
+const fileStore = {
+  mem: new Map(),
+  async get(id) {
+    if (this.mem.has(id)) return this.mem.get(id);
+    let rec = await idb('readonly', s => s.get(id)).catch(() => null);
+    if (!rec && window.syncFiles?.active()) {
+      const d = await window.syncFiles.get(id).catch(e => { console.warn(e); return null; });
+      if (d) { rec = { id, data: d.data, name: d.name, pending: false }; idb('readwrite', s => s.put(rec)).catch(() => {}); }
+    }
+    if (rec) this.mem.set(id, rec.data);
+    return rec?.data || null;
+  },
+  async put(rec) {
+    this.mem.set(rec.id, rec.data);
+    await idb('readwrite', s => s.put({ ...rec, pending: true })).catch(e => console.warn('Picture kept for this session only', e));
+    this.push(rec);
+  },
+  push(rec) { // resolves when the server has it (offline: later)
+    if (!window.syncFiles?.active()) return;
+    window.syncFiles.put(rec.id, rec).then(() => idb('readwrite', s => s.put({ ...rec, pending: false }))).catch(e => console.warn(e));
+  },
+  del(id) { this.mem.delete(id); idb('readwrite', s => s.delete(id)).catch(() => {}); if (window.syncFiles?.active()) window.syncFiles.del(id); },
+};
+async function uploadPendingFiles() {
+  const all = await idb('readonly', s => s.getAll()).catch(() => []);
+  (all || []).filter(r => r.pending).forEach(r => fileStore.push(r));
+}
+const dropFiles = items => items.forEach(it => (it.files || []).forEach(f => { if (f.img) fileStore.del(f.id); }));
+function fillThumbs() {
+  document.querySelectorAll('.thumb[data-fid]').forEach(b => {
+    const img = b.querySelector('img'); if (img.getAttribute('src')) return;
+    fileStore.get(b.dataset.fid).then(d => { if (d) img.src = d; else b.classList.add('missing'); });
+  });
+}
+// shrink a photo to a preview that fits in one database record (under ~1 MB)
+async function shrinkImage(file) {
+  const url = URL.createObjectURL(file), LIMIT = 700000;
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('not-image')); i.src = url; });
+    for (const max of [1600, 1280, 1000, 800, 600]) {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+      let d = c.toDataURL('image/webp', 0.86); // keeps transparent backgrounds (DTF files)
+      if (!d.startsWith('data:image/webp')) { // Safari can't make WebP: PNG keeps transparency, JPEG when PNG is too big
+        d = c.toDataURL('image/png');
+        if (d.length > LIMIT) { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); d = c.toDataURL('image/jpeg', 0.85); }
+      }
+      if (d.length <= LIMIT) return d;
+    }
+    throw new Error('too-big');
+  } finally { URL.revokeObjectURL(url); }
+}
+let pickFor = null; // { o, it } waiting for the file picker
+async function askLink(value, title) {
+  const v = await askText(title || 'Link to the file', 'Paste the link to the original file (Google Drive, Dropbox, Canva...), so suppliers can open or download it.', value, 'Save link', 'Paste a link first');
+  if (v == null) return null;
+  const l = linkOf(v);
+  if (!l) { toast("That doesn't look like a link. Copy it from Drive with Share > Copy link."); return null; }
+  return l;
+}
+$('#filePick').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  const target = pickFor; pickFor = null;
+  if (!target || !files.length) return;
+  const { o, it } = target, added = [];
+  for (const file of files) {
+    try {
+      const data = await shrinkImage(file);
+      const f = { id: uid(), name: file.name || 'Picture', img: true };
+      await fileStore.put({ id: f.id, data, name: f.name });
+      (it.files ||= []).push(f); added.push(f);
+    } catch (err) { toast(err.message === 'not-image' ? `${file.name} isn't a picture this browser can open. Add it as a link instead.` : `${file.name} is too big to preview. Add it as a link instead.`); }
+  }
+  if (!added.length) return;
+  save(); render();
+  const link = await askLink('', added.length > 1 ? 'Link to these files (optional)' : 'Link to the original file (optional)');
+  if (link) { added.forEach(f => f.link = link); save(); render(); }
+  toast(added.length > 1 ? `${added.length} pictures attached` : 'Picture attached');
+});
+let viewing = null; // { o, it, f } shown in the file dialog
+async function openFile(o, it, f) {
+  viewing = { o, it, f };
+  const link = linkOf(f.link);
+  $('#fTitle').textContent = it.title;
+  $('#fSub').textContent = `${o.client}${f.img ? `, ${f.name}` : ''}`;
+  $('#fPrev').className = 'fprev' + (f.img ? ' checker' : '');
+  $('#fPrev').innerHTML = f.img ? '<p class="nopic">Loading the picture…</p>' : `<p class="nopic">${LINK_ICON} ${esc(linkName(link))}</p>`;
+  $('#fLinkText').textContent = link ? link : f.img ? 'No link to the original file yet. Add one so suppliers can download the print-ready file.' : '';
+  $('#fEditLink').textContent = link ? 'Change link' : 'Add link';
+  $('#fCopy').hidden = !link;
+  $('#fOpen').hidden = !link; if (link) $('#fOpen').href = link;
+  $('#fShare').hidden = !navigator.share;
+  $('#fSave').hidden = true;
+  if (!$('#dlgFile').open) $('#dlgFile').showModal();
+  if (f.img) {
+    const d = await fileStore.get(f.id);
+    if (viewing?.f !== f) return;
+    $('#fPrev').innerHTML = d ? `<img src="${d}" alt="${esc(f.name)}">` : `<p class="nopic">The picture can't be loaded right now. Check your internet${link ? ', or use Open file' : ''}.</p>`;
+    if (d) { $('#fSave').hidden = false; $('#fSave').href = d; $('#fSave').download = (f.name || 'picture').replace(/\.\w+$/, '') + '.' + (d.slice(11, 15).replace(/[;+].*/, '') || 'png'); }
+  }
+}
+$('#fClose').addEventListener('click', () => $('#dlgFile').close());
+$('#dlgFile').addEventListener('close', () => { viewing = null; });
+$('#fCopy').addEventListener('click', () => {
+  const l = linkOf(viewing?.f.link); if (!l) return;
+  navigator.clipboard?.writeText(l).then(() => toast('Link copied. Paste it in your message to the supplier.'), () => toast(l));
+});
+$('#fShare').addEventListener('click', async () => {
+  if (!viewing) return;
+  const { o, it, f } = viewing, l = linkOf(f.link), title = `${o.client}: ${it.title}`;
+  try {
+    if (l) return await navigator.share({ title, text: title, url: l });
+    const d = await fileStore.get(f.id); if (!d) return;
+    const blob = await (await fetch(d)).blob(), file = new File([blob], $('#fSave').download || 'picture.png', { type: blob.type });
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ title, files: [file] });
+    else toast('Sharing pictures isn’t available here. Use Save picture.');
+  } catch (e) { if (e?.name !== 'AbortError') console.warn(e); }
+});
+$('#fEditLink').addEventListener('click', async () => {
+  if (!viewing) return;
+  const { o, it, f } = viewing, l = await askLink(f.link || '', f.link ? 'Change the link' : 'Link to the original file');
+  if (!l) return;
+  f.link = l; if (!f.img) f.name = linkName(l);
+  save(); render(); openFile(o, it, f);
+});
+$('#fDel').addEventListener('click', async () => {
+  if (!viewing) return;
+  const { it, f } = viewing;
+  const ok = await askConfirm(f.img ? 'Remove this picture?' : 'Remove this link?', `<p style="margin:0">It will be removed from <b>${esc(it.title)}</b>${window.SYNC?.shop ? ' for everyone on your team' : ''}. ${f.link ? 'The original file stays where the link points.' : ''}</p>`, 'Remove');
+  if (!ok) return;
+  it.files = (it.files || []).filter(x => x !== f); if (!it.files.length) delete it.files;
+  if (f.img) fileStore.del(f.id);
+  $('#dlgFile').close(); save(); render(); toast('Removed');
+});
 function renderVariants(it) {
   const vs = it.variants || [];
   return `<div class="variants">
@@ -1131,6 +1332,7 @@ function renderVariants(it) {
   </div>`;
 }
 function render() { fillDatalists(); renderList(); renderMain(); renderTrash(); }
+new MutationObserver(() => fillThumbs()).observe($('#main'), { childList: true });
 
 // ---- printable job sheet: built right before printing (Print button or Ctrl+P) ----
 function buildPrintSheet() {
@@ -1155,7 +1357,7 @@ function buildPrintSheet() {
     const right = [it.assignee && !it.done ? `For ${esc(it.assignee)}` : '', it.done && !group ? `Done ${fmtShort(it.doneAt)}${it.doneBy ? ` by ${esc(it.doneBy)}` : ''}` : '', it.due ? `Due ${fmtDate(it.due)}` : ''].filter(Boolean).join('<br>');
     return `<div class="ps-row ${it.level ? 'sub' : ''} ${group ? 'group' : ''}">
       <span class="ps-box">${done ? '✓' : ''}</span>
-      <div><div class="ps-t">${esc(it.title)}</div>${it.note ? `<div class="ps-n">Note: ${esc(it.note)}</div>` : ''}</div>
+      <div><div class="ps-t">${esc(it.title)}</div>${it.note ? `<div class="ps-n">Note: ${esc(it.note)}</div>` : ''}${[...new Set((it.files || []).map(f => f.link).filter(Boolean))].map(l => `<div class="ps-n">File: ${esc(l)}</div>`).join('')}</div>
       <div class="ps-r">${right}</div></div>`;
   }).join('');
   $('#printSheet').innerHTML = `
@@ -1190,13 +1392,13 @@ function askConfirm(title, bodyHtml, okLabel) {
   });
 }
 // small text prompt (the online page can't use the browser's prompt()); resolves the trimmed text or null
-function askText(title, label, value, okLabel) {
+function askText(title, label, value, okLabel, emptyMsg = 'Enter a name') {
   $('#tTitle').textContent = title; $('#tLabel').textContent = label; $('#tOk').textContent = okLabel;
   $('#tInput').value = value || '';
   $('#dlgText').showModal(); $('#tInput').select();
   return new Promise(resolve => {
     const done = v => { $('#tOk').onclick = $('#tCancel').onclick = $('#dlgText').oncancel = $('#tInput').onkeydown = null; if ($('#dlgText').open) $('#dlgText').close(); resolve(v); };
-    const ok = () => { const v = $('#tInput').value.trim(); if (!v) { $('#tInput').focus(); return toast('Enter a name'); } done(v); };
+    const ok = () => { const v = $('#tInput').value.trim(); if (!v) { $('#tInput').focus(); return toast(emptyMsg); } done(v); };
     $('#tOk').onclick = ok;
     $('#tInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } };
     $('#tCancel').onclick = () => done(null);
@@ -1241,7 +1443,7 @@ function archiveOrder(o) {
 function housekeep() {
   const now = Date.now(), cutoff = new Date(now - KEEP_DAYS * DAY).toISOString();
   const before = state.orders.length;
-  state.orders = state.orders.filter(o => !(o.deletedAt && o.deletedAt < cutoff));
+  state.orders = state.orders.filter(o => { const gone = o.deletedAt && o.deletedAt < cutoff; if (gone && isOwnerOrSolo()) dropFiles(o.items); return !gone; });
   let archived = 0;
   state.orders.filter(o => !o.deletedAt && stats(o).complete && lastDone(o) && lastDone(o) < cutoff).forEach(o => { archiveOrder(o); archived++; });
   if (state.orders.length !== before || archived) { save(); render(); }
@@ -1269,7 +1471,7 @@ $('#trashBody').addEventListener('click', async e => {
     const o = state.orders.find(x => x.id === p.dataset.purge); if (!o) return;
     const ok = await askConfirm('Delete forever?', `<p style="margin:0">The order for <b>${esc(o.client)}</b> will be removed${window.SYNC?.shop ? ' for everyone on your team' : ''}. This can't be undone.</p>`, 'Delete forever');
     if (!ok) return;
-    state.orders = state.orders.filter(x => x.id !== o.id); save(); render(); renderTrash(); toast('Deleted for good');
+    state.orders = state.orders.filter(x => x.id !== o.id); dropFiles(o.items); save(); render(); renderTrash(); toast('Deleted for good');
   }
 });
 let archCache = [];
@@ -1417,6 +1619,12 @@ $('#main').addEventListener('click', e => {
   const items = o.items, idx = items.findIndex(i => i.id === row.dataset.id), it = items[idx];
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'toggle') { setDone(it, e.target.checked); save(); render(); }
+  if (act === 'fpic') { pickFor = { o, it }; $('#filePick').click(); return; }
+  if (act === 'flink') {
+    askLink('').then(l => { if (!l) return; (it.files ||= []).push({ id: uid(), name: linkName(l), img: false, link: l }); save(); render(); toast('Link added'); });
+    return;
+  }
+  if (act === 'fview') { const f = (it.files || []).find(x => x.id === e.target.closest('[data-fid]').dataset.fid); if (f) openFile(o, it, f); return; }
   if (act === 'more') {
     const open = !openItems.has(it.id);
     if (open) openItems.add(it.id); else openItems.delete(it.id);
@@ -1425,7 +1633,7 @@ $('#main').addEventListener('click', e => {
   if (act === 'del') {
     const kids = it.level === 0 ? childrenOf(items, idx) : [];
     askConfirm('Delete this task?', `<p style="margin:0"><b>${esc(it.title)}</b>${kids.length ? ` and its ${kids.length} sub-task${kids.length === 1 ? '' : 's'}` : ''} will be removed from this order.</p>`, 'Delete task')
-      .then(ok => { if (!ok) return; const j = o.items.indexOf(it); if (j < 0) return; o.items.splice(j, 1 + kids.length); save(); render(); });
+      .then(ok => { if (!ok) return; const j = o.items.indexOf(it); if (j < 0) return; dropFiles(o.items.splice(j, 1 + kids.length)); save(); render(); });
   }
   if (act === 'up' || act === 'down') { move(o, idx, act === 'up' ? -1 : 1); save(); render(); }
   if (act === 'vadd') {
@@ -1624,7 +1832,7 @@ const safeName = s => String(s).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g,
 function printOrder() { window.print(); }
 $('#btnExportCsv').addEventListener('click', async () => {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const rows = [['Client', 'Order notes', 'Order due', 'Main task', 'Sub-task', 'Quantity', 'Assigned to', 'Status', 'Done at', 'Done by', 'Task due', 'Notes', 'Client phone', 'Price', 'Paid', 'Balance']];
+  const rows = [['Client', 'Order notes', 'Order due', 'Main task', 'Sub-task', 'Quantity', 'Assigned to', 'Status', 'Done at', 'Done by', 'Task due', 'Notes', 'Client phone', 'Price', 'Paid', 'Balance', 'Files']];
   let archived = [];
   try { archived = await archiveStore.list(); } catch (e) { toast('Archive not included: could not load it'); }
   [...state.orders.filter(o => !o.deletedAt), ...archived].forEach(o => {
@@ -1632,7 +1840,7 @@ $('#btnExportCsv').addEventListener('click', async () => {
     o.items.forEach((it, i) => {
       if (it.level === 0) parent = it.title;
       if (isGroup(o.items, i)) return;
-      rows.push([o.client, o.desc, o.due, it.level ? parent : it.title, it.level ? it.title : '', qtyText(it), it.assignee || '', it.done ? (o.archivedAt ? 'Done (archived)' : 'Done') : 'Pending', it.doneAt ? fmt(it.doneAt) : '', it.doneBy || '', it.due, it.note, o.phone || '', o.price || '', o.payments?.length ? paidOf(o) : '', num(o.price) ? balanceOf(o) : '']);
+      rows.push([o.client, o.desc, o.due, it.level ? parent : it.title, it.level ? it.title : '', qtyText(it), it.assignee || '', it.done ? (o.archivedAt ? 'Done (archived)' : 'Done') : 'Pending', it.doneAt ? fmt(it.doneAt) : '', it.doneBy || '', it.due, it.note, o.phone || '', o.price || '', o.payments?.length ? paidOf(o) : '', num(o.price) ? balanceOf(o) : '', [...new Set((it.files || []).map(f => f.link).filter(Boolean))].join(' ')]);
     });
   });
   if (await download(`ops-checklist-${today()}.csv`, '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n'), 'text/csv')) toast('Exported');
@@ -1671,7 +1879,7 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=7').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=8').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>

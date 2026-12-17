@@ -195,6 +195,7 @@ function connect(shop) {
       tidied = true;
       O.takeLocalArchive().forEach(o => window.syncArchive.put(o)); // archived before signing in: move it to the team
       O.housekeep();
+      O.uploadPendingFiles?.(); // pictures added before signing in or while offline
     }
     setStatus(m.hasPendingWrites ? 'saving' : m.fromCache ? 'offline' : 'synced');
   }, err => { console.error(err); setStatus('error', err.code === 'permission-denied' ? errMsg(err) : 'Sync stopped. Reopen the app to try again.'); });
@@ -245,6 +246,14 @@ async function makeCode(shop) {
 
 // ---------- archive (read only when opened, to keep database reads low) ----------
 const archCol = () => fb.F.collection(fb.db, 'shops', SY.shop, 'archive');
+// Task pictures (small previews, one doc each), read only when someone opens them.
+const fileCol = () => fb.F.collection(fb.db, 'shops', SY.shop, 'files');
+window.syncFiles = {
+  active: () => !!(fb && SY.shop && SY.user),
+  put: (id, rec) => fb.F.setDoc(fb.F.doc(fileCol(), id), { data: rec.data, name: rec.name || '', t: fb.F.serverTimestamp(), by: SY.user.uid }),
+  async get(id) { const d = await fb.F.getDoc(fb.F.doc(fileCol(), id)); return d.exists() ? d.data() : null; },
+  del: id => fb.F.deleteDoc(fb.F.doc(fileCol(), id)).catch(console.error),
+};
 window.syncArchive = {
   active: () => !!(fb && SY.shop && SY.user),
   async list() { const r = await fb.F.getDocs(archCol()); const out = []; r.forEach(d => out.push(d.data().o)); return out; },
