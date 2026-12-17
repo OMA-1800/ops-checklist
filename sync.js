@@ -172,7 +172,7 @@ function connect(shop) {
     SY.names = s.names || {}; SY.owner = s.owner; SY.code = s.code || null;
     updateMyName();
     if (!s.code && !snap.metadata.fromCache) makeCode(shop).catch(console.error); // teams made before invite codes
-    if (!snap.metadata.fromCache) askNameOnce(s.names || {});
+    askNameOnce(s.names || {}); // cached names are fine: the server copy often sends no second event
     O.refresh(); // team names feed the "For" suggestions and My tasks
     renderCard();
   }, err => { if (live() && err.code === 'permission-denied') { disconnect(); setStatus('error', 'This account is no longer in this team, or the database rules are not published. Sign out, or ask the team owner.'); } });
