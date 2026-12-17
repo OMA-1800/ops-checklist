@@ -118,6 +118,14 @@
   .order.active { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
   .order.active::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--accent); }
   .order .row1 { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .order.has-grip { padding-left: 46px; }
+  .grip { position: absolute; left: 8px; top: 10px; width: 30px; height: 30px; border-radius: 8px; border: 1px dashed var(--line); background: var(--panel); color: var(--muted);
+    display: grid; place-items: center; font-family: var(--font-display); font-weight: 700; font-size: 13px; cursor: grab; touch-action: none; user-select: none; padding: 0; }
+  .grip.set { border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); }
+  .grip:hover { border-color: var(--accent); }
+  .order.dragging { opacity: .9; box-shadow: 0 10px 28px rgba(0,0,0,.2); background: var(--panel); z-index: 3; }
+  .order.dragging .grip { cursor: grabbing; }
+  body.drag-on { user-select: none; cursor: grabbing; }
   .order .name { font-weight: 600; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .order .count { font-family: var(--font-display); color: var(--muted); font-size: 13px; white-space: nowrap; }
   .order .right { display: flex; align-items: center; gap: 4px; }
@@ -420,6 +428,8 @@
     .side-foot { flex-wrap: nowrap; overflow-x: auto; }
     .side-foot button { flex: none; }
     .order { padding: 13px 12px 13px 14px; }
+    .order.has-grip { padding-left: 50px; }
+    .grip { width: 34px; height: 34px; top: 11px; }
     .dash-stats { grid-template-columns: repeat(2, 1fr); }
     .stage { grid-template-columns: 1fr; gap: 6px; }
     .cp { padding: 14px; }
@@ -1178,15 +1188,17 @@ function visibleOrders() {
     return filter === 'all' || (filter === 'done' ? c : !c);
   });
 }
+const prioOn = () => filter !== 'done' && !$('#search').value.trim(); // drag only on the full In progress / All list
 function renderList() {
-  const list = visibleOrders();
+  const list = visibleOrders().sort((a, b) => (isDone(a) ? 1e9 : a.prio || 1e6) - (isDone(b) ? 1e9 : b.prio || 1e6));
   const t = today();
   $('#orderList').innerHTML = list.length ? list.map(o => {
     const s = stats(o), pcs = orderPcs(o), nx = s.complete ? null : nextTask(o);
     const late = !isDone(o) && o.due && o.due < t;
     const tag = toRelease(o) ? '<span class="next ready">Ready to release</span>' : paused(o) ? `<span class="next wait">${STATUS[o.status]}</span>`
       : nx ? `<span class="next">Next: ${esc(nx.label)}${nx.it.assignee ? ` (${esc(nx.it.assignee)})` : ''}</span>` : o.released ? `<span class="next">${esc(o.released.how)}</span>` : '';
-    return `<div class="order ${o.id === selectedId ? 'active' : ''}" data-id="${o.id}" tabindex="0">
+    const grip = !isDone(o) ? `<button class="grip ${o.prio ? 'set' : ''}" data-grip="${o.id}" title="Priority. Drag to move up or down, tap to type a number." aria-label="Priority ${o.prio || 'not set'} for ${esc(o.client)}">${o.prio || '⋮⋮'}</button>` : '';
+    return `<div class="order ${o.id === selectedId ? 'active' : ''} ${grip ? 'has-grip' : ''}" data-id="${o.id}" tabindex="0">${grip}
       <div class="row1"><span class="name">${esc(o.client)}</span>
         <span class="right"><span class="count">${s.done}/${s.total}</span>
           <button class="odel" data-del="${o.id}" title="Delete order" aria-label="Delete order for ${esc(o.client)}">${TRASH_ICON}</button></span></div>
@@ -1349,7 +1361,7 @@ $('#main').addEventListener('toggle', e => { if (e.target.classList?.contains('c
 function duplicateOrder(o) {
   const c = clone(o);
   Object.assign(c, { id: uid(), client: `${o.client} (copy)`, created: new Date().toISOString(), due: '' });
-  ['deletedAt', 'deletedBy', 'archivedAt', 'price', 'payments', 'no', 'status', 'statusAt', 'released', 'addr', 'track'].forEach(k => delete c[k]);
+  ['deletedAt', 'deletedBy', 'archivedAt', 'price', 'payments', 'no', 'prio', 'status', 'statusAt', 'released', 'addr', 'track'].forEach(k => delete c[k]);
   c.items = c.items.map(it => {
     const n = { ...it, id: uid(), done: false, doneAt: null };
     ['doneBy', 'files', 'due', 'assignee'].forEach(k => delete n[k]);
@@ -1371,7 +1383,8 @@ $('#main').addEventListener('click', e => {
   if (b.dataset.oact === 'payadd') return addPayment();
   if (b.dataset.oact === 'dpfill') { const o = order(); $('#payAmt').value = Math.round((downOf(o) - paidOf(o)) * 100) / 100; $('#payNote').value = 'Down payment, '; $('#payNote').focus(); return toast('Check the amount, add how it was paid, then press Add payment'); }
   if (b.dataset.oact === 'release') {
-    const o = order(); o.released = { how: b.dataset.how, at: new Date().toISOString(), ...(myName() ? { by: myName() } : {}) }; delete o.status;
+    const o = order(); o.released = { how: b.dataset.how, at: new Date().toISOString(), ...(myName() ? { by: myName() } : {}) }; delete o.status; delete o.prio;
+    activeByPrio().forEach((x, i) => { if (x.prio) x.prio = i + 1; });
     save(); render(); return toast(`${o.client}: ${b.dataset.how.toLowerCase()}. Moved to Completed.`);
   }
   if (b.dataset.oact === 'unrelease') { delete order().released; save(); render(); return toast('Back in progress'); }
@@ -1794,7 +1807,56 @@ $('#archBody').addEventListener('click', async e => {
 });
 
 // ---- sidebar ----
+function activeByPrio() {
+  return state.orders.filter(o => !o.deletedAt && !isDone(o)).sort((a, b) => (a.prio || 1e6) - (b.prio || 1e6));
+}
+function setPrioOrder(ids) { // ids: in-progress orders, first = top priority
+  const all = activeByPrio(), seen = new Set(ids), rest = all.filter(o => !seen.has(o.id));
+  [...ids.map(id => all.find(o => o.id === id)).filter(Boolean), ...rest].forEach((o, i) => { o.prio = i + 1; });
+  save(); render();
+}
+async function askPrio(o) {
+  const all = activeByPrio();
+  const v = await askText(`Priority for ${o.client}`, `Type 1 to make it the top priority. There are ${all.length} orders in progress.`, String(o.prio || ''), 'Set priority', 'Type a number, e.g. 1');
+  if (v == null) return;
+  const n = parseInt(v, 10);
+  if (!(n >= 1)) return toast('Type a whole number, e.g. 1');
+  const ids = all.map(x => x.id).filter(id => id !== o.id);
+  ids.splice(Math.min(n, ids.length + 1) - 1, 0, o.id);
+  setPrioOrder(ids); toast(`${o.client} is now number ${Math.min(n, all.length)}`);
+}
+let drag = null;
+$('#orderList').addEventListener('pointerdown', e => {
+  const g = e.target.closest('[data-grip]'); if (!g || e.button > 0) return;
+  e.preventDefault();
+  drag = { el: g.closest('.order'), id: g.dataset.grip, y: e.clientY, moved: false };
+  g.setPointerCapture(e.pointerId);
+});
+$('#orderList').addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.moved && Math.abs(e.clientY - drag.y) < 6) return;
+  if (!prioOn()) return;
+  if (!drag.moved) { drag.moved = true; drag.el.classList.add('dragging'); document.body.classList.add('drag-on'); }
+  const list = $('#orderList'), cards = [...list.querySelectorAll('.order.has-grip')].filter(c => c !== drag.el);
+  const after = cards.find(c => { const b = c.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+  if (after) list.insertBefore(drag.el, after); else if (cards.length) cards[cards.length - 1].after(drag.el);
+  // scroll near the edges, the list on a computer, the page on a phone
+  const box = list.scrollHeight > list.clientHeight ? list.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+  const step = e.clientY < box.top + 50 ? -12 : e.clientY > box.bottom - 50 ? 12 : 0;
+  if (step) { if (list.scrollHeight > list.clientHeight) list.scrollTop += step; else scrollBy(0, step); }
+});
+const endDrag = e => {
+  if (!drag) return;
+  const d = drag; drag = null; document.body.classList.remove('drag-on');
+  if (!d.moved) { if (e.type === 'pointerup') { const o = state.orders.find(x => x.id === d.id); if (o) askPrio(o); } return; }
+  d.el.classList.remove('dragging');
+  setPrioOrder([...$('#orderList').querySelectorAll('.order.has-grip')].map(c => c.dataset.id));
+  const o = state.orders.find(x => x.id === d.id); if (o) toast(`${o.client} is now number ${o.prio}`);
+};
+$('#orderList').addEventListener('pointerup', endDrag);
+$('#orderList').addEventListener('pointercancel', endDrag);
 $('#orderList').addEventListener('click', e => {
+  if (e.target.closest('[data-grip]')) return; // the number handle sets priority, it doesn't open the order
   const del = e.target.closest('.odel');
   if (del) { e.stopPropagation(); return deleteOrder(state.orders.find(o => o.id === del.dataset.del)); }
   const el = e.target.closest('.order'); if (!el) return; openOrder(el.dataset.id);
@@ -2201,7 +2263,7 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=13').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=14').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
