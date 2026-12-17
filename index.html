@@ -125,13 +125,24 @@
 
   /* who it's for: each business with its own process */
   .flows { display: grid; gap: 12px; }
-  .flow { display: grid; grid-template-columns: 220px 1fr; gap: 20px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; }
-  .flow h3 { margin: 0; font-size: 16px; }
-  .flow h3 small { display: block; font-weight: 400; color: var(--muted); font-size: 13.5px; margin-top: 2px; }
-  .steps-line { display: flex; flex-wrap: wrap; gap: 6px 0; margin: 0; padding: 0; list-style: none; }
-  .steps-line li { display: flex; align-items: center; font-size: 14px; }
-  .steps-line li span { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
-  .steps-line li + li::before { content: ""; width: 14px; height: 2px; background: var(--line-strong); }
+  /* each business's process as a mission route: numbered, slanted steps joined by chevrons */
+  .flow { position: relative; display: grid; grid-template-columns: 210px 1fr; gap: 22px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 18px 22px 18px 26px; overflow: hidden; transition: border-color .2s, box-shadow .2s; }
+  .flow::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--sunset); }
+  .flow:hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 10px 40px rgba(255,62,138,.15); }
+  .flow h3 { margin: 0; font-family: var(--font-display); font-size: 18px; font-style: italic; text-transform: uppercase; letter-spacing: .02em; }
+  .flow h3 small { display: block; font-family: var(--font); font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); font-size: 13.5px; margin-top: 3px; }
+  .steps-line { counter-reset: st; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 0; margin: 0; padding: 0; list-style: none; }
+  .steps-line li { counter-increment: st; display: flex; align-items: center; font-size: 14px; }
+  .steps-line li span { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 7px 10px; white-space: nowrap; font-weight: 600;
+    background: var(--panel-2); border: 1.5px solid var(--line-strong); transform: skewX(-12deg); transition: border-color .2s, box-shadow .2s, background .2s; }
+  .steps-line li span::before { content: counter(st, decimal-leading-zero); font-family: var(--font-display); font-weight: 800; font-style: italic; font-size: 12px; color: var(--accent); }
+  .steps-line li:not(:last-child)::after { content: ""; width: 9px; height: 9px; margin: 0 9px 0 7px; border: solid var(--accent); border-width: 2.5px 2.5px 0 0; transform: rotate(45deg); opacity: .8; }
+  .steps-line li:last-child span { border-color: transparent; background: var(--sunset) border-box; color: #fff; }
+  .steps-line li:last-child span::before { color: rgba(255,255,255,.85); }
+  .flow:hover .steps-line li span { border-color: var(--accent); }
+  .flow:hover .steps-line li:last-child span { border-color: transparent; box-shadow: 0 0 18px rgba(255,62,138,.45); }
+  [data-theme="neon"] .steps-line li span { box-shadow: inset 0 0 10px rgba(255,62,138,.08); }
   .flows-note { color: var(--muted); font-size: 15px; margin-top: 20px; }
 
   .features { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 40px; margin: 0; padding: 0; list-style: none; }
@@ -194,7 +205,9 @@
     .split { grid-template-columns: 1fr; gap: 8px; }
     .features, .steps, .devices, .gets { grid-template-columns: 1fr; }
     .gets li, .gets li:nth-child(even) { padding: 20px 0; border-right: none; }
-    .flow { grid-template-columns: 1fr; gap: 10px; }
+    .flow { grid-template-columns: 1fr; gap: 12px; padding: 16px 16px 16px 20px; }
+    .steps-line li span { padding: 6px 11px 6px 8px; font-size: 13.5px; }
+    .steps-line li:not(:last-child)::after { margin: 0 7px 0 5px; }
     section { padding: 56px 0; }
   }
   @media (prefers-reduced-motion: no-preference) {

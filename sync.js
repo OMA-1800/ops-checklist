@@ -28,7 +28,7 @@ const SYNC_KEY = 'opsChecklist.sync';
 const APP_URL = new URL('app.html', location.href).href;
 
 const O = window.ops; // bridge to the app: get(), apply(), toast(), esc(), askConfirm(), setSync()
-const SY = window.SYNC = { title: '', justJoined: false, loading: false, user: null, shop: null, code: null, names: {}, owner: null, admins: [], boss: null, myName: '', status: 'off', msg: '', busy: false };
+const SY = window.SYNC = { authMode: localStorage.getItem('opsChecklist.hadAccount') ? 'in' : 'new', draftEmail: '', title: '', justJoined: false, loading: false, user: null, shop: null, code: null, names: {}, owner: null, admins: [], boss: null, myName: '', status: 'off', msg: '', busy: false };
 
 let fb = null;            // { A: auth module, F: firestore module, auth, db }
 let base = new Map();     // record id -> hash, as last agreed with the server
@@ -421,10 +421,10 @@ const authMsg = e => ({
   'auth/invalid-email': "That email doesn't look right.",
   'auth/missing-password': 'Type a password.',
   'auth/weak-password': 'Use a password with at least 6 characters.',
-  'auth/email-already-in-use': 'That email already has an account. Use "Sign in" instead.',
+  'auth/email-already-in-use': 'That email already has an account. Type your password and tap "Sign in".',
   'auth/invalid-credential': 'Wrong email or password.',
   'auth/wrong-password': 'Wrong email or password.',
-  'auth/user-not-found': 'No account with that email. Use "Create account" first.',
+  'auth/user-not-found': 'No account with that email. Tap "I\'m new" to make one.',
   'auth/too-many-requests': 'Too many tries. Wait a few minutes and try again.',
   'auth/network-request-failed': 'No internet connection.'
 }[e.code] || 'Something went wrong. Try again.');
@@ -441,11 +441,16 @@ async function act(a, arg) {
   // Read the fields now: the card is redrawn (and emptied) while working.
   const val = id => document.getElementById(id)?.value || '';
   const email = val('syEmail').trim(), pass = val('syPass'), code = val('syCode'), name = val('syName').trim(), team = val('syTeam').trim();
+  if (a === 'mode-new' || a === 'mode-in') { SY.draftEmail = email; SY.authMode = a === 'mode-new' ? 'new' : 'in'; renderCard(); setTimeout(() => document.getElementById(email ? 'syPass' : 'syEmail')?.focus(), 0); return; }
   if (a === 'signin' || a === 'signup') return run(async () => {
+    SY.draftEmail = email;
     if (!email) throw new Error('Type your email.');
     await ensureAuth();
     const { A, auth } = fb;
-    if (a === 'signup') await A.createUserWithEmailAndPassword(auth, email, pass);
+    if (a === 'signup') {
+      try { await A.createUserWithEmailAndPassword(auth, email, pass); }
+      catch (e) { if (e.code === 'auth/email-already-in-use') { SY.authMode = 'in'; throw Object.assign(new Error(), { code: e.code }); } throw e; }
+    }
     else await A.signInWithEmailAndPassword(auth, email, pass);
     O.toast(a === 'signup' ? 'Account created. Your orders now sync.' : 'Signed in. Your orders now sync.');
   });
@@ -549,14 +554,22 @@ async function act(a, arg) {
 function card() {
   const esc = O.esc, busy = SY.busy ? 'disabled' : '';
   if (SY.loading) return '<p class="hint">Loading…</p>';
-  if (!SY.user) return `
-    <p class="hint">Sign in so your orders are saved online and your team sees the same orders. Everyone signs in with their own email, then joins your team with an invite code.</p>
+  if (!SY.user) {
+    const isNew = SY.authMode === 'new', em = esc(SY.draftEmail || '');
+    return `
+    <div class="auth-tabs" role="tablist"><button type="button" role="tab" aria-selected="${isNew}" class="${isNew ? 'on' : ''}" data-sync="mode-new">I'm new</button><button type="button" role="tab" aria-selected="${!isNew}" class="${isNew ? '' : 'on'}" data-sync="mode-in">I have an account</button></div>
+    ${isNew ? `<ol class="auth-steps"><li class="on"><b>1</b>Create your account</li><li><b>2</b>Your name</li><li><b>3</b>Invite code</li></ol>
+    <p class="hint">Use your own email and create a password. It takes 10 seconds.</p>`
+    : '<p class="hint">Welcome back. Sign in with the email and password you used before.</p>'}
     <form id="syAuthForm" autocomplete="on">
-      <label class="field"><span>Email</span><input id="syEmail" type="email" autocomplete="username" inputmode="email" placeholder="you@email.com"></label>
-      <label class="field"><span>Password</span><input id="syPass" type="password" autocomplete="current-password" placeholder="At least 6 characters"></label>
-      <div class="acc-row"><button class="primary" type="submit" ${busy}>Sign in</button><button type="button" data-sync="signup" ${busy}>Create account</button></div>
-      <button class="ghost" type="button" data-sync="reset" style="margin-top:8px">Forgot password?</button>
+      <label class="field"><span>Email</span><input id="syEmail" type="email" autocomplete="${isNew ? 'email' : 'username'}" inputmode="email" placeholder="you@email.com" value="${em}"></label>
+      <label class="field"><span>${isNew ? 'Create a password' : 'Password'}</span><input id="syPass" type="password" autocomplete="${isNew ? 'new-password' : 'current-password'}" placeholder="At least 6 characters"></label>
+      <label class="auth-show"><input type="checkbox" id="syShow"> Show password</label>
+      <button class="primary auth-go" type="submit" ${busy}>${isNew ? 'Create my account' : 'Sign in'}</button>
+      ${isNew ? `<p class="auth-switch">Already have an account? <button type="button" class="linkish" data-sync="mode-in">Sign in</button></p>`
+      : `<p class="auth-switch"><button type="button" class="linkish" data-sync="reset">Forgot password?</button> <span>·</span> New here? <button type="button" class="linkish" data-sync="mode-new">Create an account</button></p>`}
     </form>`;
+  }
   const status = SY.shop
     ? `<span class="sync ${{ synced: '', error: 'bad' }[SY.status] ?? 'busy'}" style="display:inline-flex">${esc(STATUS[SY.status] || '')}</span>${SY.msg ? '<br>' + esc(SY.msg) : ''}`
     : 'Connecting…';
@@ -565,6 +578,12 @@ function card() {
   const team = Object.entries(SY.names).sort(([a], [b]) => (b === SY.owner) - (a === SY.owner) || isAdm(b) - isAdm(a)).map(([uid, n]) =>
     `<li><span>${esc(n || 'Teammate')}${uid === SY.user.uid ? ' <span class="hint">(you)</span>' : ''} <span class="role ${isAdm(uid) ? 'own' : ''}">${isAdm(uid) ? 'Owner' : 'Staff'}</span></span>
       ${iOwn && uid !== SY.user.uid ? `<span><button class="ghost" data-sync="role" data-uid="${esc(uid)}" ${busy}>${isAdm(uid) ? 'Make staff' : 'Make owner'}</button><button class="ghost del" data-sync="remove" data-uid="${esc(uid)}" ${busy}>Remove</button></span>` : ''}</li>`).join('');
+  // A brand-new account starts in its own empty team: put "join your crew" first, the boss setup second.
+  const alone = iOwn && Object.keys(SY.names).length <= 1 && !SY.title;
+  const joinForm = `<form class="acc-inline" id="syJoinForm">
+      <input type="text" id="syCode" maxlength="9" autocapitalize="characters" autocomplete="off" placeholder="${alone ? 'ABCD-2345' : 'Invite code, e.g. ABCD-2345'}" aria-label="Invite code">
+      <button class="${alone ? 'primary' : ''}" ${busy}>Join</button>
+    </form>`;
   return `
     <p style="margin:0 0 4px">Signed in as <b>${esc(SY.user.email)}</b></p>
     <p class="hint" style="margin-top:0">${status}</p>
@@ -572,7 +591,26 @@ function card() {
       <label class="field" style="margin:0;flex:1"><span>Your name (shows on tasks you tick)</span><input type="text" id="syName" maxlength="40" value="${esc(SY.names[SY.user.uid] || '')}" placeholder="${esc(defaultName(SY.user))}"></label>
       <button ${busy}>Save</button>
     </form>
-    ${SY.shop ? `
+    ${SY.shop ? (alone ? `
+    <div class="join-first">
+      <ol class="auth-steps"><li class="ok"><b>✓</b>Account</li><li class="${SY.names[SY.user.uid] ? 'ok' : ''}"><b>${SY.names[SY.user.uid] ? '✓' : '2'}</b>Your name</li><li class="on"><b>3</b>Invite code</li></ol>
+      <h4 class="acc-h" style="margin-top:6px">Join your crew</h4>
+      <p class="hint" style="margin-top:0">Type the invite code your boss gave you, like ABCD-2345.</p>
+      ${joinForm}
+    </div>
+    <details class="acc-own"><summary>No code? I'm the boss: set up my own team</summary>
+    <h4 class="acc-h">Your team${SY.title ? `: ${esc(SY.title)}` : ''}</h4>
+    ${iOwn ? `<form class="acc-inline" id="syTeamForm">
+      <label class="field" style="margin:0;flex:1"><span>Team name (teammates see "Welcome to …" when they join)</span><input type="text" id="syTeam" maxlength="40" value="${esc(SY.title || '')}" placeholder="e.g. Billagroso"></label>
+      <button ${busy}>Save</button>
+    </form>` : ''}
+    <ul class="acc-team">${team || '<li class="hint">Loading…</li>'}</ul>
+    <p class="hint">Owners see everything. Staff see orders, sizes and tasks, but not prices, payments or balances; they can still record a payment.${iOwn ? ' New teammates join as staff.' : ''}</p>
+    <h4 class="acc-h">Invite a teammate</h4>
+    <div class="acc-code">${SY.code ? showCode(SY.code) : '…'}</div>
+    <p class="hint">Your teammate opens the app, signs in with their own email, and enters this code under "Join a team".</p>
+    <div class="acc-row"><button data-sync="share" ${SY.code ? '' : 'disabled'}>Send invite</button>${iOwn ? `<button class="ghost" data-sync="newcode" ${busy}>Make a new code</button>` : ''}</div>
+    </details>` : `
     <h4 class="acc-h">Your team${SY.title ? `: ${esc(SY.title)}` : ''}</h4>
     ${iOwn ? `<form class="acc-inline" id="syTeamForm">
       <label class="field" style="margin:0;flex:1"><span>Team name (teammates see "Welcome to …" when they join)</span><input type="text" id="syTeam" maxlength="40" value="${esc(SY.title || '')}" placeholder="e.g. Billagroso"></label>
@@ -585,10 +623,7 @@ function card() {
     <p class="hint">Your teammate opens the app, signs in with their own email, and enters this code under "Join a team".</p>
     <div class="acc-row"><button data-sync="share" ${SY.code ? '' : 'disabled'}>Send invite</button>${iOwn ? `<button class="ghost" data-sync="newcode" ${busy}>Make a new code</button>` : ''}</div>
     <h4 class="acc-h">Join a team</h4>
-    <form class="acc-inline" id="syJoinForm">
-      <input type="text" id="syCode" maxlength="9" autocapitalize="characters" autocomplete="off" placeholder="Invite code, e.g. ABCD-2345" aria-label="Invite code">
-      <button ${busy}>Join</button>
-    </form>` : ''}
+    ${joinForm}`) : ''}
     ${SY.shop && !iOwn && SY.owner ? `<button class="ghost del" data-sync="leave" ${busy} style="margin-top:14px;display:block">Leave this team</button>` : ''}
     <button class="ghost" data-sync="signout" ${busy} style="margin-top:${SY.shop && !iOwn ? '4' : '14'}px">Sign out on this device</button>`;
 }
@@ -611,9 +646,10 @@ document.getElementById('accBody').addEventListener('click', e => {
   const b = e.target.closest('[data-sync]');
   if (b) act(b.dataset.sync, b.dataset.uid);
 });
+document.getElementById('accBody').addEventListener('change', e => { if (e.target.id === 'syShow') { const p = document.getElementById('syPass'); if (p) p.type = e.target.checked ? 'text' : 'password'; } });
 document.getElementById('accBody').addEventListener('submit', e => {
   e.preventDefault();
-  if (e.target.id === 'syAuthForm') act('signin');
+  if (e.target.id === 'syAuthForm') act(SY.authMode === 'new' ? 'signup' : 'signin');
   if (e.target.id === 'syJoinForm') act('join');
   if (e.target.id === 'syNameForm') act('name');
   if (e.target.id === 'syTeamForm') act('team');
@@ -627,6 +663,7 @@ async function initAuth() {
     A.onAuthStateChanged(auth, u => {
       const was = SY.user?.uid;
       SY.user = u ? { uid: u.uid, email: u.email } : null;
+      if (u) { localStorage.setItem('opsChecklist.hadAccount', '1'); SY.authMode = 'in'; }
       if (u) updateMyName();
       if (u && u.uid !== was) afterSignIn();
       if (!u) { disconnect(); if (SY.shop) setStatus('error', 'Signed out. Sign in again to keep syncing.'); }
