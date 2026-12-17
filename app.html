@@ -2404,8 +2404,23 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=20').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=21').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
+  const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
+  let lastCheck = Date.now();
+  const checkUpdate = async () => {
+    if (document.visibilityState !== 'visible' || Date.now() - lastCheck < 60000) return;
+    lastCheck = Date.now();
+    try {
+      const v = ((await (await fetch('app.html?u=' + Date.now(), { cache: 'no-store' })).text()).match(/sync\.js\?v=(\d+)/) || [])[1];
+      if (!v || !myV || v === myV) return;
+      if (document.querySelector('dialog[open]') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return toast('A new version is ready. It loads the next time you open the app.');
+      location.reload();
+    } catch (e) {} // offline: try again later
+  };
+  document.addEventListener('visibilitychange', checkUpdate);
+  setInterval(checkUpdate, 30 * 60000);
 }
 </script>
 </body>
