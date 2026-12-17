@@ -94,7 +94,7 @@
   }
   [data-theme="neon"] body { background: radial-gradient(120% 70% at 50% 115%, #5A1446 0%, #2A0D3E 40%, #12081F 75%) fixed; }
   [data-theme="neon"] aside { background: rgba(28, 15, 51, .82); }
-  [data-theme="neon"] button.primary { background: var(--sunset); border-color: transparent; box-shadow: 0 0 18px rgba(255, 62, 138, .35); }
+  [data-theme="neon"] button.primary { background: var(--sunset) border-box; border-color: transparent; box-shadow: 0 2px 12px rgba(255, 62, 138, .25); }
   [data-theme="neon"] button.primary:hover { filter: brightness(1.08); }
   [data-theme="neon"] .brand h1, [data-theme="neon"] .head h2 { background: var(--sunset); -webkit-background-clip: text; background-clip: text; color: transparent; }
   [data-theme="neon"] .bar > div { background: var(--sunset); }
@@ -2404,7 +2404,7 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=21').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=22').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
