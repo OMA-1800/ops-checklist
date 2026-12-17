@@ -1,5 +1,5 @@
 // Network-first so the app is always up to date; cache fallback so it opens offline.
-const CACHE = 'ops-checklist-v4';
+const CACHE = 'ops-checklist-v5';
 const ASSETS = ['./', './index.html', './app.html', './sync.js', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 // The Firebase code for sync (versioned URLs, so they never change): cache-first.
 const FIREBASE = 'https://www.gstatic.com/firebasejs/';
@@ -26,7 +26,8 @@ self.addEventListener('fetch', e => {
   }
   if (new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    // no-cache: ask the server if the file changed (GitHub Pages would otherwise serve a 10-minute-old copy)
+    fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })
       .then(res => {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(e.request, copy));
