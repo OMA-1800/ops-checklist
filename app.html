@@ -639,19 +639,32 @@
   .ps-mock img { width: 100%; max-height: 95mm; object-fit: contain; border: 1px solid #000; background: #fff; }
   .ps-mock.n1 img { max-height: 165mm; }
   .ps-nopic { border: 1.5px dashed #000; padding: 18px; text-align: center; margin-bottom: 14px; font-size: 10pt; }
-  .ms-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; background: #000; color: #fff; padding: 12px 16px; border-radius: 4px; }
-  .ms-head .kind { font-family: var(--font-display); font-size: 10pt; letter-spacing: .22em; }
-  .ms-head h1 { margin: 2px 0 0; font-family: var(--font-display); font-size: 30pt; line-height: 1; text-transform: uppercase; }
-  .ms-head .right { text-align: right; font-size: 10pt; }
-  .ms-list { margin-top: 12px; }
-  .ms-row { display: grid; grid-template-columns: 34px 1fr 30px; gap: 12px; align-items: center; padding: 10px 4px; border-bottom: 1.5px solid #000; break-inside: avoid; }
-  .ms-no { font-family: var(--font-display); font-size: 20pt; font-weight: 700; text-align: center; }
-  .ms-t { font-family: var(--font-display); font-size: 14pt; font-weight: 600; line-height: 1.2; }
-  .ms-s { font-size: 9.5pt; color: #333; margin-top: 2px; }
+  /* Mission list: game-HUD look drawn with lines only (no filled areas, saves ink) */
+  .ms-sheet { position: relative; padding: 14px 16px 10px; }
+  .ms-sheet::before, .ms-sheet::after { content: ""; position: absolute; width: 26px; height: 26px; border: 0 solid #000; }
+  .ms-sheet::before { top: 0; left: 0; border-top-width: 2.5px; border-left-width: 2.5px; }
+  .ms-sheet::after { bottom: 0; right: 0; border-bottom-width: 2.5px; border-right-width: 2.5px; }
+  .ms-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-bottom: 8px; }
+  .ms-head .kind { font-family: var(--font-display); font-size: 9.5pt; letter-spacing: .35em; font-weight: 600; }
+  .ms-head h1 { margin: 2px 0 0; font-family: var(--font-display); font-weight: 800; font-size: 54pt; line-height: .95; text-transform: uppercase; font-style: italic; transform: skewX(-6deg); transform-origin: left bottom;
+    color: transparent; -webkit-text-stroke: 1.4px #000; letter-spacing: .02em; }
+  .ms-head .right { text-align: right; font-family: var(--font-display); font-size: 11pt; text-transform: uppercase; letter-spacing: .04em; }
+  .ms-art { display: block; width: 160px; height: 85px; margin: 0 0 4px auto; }
+  .ms-sun { height: 3px; margin-top: 3px; background: linear-gradient(90deg, #FF2E88, #FF5B6E 50%, #FFAE45); }
+  .ms-head .right span { display: block; font-size: 9pt; letter-spacing: .2em; margin-top: 2px; }
+  .ms-list { margin-top: 14px; }
+  .ms-row { display: grid; grid-template-columns: 46px 1fr 34px; gap: 14px; align-items: center; padding: 9px 2px; border-bottom: 1px dashed #000; break-inside: avoid; }
+  .ms-no { display: grid; place-items: center; height: 32px; border: 1.5px solid #000; transform: skewX(-12deg); }
+  .ms-no i { transform: skewX(12deg); font-style: normal; font-family: var(--font-display); font-size: 15pt; font-weight: 700; }
+  .ms-t { font-family: var(--font-display); font-size: 14pt; font-weight: 600; line-height: 1.2; text-transform: uppercase; letter-spacing: .01em; }
+  .ms-s { font-size: 9.5pt; color: #222; margin-top: 2px; }
   .ms-s.late { font-weight: 700; color: #000; }
-  .ms-box { width: 26px; height: 26px; border: 2.5px solid #000; border-radius: 4px; display: inline-block; }
-  .ms-done { display: flex; align-items: center; gap: 10px; margin-top: 22px; font-family: var(--font-display); font-size: 13pt; break-inside: avoid; }
-  .ms-done .line { margin-left: auto; width: 45%; border-top: 1px solid #000; padding-top: 3px; font-family: var(--font); font-size: 9pt; }
+  .ms-box { width: 26px; height: 26px; border: 2px solid #000; transform: skewX(-12deg); }
+  .ms-end { display: flex; align-items: flex-end; gap: 22px; margin-top: 26px; break-inside: avoid; }
+  .ms-stamp { font-family: var(--font-display); font-weight: 800; font-style: italic; font-size: 20pt; letter-spacing: .04em; color: transparent; -webkit-text-stroke: 1.2px #000;
+    border: 2px solid #000; padding: 6px 14px; transform: rotate(-3deg) skewX(-6deg); white-space: nowrap; }
+  .ms-sign { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; font-size: 8.5pt; }
+  .ms-sign span { border-top: 1px solid #000; padding-top: 3px; }
   .mission-print { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
   .mission-print label { display: flex; align-items: center; gap: 8px; }
   .mission-print input { width: auto; }
@@ -1816,6 +1829,11 @@ function mockPics(o) {
 }
 // Mission list: everything one person should do on one day, on paper, with a box to tick
 let missionFor = null;
+// line drawing: setting sun over the water and a palm tree (outlines only)
+const MS_ART = `<svg class="ms-art" viewBox="0 0 120 64" fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M40 46a24 24 0 0 1 48 0"/><path d="M44 36h40M42 41h44" stroke-dasharray="3 3"/><path d="M30 46h70M36 51h58M46 56h38"/>
+  <path d="M103 58c-1-12 0-24-5-36"/><path d="M98 22c-6-6-14-6-20-1 7-1 13 1 20 1z"/><path d="M98 22c3-8 10-11 18-10-6 2-11 5-18 10z"/>
+  <path d="M98 22c-8 0-14 4-17 11 5-4 11-7 17-11z"/><path d="M98 22c7-2 14 1 18 7-6-3-12-5-18-7z"/><path d="M98 22c1-7-2-13-7-16 2 6 4 11 7 16z"/></svg>`;
 function missionsOf(who, day) {
   const daily = state.todos.filter(d => !d.done && same(d.who, who) && (!d.date || d.date <= day))
     .sort((a, b) => todoDate(a).localeCompare(todoDate(b)))
@@ -1833,14 +1851,16 @@ async function printMissions(who, day) {
 }
 function buildMissions({ who, day }) {
   const list = missionsOf(who, day), when = new Date(day + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-  $('#printSheet').innerHTML = `
+  $('#printSheet').innerHTML = `<div class="ms-sheet">
     <div class="ms-head"><div><div class="kind">MISSION LIST</div><h1>${esc(who)}</h1></div>
-      <div class="right"><b>${when}</b><br>${list.length} mission${list.length === 1 ? '' : 's'}</div></div>
+      <div class="right">${MS_ART}<b>${when}</b><span>${list.length} mission${list.length === 1 ? '' : 's'}</span></div></div>
+    <div class="ms-sun"></div>
     <div class="ms-list">${list.map((m, i) => `<div class="ms-row">
-      <span class="ms-no">${i + 1}</span>
-      <div><div class="ms-t">${esc(m.title)}</div>${m.sub ? `<div class="ms-s ${m.late ? 'late' : ''}">${esc(m.sub)}</div>` : ''}</div>
+      <span class="ms-no"><i>${String(i + 1).padStart(2, '0')}</i></span>
+      <div><div class="ms-t">${esc(m.title)}</div>${m.sub ? `<div class="ms-s ${m.late ? 'late' : ''}">${m.late ? '! ' : ''}${esc(m.sub)}</div>` : ''}</div>
       <span class="ms-box"></span></div>`).join('')}</div>
-    <div class="ms-done"><span class="ms-box"></span> <b>MISSION COMPLETE</b><span class="line">Checked by</span></div>`;
+    <div class="ms-end"><div class="ms-stamp">MISSION COMPLETE</div>
+      <div class="ms-sign"><span>Done by</span><span>Checked by</span><span>Time</span></div></div></div>`;
 }
 function buildPrintSheet() {
   if (printKind === 'missions' && missionFor) return buildMissions(missionFor);
@@ -2461,7 +2481,7 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=24').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=25').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
