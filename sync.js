@@ -164,6 +164,7 @@ function connect(shop) {
   base = loadBase(shop);
   let first = base.size === 0; // first time on this device: merge this device's orders with the team's
   const g = ++gen, live = () => g === gen;
+  let tidied = false; // archive upload + housekeeping run once per connect, after real data arrives
   setStatus('connecting');
   unsubShop = F.onSnapshot(F.doc(db, 'shops', shop), snap => {
     if (!live() || !snap.exists()) return;
@@ -172,7 +173,7 @@ function connect(shop) {
     updateMyName();
     if (!s.code && !snap.metadata.fromCache) makeCode(shop).catch(console.error); // teams made before invite codes
     renderCard();
-  }, err => { if (err.code === 'permission-denied') setStatus('error', 'You are not a member of this team anymore.'); });
+  }, err => { if (live() && err.code === 'permission-denied') { disconnect(); setStatus('error', 'This account is no longer in this team, or the database rules are not published. Sign out, or ask the team owner.'); } });
   unsubItems = F.onSnapshot(F.collection(db, 'shops', shop, 'items'), { includeMetadataChanges: true }, snap => {
     if (!live()) return;
     const m = snap.metadata;
@@ -187,6 +188,11 @@ function connect(shop) {
       // This device's Firebase cache was cleared: wait for the server instead of wiping the orders.
     } else if (snap.docChanges().length || !m.hasPendingWrites) {
       reconcile(server);
+    }
+    if (!tidied && !m.fromCache) {
+      tidied = true;
+      O.takeLocalArchive().forEach(o => window.syncArchive.put(o)); // archived before signing in: move it to the team
+      O.housekeep();
     }
     setStatus(m.hasPendingWrites ? 'saving' : m.fromCache ? 'offline' : 'synced');
   }, err => { console.error(err); setStatus('error', err.code === 'permission-denied' ? errMsg(err) : 'Sync stopped. Reopen the app to try again.'); });
@@ -215,6 +221,21 @@ async function makeCode(shop) {
   await F.updateDoc(F.doc(db, 'shops', shop), { code });
   return code;
 }
+
+// ---------- archive (read only when opened, to keep database reads low) ----------
+const archCol = () => fb.F.collection(fb.db, 'shops', SY.shop, 'archive');
+window.syncArchive = {
+  active: () => !!(fb && SY.shop && SY.user),
+  async list() { const r = await fb.F.getDocs(archCol()); const out = []; r.forEach(d => out.push(d.data().o)); return out; },
+  // not awaited: offline, Firestore keeps the write and sends it later
+  put(o) { fb.F.setDoc(fb.F.doc(archCol(), o.id), { o: plain(o), t: fb.F.serverTimestamp(), by: SY.user.uid }).catch(err => { console.error(err); O.toast('Could not save to the Archive: ' + errMsg(err)); }); },
+  async take(id) {
+    const ref = fb.F.doc(archCol(), id), d = await fb.F.getDoc(ref);
+    if (!d.exists()) return null;
+    fb.F.deleteDoc(ref).catch(console.error);
+    return d.data().o;
+  },
+};
 
 // Find the team this account belongs to (signing in on a new device), or make one.
 // An account in more than one team uses the one it joined over the one it made itself.
@@ -262,7 +283,7 @@ async function run(fn) {
   finally { SY.busy = false; renderCard(); }
 }
 
-async function act(a) {
+async function act(a, arg) {
   // Read the fields now: the card is redrawn (and emptied) while working.
   const val = id => document.getElementById(id)?.value || '';
   const email = val('syEmail').trim(), pass = val('syPass'), code = val('syCode'), name = val('syName').trim();
@@ -303,6 +324,38 @@ async function act(a) {
     connect(shop);
     O.toast('Joined! Loading the team\'s orders…');
   });
+  if (a === 'remove') return run(async () => {
+    const who = SY.names[arg] || 'this teammate';
+    const ok = await O.askConfirm('Remove from team?',
+      `<p style="margin:0 0 8px"><b>${O.esc(who)}</b> will lose access to the team's orders right away.</p>
+       <p style="margin:0">The invite code changes too, so the old code stops working. Send the new code to anyone still joining.</p>`, 'Remove');
+    if (!ok) return;
+    const { F, db } = fb, old = SY.code;
+    await F.updateDoc(F.doc(db, 'shops', SY.shop), { members: F.arrayRemove(arg), ['names.' + arg]: F.deleteField() });
+    await makeCode(SY.shop);
+    if (old) F.deleteDoc(F.doc(db, 'shopInvites', old)).catch(console.error);
+    O.toast(`${who} was removed. New invite code made.`);
+  });
+  if (a === 'newcode') return run(async () => {
+    const ok = await O.askConfirm('Make a new invite code?', '<p style="margin:0">The current code stops working. People already in the team stay in.</p>', 'New code');
+    if (!ok) return;
+    const { F, db } = fb, old = SY.code;
+    await makeCode(SY.shop);
+    if (old) F.deleteDoc(F.doc(db, 'shopInvites', old)).catch(console.error);
+    O.toast('New invite code made');
+  });
+  if (a === 'leave') return run(async () => {
+    const ok = await O.askConfirm('Leave this team?',
+      '<p style="margin:0 0 8px">You\'ll stop seeing the team\'s orders, and they\'ll be removed from this device. Your templates stay.</p><p style="margin:0">To come back, ask the owner for the invite code.</p>', 'Leave team');
+    if (!ok) return;
+    const { F, db } = fb, u = SY.user, left = SY.shop;
+    await F.updateDoc(F.doc(db, 'shops', left), { members: F.arrayRemove(u.uid), ['names.' + u.uid]: F.deleteField() });
+    disconnect();
+    localStorage.removeItem(SYNC_KEY); localStorage.removeItem(BASE_KEY);
+    O.apply([], O.get().templates); O.takeLocalArchive();
+    connect(await findOrCreateShop());
+    O.toast('You left the team');
+  });
   if (a === 'share') {
     const text = `Join our Ops Checklist team.\n1. Open ${APP_URL}\n2. Tap "Account & sync" and sign in with your own email\n3. Under "Join a team", enter this invite code: ${showCode(SY.code)}`;
     if (navigator.share) navigator.share({ text }).catch(() => {});
@@ -336,8 +389,10 @@ function card() {
   const status = SY.shop
     ? `<span class="sync ${{ synced: '', error: 'bad' }[SY.status] ?? 'busy'}" style="display:inline-flex">${esc(STATUS[SY.status] || '')}</span>${SY.msg ? '<br>' + esc(SY.msg) : ''}`
     : 'Connecting…';
-  const team = Object.entries(SY.names).map(([uid, n]) =>
-    `<li>${esc(n || 'Teammate')}${uid === SY.user.uid ? ' <span class="hint">(you)</span>' : ''}${uid === SY.owner ? ' <span class="hint">(owner)</span>' : ''}</li>`).join('');
+  const iOwn = SY.owner === SY.user.uid;
+  const team = Object.entries(SY.names).sort(([a], [b]) => (b === SY.owner) - (a === SY.owner)).map(([uid, n]) =>
+    `<li><span>${esc(n || 'Teammate')}${uid === SY.user.uid ? ' <span class="hint">(you)</span>' : ''}${uid === SY.owner ? ' <span class="hint">(owner)</span>' : ''}</span>
+      ${iOwn && uid !== SY.user.uid ? `<button class="ghost del" data-sync="remove" data-uid="${esc(uid)}" ${busy}>Remove</button>` : ''}</li>`).join('');
   return `
     <p style="margin:0 0 4px">Signed in as <b>${esc(SY.user.email)}</b></p>
     <p class="hint" style="margin-top:0">${status}</p>
@@ -351,13 +406,14 @@ function card() {
     <h4 class="acc-h">Invite a teammate</h4>
     <div class="acc-code">${SY.code ? showCode(SY.code) : '…'}</div>
     <p class="hint">Your teammate opens the app, signs in with their own email, and enters this code under "Join a team".</p>
-    <button data-sync="share" ${SY.code ? '' : 'disabled'}>Send invite</button>
+    <div class="acc-row"><button data-sync="share" ${SY.code ? '' : 'disabled'}>Send invite</button>${iOwn ? `<button class="ghost" data-sync="newcode" ${busy}>Make a new code</button>` : ''}</div>
     <h4 class="acc-h">Join a team</h4>
     <form class="acc-inline" id="syJoinForm">
       <input type="text" id="syCode" maxlength="9" autocapitalize="characters" autocomplete="off" placeholder="Invite code, e.g. ABCD-2345" aria-label="Invite code">
       <button ${busy}>Join</button>
     </form>` : ''}
-    <button class="ghost" data-sync="signout" ${busy} style="margin-top:14px">Sign out on this device</button>`;
+    ${SY.shop && !iOwn && SY.owner ? `<button class="ghost del" data-sync="leave" ${busy} style="margin-top:14px;display:block">Leave this team</button>` : ''}
+    <button class="ghost" data-sync="signout" ${busy} style="margin-top:${SY.shop && !iOwn ? '4' : '14'}px">Sign out on this device</button>`;
 }
 function renderCard() {
   const el = document.getElementById('accBody');
@@ -376,7 +432,7 @@ window.openAccount = () => {
 };
 document.getElementById('accBody').addEventListener('click', e => {
   const b = e.target.closest('[data-sync]');
-  if (b) act(b.dataset.sync);
+  if (b) act(b.dataset.sync, b.dataset.uid);
 });
 document.getElementById('accBody').addEventListener('submit', e => {
   e.preventDefault();

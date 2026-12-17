@@ -288,6 +288,13 @@
   .sync.busy::before { background: var(--accent); }
   .sync.bad { color: var(--danger); }
   .sync.bad::before { background: var(--danger); }
+  #dlgTrash, #dlgArchive { width: min(560px, 94vw); }
+  .bin-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+  .bin-row:first-child { border-top: none; }
+  .bin-row .name { font-weight: 600; }
+  .bin-row .meta { color: var(--muted); font-size: 12.5px; }
+  .bin-row .acts { display: flex; gap: 6px; }
+  .bin-empty { color: var(--muted); text-align: center; padding: 18px 0; margin: 0; }
   .acc-row { display: flex; gap: 8px; flex-wrap: wrap; }
   .acc-row button { flex: 1; padding: 10px; }
   #dlgAccount { width: min(460px, 94vw); }
@@ -295,7 +302,7 @@
   .acc-inline input { font-size: 16px; }
   .acc-h { font-family: var(--font-display); font-size: 14px; font-weight: 600; margin: 18px 0 6px; }
   .acc-team { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-  .acc-team li { padding: 7px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; }
+  .acc-team li { padding: 5px 6px 5px 10px; min-height: 36px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .acc-code { font-family: var(--font-display); font-size: 28px; font-weight: 700; letter-spacing: .12em; color: var(--accent); margin: 2px 0 4px; user-select: all; }
   #dlgAccount input[type=email], #dlgAccount input[type=password] { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; width: 100%; font-size: 16px; }
   #dlgAccount input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -366,6 +373,8 @@
     <div class="order-list" id="orderList"></div>
     <div class="side-foot">
       <button id="btnAccount" title="Sign in to keep your orders in your own online database">Account & sync</button>
+      <button id="btnArchive" title="Completed orders put away to keep the list short">Archive</button>
+      <button id="btnTrash" title="Deleted orders, kept for 30 days">Trash</button>
       <button id="btnTemplate">Templates</button>
       <button id="btnExportCsv" title="Download a CSV file that opens in Excel">Export to Excel</button>
       <button id="btnBackup" title="Download a backup file of all orders and templates">Back up</button>
@@ -432,6 +441,21 @@
   </div>
 </dialog>
 
+<dialog id="dlgTrash">
+  <div class="dlg-head"><h3>Trash</h3><p>Deleted orders stay here for 30 days, then they're removed for good.</p></div>
+  <div class="dlg-body" id="trashBody"></div>
+  <div class="dlg-foot"><button id="trashClose">Close</button></div>
+</dialog>
+
+<dialog id="dlgArchive">
+  <div class="dlg-head"><h3>Archive</h3><p>Completed orders are moved here 30 days after their last task was done, so the list stays fast. Restore one to see or edit it.</p></div>
+  <div class="dlg-body">
+    <input type="text" id="archSearch" placeholder="Search clients" aria-label="Search archived orders" style="margin-bottom:10px">
+    <div id="archBody"></div>
+  </div>
+  <div class="dlg-foot"><button id="archClose">Close</button></div>
+</dialog>
+
 <dialog id="dlgAccount">
   <div class="dlg-head"><h3>Account & sync</h3></div>
   <div class="dlg-body" id="accBody"></div>
@@ -496,7 +520,7 @@ let db = null, loaded = !ONLINE;
 function load() {
   let s = null;
   try { const raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); } catch (e) { console.error(e); }
-  if (!s) return { version: 2, sizesAdded: true, templates: [TSHIRT_TEMPLATE()], orders: [] };
+  if (!s) return { version: 2, sizesAdded: true, templates: [TSHIRT_TEMPLATE()], orders: [], archive: [] };
   if (s.version !== 2) {
     // migrate v1 (single template + clients) to v2
     const templates = [TSHIRT_TEMPLATE()];
@@ -513,6 +537,7 @@ function load() {
     s.sizesAdded = true;
   }
   s.orders.forEach(upgradeOrder);
+  if (!Array.isArray(s.archive)) s.archive = [];
   return s;
 }
 // older orders kept sizes as item.qty = [{label, n}]; now each item has variations, each with a color and its own sizes
@@ -540,8 +565,10 @@ window.ops = {
   apply(orders, templates) {
     orders.forEach(upgradeOrder);
     state.orders = orders; state.templates = templates;
-    sortState(); persistLocal(); fillDatalists(); scheduleRender();
+    sortState(); persistLocal(); fillDatalists(); scheduleRender(); renderTrash();
   },
+  housekeep: () => housekeep(),
+  takeLocalArchive() { const a = state.archive || []; state.archive = []; persistLocal(); return a; },
   toast: (...a) => toast(...a), esc: s => esc(s), askConfirm: (...a) => askConfirm(...a),
   setSync: (text, cls) => { if (!text) { $('#syncStatus').hidden = true; return; } setSync(text, cls); },
 };
@@ -723,6 +750,7 @@ function fillDatalists() {
 function visibleOrders() {
   const q = $('#search').value.trim().toLowerCase();
   return state.orders.filter(o => {
+    if (o.deletedAt) return false;
     if (q && !(o.client + ' ' + (o.desc || '')).toLowerCase().includes(q)) return false;
     const c = stats(o).complete;
     return filter === 'all' || (filter === 'done' ? c : !c);
@@ -801,6 +829,7 @@ function renderMain() {
         <button id="btnPrint" title="Print a job sheet for this order (Ctrl+P)">Print</button>
         <button id="btnEdit">Edit order</button>
         <button id="btnSaveTpl" title="Reuse this order's checklist for future orders">Save as template</button>
+        ${s.complete && !ONLINE ? '<button id="btnArchiveOrder" title="Put this completed order away in the Archive">Archive</button>' : ''}
         <button class="danger" id="btnDelOrder">Delete order</button>
       </div>
     </div>
@@ -846,7 +875,7 @@ function renderVariants(it) {
     </div>
   </div>`;
 }
-function render() { fillDatalists(); renderList(); renderMain(); }
+function render() { fillDatalists(); renderList(); renderMain(); if (typeof renderTrash === 'function' && !ONLINE) renderTrash(); }
 
 // ---- printable job sheet: built right before printing (Print button or Ctrl+P) ----
 function buildPrintSheet() {
@@ -922,14 +951,105 @@ function askText(title, label, value, okLabel) {
 async function deleteOrder(o) {
   if (!o) return;
   const s = stats(o), pcs = orderPcs(o);
-  const ok = await askConfirm('Delete this order?',
-    `<p style="margin:0 0 8px">You're about to delete the order for <b>${esc(o.client)}</b>${pcs ? ` (${pcs} pcs)` : ''}, with ${s.done} of ${s.total} tasks done.</p>
-     <p style="margin:0">This can't be undone unless you have a backup.</p>`, 'Delete order');
+  const ok = await askConfirm('Move this order to Trash?',
+    `<p style="margin:0 0 8px">The order for <b>${esc(o.client)}</b>${pcs ? ` (${pcs} pcs)` : ''}, with ${s.done} of ${s.total} tasks done, goes to Trash${window.SYNC?.shop ? ' for everyone on your team' : ''}.</p>
+     <p style="margin:0">You can restore it from Trash within 30 days.</p>`, 'Move to Trash');
   if (!ok) return;
-  state.orders = state.orders.filter(x => x !== o);
+  o.deletedAt = new Date().toISOString();
+  const by = window.SYNC?.myName; if (by) o.deletedBy = by;
   if (selectedId === o.id) selectedId = null;
-  save(); render(); toast('Order deleted');
+  save(); render(); toast('Moved to Trash');
 }
+
+// ---- Trash and Archive ----
+const DAY = 864e5, KEEP_DAYS = 30;
+const lastDone = o => o.items.reduce((m, it) => it.doneAt && it.doneAt > m ? it.doneAt : m, '');
+const isOwnerOrSolo = () => !window.SYNC?.shop || window.SYNC.owner === window.SYNC.user?.uid;
+// Archive lives in the team database when signed in (only read when opened, to keep reads low), else in this browser.
+const archiveStore = {
+  synced: () => !!window.syncArchive?.active(),
+  async list() { return this.synced() ? window.syncArchive.list() : (state.archive || []).slice(); },
+  put(o) { if (this.synced()) window.syncArchive.put(o); else (state.archive ||= []).push(o); },
+  async take(id) {
+    if (this.synced()) return window.syncArchive.take(id);
+    const i = (state.archive || []).findIndex(o => o.id === id);
+    return i < 0 ? null : state.archive.splice(i, 1)[0];
+  },
+};
+function archiveOrder(o) {
+  const copy = clone(o); copy.archivedAt = new Date().toISOString();
+  archiveStore.put(copy);
+  state.orders = state.orders.filter(x => x.id !== o.id);
+  if (selectedId === o.id) selectedId = null;
+}
+// Runs when the app opens (after the first sync when signed in): empty old Trash, archive old completed orders.
+function housekeep() {
+  if (ONLINE) return;
+  const now = Date.now(), cutoff = new Date(now - KEEP_DAYS * DAY).toISOString();
+  const before = state.orders.length;
+  state.orders = state.orders.filter(o => !(o.deletedAt && o.deletedAt < cutoff));
+  let archived = 0;
+  state.orders.filter(o => !o.deletedAt && stats(o).complete && lastDone(o) && lastDone(o) < cutoff).forEach(o => { archiveOrder(o); archived++; });
+  if (state.orders.length !== before || archived) { save(); render(); }
+}
+function renderTrash() {
+  const bin = state.orders.filter(o => o.deletedAt).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+  const canPurge = isOwnerOrSolo();
+  $('#trashBody').innerHTML = bin.length ? bin.map(o => {
+    const left = Math.max(0, KEEP_DAYS - Math.floor((Date.now() - new Date(o.deletedAt)) / DAY));
+    return `<div class="bin-row"><div><div class="name">${esc(o.client)}</div>
+      <div class="meta">Deleted ${fmtShort(o.deletedAt)}${o.deletedBy ? ` by ${esc(o.deletedBy)}` : ''}. Removed for good in ${left} day${left === 1 ? '' : 's'}.</div></div>
+      <div class="acts"><button data-restore="${o.id}">Restore</button>${canPurge ? `<button class="danger" data-purge="${o.id}">Delete forever</button>` : ''}</div></div>`;
+  }).join('') : '<p class="bin-empty">Trash is empty.</p>';
+  $('#btnTrash').textContent = bin.length ? `Trash (${bin.length})` : 'Trash';
+}
+$('#btnTrash').addEventListener('click', () => { renderTrash(); $('#dlgTrash').showModal(); });
+$('#trashClose').addEventListener('click', () => $('#dlgTrash').close());
+$('#trashBody').addEventListener('click', async e => {
+  const r = e.target.closest('[data-restore]'), p = e.target.closest('[data-purge]');
+  if (r) {
+    const o = state.orders.find(x => x.id === r.dataset.restore); if (!o) return;
+    delete o.deletedAt; delete o.deletedBy; save(); render(); renderTrash(); toast('Order restored');
+  }
+  if (p) {
+    const o = state.orders.find(x => x.id === p.dataset.purge); if (!o) return;
+    const ok = await askConfirm('Delete forever?', `<p style="margin:0">The order for <b>${esc(o.client)}</b> will be removed${window.SYNC?.shop ? ' for everyone on your team' : ''}. This can't be undone.</p>`, 'Delete forever');
+    if (!ok) return;
+    state.orders = state.orders.filter(x => x.id !== o.id); save(); render(); renderTrash(); toast('Deleted for good');
+  }
+});
+let archCache = [];
+function renderArchive() {
+  const q = $('#archSearch').value.trim().toLowerCase();
+  const list = archCache.filter(o => !q || o.client.toLowerCase().includes(q)).sort((a, b) => String(b.archivedAt).localeCompare(String(a.archivedAt)));
+  $('#archBody').innerHTML = list.length ? list.map(o => {
+    const pcs = orderPcs(o);
+    return `<div class="bin-row"><div><div class="name">${esc(o.client)}</div>
+      <div class="meta">${lastDone(o) ? `Completed ${fmtDate(lastDone(o).slice(0, 10))}` : ''}${pcs ? `, ${pcs} pcs` : ''}</div></div>
+      <div class="acts"><button data-unarchive="${o.id}">Restore</button></div></div>`;
+  }).join('') : `<p class="bin-empty">${archCache.length ? 'No archived orders match your search.' : 'Nothing archived yet.'}</p>`;
+}
+$('#btnArchive').hidden = ONLINE;
+$('#btnArchive').addEventListener('click', async () => {
+  $('#archSearch').value = ''; $('#archBody').innerHTML = '<p class="bin-empty">Loading…</p>';
+  $('#dlgArchive').showModal();
+  try { archCache = await archiveStore.list(); renderArchive(); }
+  catch (err) { console.error(err); $('#archBody').innerHTML = '<p class="bin-empty">Could not load the archive. Check your internet.</p>'; }
+});
+$('#archSearch').addEventListener('input', renderArchive);
+$('#archClose').addEventListener('click', () => $('#dlgArchive').close());
+$('#archBody').addEventListener('click', async e => {
+  const b = e.target.closest('[data-unarchive]'); if (!b) return;
+  b.disabled = true;
+  try {
+    const o = await archiveStore.take(b.dataset.unarchive);
+    if (!o) throw new Error('gone');
+    delete o.archivedAt; upgradeOrder(o);
+    state.orders = state.orders.filter(x => x.id !== o.id); state.orders.push(o); sortState();
+    archCache = archCache.filter(x => x.id !== o.id);
+    selectedId = o.id; save(); render(); renderArchive(); toast('Order restored from Archive');
+  } catch (err) { console.error(err); b.disabled = false; toast('Could not restore. Check your internet.'); }
+});
 
 // ---- sidebar ----
 $('#orderList').addEventListener('click', e => {
@@ -1038,6 +1158,7 @@ $('#main').addEventListener('click', e => {
     return;
   }
   if (id === 'btnDelOrder') return deleteOrder(o);
+  if (id === 'btnArchiveOrder') { archiveOrder(o); save(); render(); return toast('Moved to Archive. Open it from Archive in the sidebar.'); }
   if (id === 'btnPrint') return printOrder();
   const row = e.target.closest('.item'); if (!row) return;
   const items = o.items, idx = items.findIndex(i => i.id === row.dataset.id), it = items[idx];
@@ -1275,18 +1396,22 @@ ${css}
 $('#btnExportCsv').addEventListener('click', async () => {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = [['Client', 'Order notes', 'Order due', 'Main task', 'Sub-task', 'Quantity', 'Status', 'Done at', 'Done by', 'Task due', 'Notes']];
-  state.orders.forEach(o => {
+  let archived = [];
+  if (!ONLINE) try { archived = await archiveStore.list(); } catch (e) { toast('Archive not included: could not load it'); }
+  [...state.orders.filter(o => !o.deletedAt), ...archived].forEach(o => {
     let parent = '';
     o.items.forEach((it, i) => {
       if (it.level === 0) parent = it.title;
       if (isGroup(o.items, i)) return;
-      rows.push([o.client, o.desc, o.due, it.level ? parent : it.title, it.level ? it.title : '', qtyText(it), it.done ? 'Done' : 'Pending', it.doneAt ? fmt(it.doneAt) : '', it.doneBy || '', it.due, it.note]);
+      rows.push([o.client, o.desc, o.due, it.level ? parent : it.title, it.level ? it.title : '', qtyText(it), it.done ? (o.archivedAt ? 'Done (archived)' : 'Done') : 'Pending', it.doneAt ? fmt(it.doneAt) : '', it.doneBy || '', it.due, it.note]);
     });
   });
   if (await download(`ops-checklist-${today()}.csv`, '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n'), 'text/csv')) toast('Exported');
 });
 $('#btnBackup').addEventListener('click', async () => {
-  if (await download(`ops-checklist-backup-${today()}.json`, JSON.stringify(state, null, 2), 'application/json')) toast('Backup saved');
+  let archive = [];
+  if (!ONLINE) try { archive = await archiveStore.list(); } catch (e) { return toast('Could not load the archive for the backup. Check your internet.'); }
+  if (await download(`ops-checklist-backup-${today()}.json`, JSON.stringify({ ...state, archive }, null, 2), 'application/json')) toast('Backup saved');
 });
 $('#btnRestore').addEventListener('click', () => $('#fileRestore').click());
 $('#fileRestore').addEventListener('change', async e => {
@@ -1300,13 +1425,14 @@ $('#fileRestore').addEventListener('change', async e => {
        <p style="margin:0">They replace everything here now${state.orders.length ? `, including the ${state.orders.length} order${state.orders.length === 1 ? '' : 's'} currently saved` : ''}.</p>`, 'Restore backup');
     if (!ok) return;
     data.orders.forEach(upgradeOrder);
-    state = { version: 2, sizesAdded: true, templates: data.templates, orders: data.orders };
+    state = { version: 2, sizesAdded: true, templates: data.templates, orders: data.orders, archive: [] };
+    if (Array.isArray(data.archive) && !ONLINE) data.archive.forEach(o => { upgradeOrder(o); archiveStore.put(o); });
     sortState(); selectedId = null; save(); render(); toast('Backup restored');
   } catch (err) { toast("Couldn't restore: " + err.message); }
   e.target.value = '';
 });
 
-if (ONLINE) startOnline(); else render();
+if (ONLINE) startOnline(); else { render(); renderTrash(); if (!localStorage.getItem('opsChecklist.sync')) housekeep(); }
 
 // Hosted version (GitHub Pages): sign-in and sync through Firebase, installable, works offline.
 const HOSTED = !ONLINE && /^https?:$/.test(location.protocol);
