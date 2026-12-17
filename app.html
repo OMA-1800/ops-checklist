@@ -556,14 +556,14 @@
   @page { size: A4; margin: 14mm 12mm; }
   @media print {
     html, body { background: #fff !important; color: #000 !important; height: auto; }
-    .app, dialog, .toast { display: none !important; }
+    .app, dialog, .toast, .tabbar { display: none !important; }
     #printSheet { display: block; font-family: var(--font); color: #000; font-size: 11pt; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
   .ps-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 3px solid #000; padding-bottom: 8px; }
   .ps-head h1 { margin: 0; font-family: var(--font-display); font-size: 24pt; line-height: 1.05; }
   .ps-head .kind { font-family: var(--font-display); font-size: 10pt; letter-spacing: .08em; }
   .ps-head .right { text-align: right; font-size: 9.5pt; }
-  .ps-meta { display: grid; grid-template-columns: repeat(4, 1fr); border: 1.5px solid #000; border-top: none; margin-bottom: 14px; }
+  .ps-meta { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1.5px solid #000; border-top: none; margin-bottom: 14px; }
   .ps-meta div { padding: 5px 8px; border-left: 1px solid #000; }
   .ps-meta div:first-child { border-left: none; }
   .ps-meta small { display: block; font-size: 8pt; color: #444; }
@@ -589,7 +589,8 @@
   .ps-mock { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px; break-inside: avoid; }
   .ps-mock.n1 { grid-template-columns: 1fr; }
   .ps-mock img { width: 100%; max-height: 95mm; object-fit: contain; border: 1px solid #000; background: #fff; }
-  .ps-mock.n1 img { max-height: 120mm; }
+  .ps-mock.n1 img { max-height: 165mm; }
+  .ps-nopic { border: 1.5px dashed #000; padding: 18px; text-align: center; margin-bottom: 14px; font-size: 10pt; }
   .ps-sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 26px; font-size: 9pt; break-inside: avoid; }
   .ps-sign div { border-top: 1px solid #000; padding-top: 3px; }
 </style>
@@ -1707,36 +1708,20 @@ function buildPrintSheet() {
   const o = order();
   if (o && printKind === 'receipt') return buildReceipt(o);
   if (!o) { $('#printSheet').innerHTML = '<p>Select an order in Ops Checklist, then print again.</p>'; return; }
-  const s = stats(o), items = o.items, pcs = orderPcs(o);
-  const tables = qtyTables(o);
-  const rows = items.map((it, i) => {
-    const group = isGroup(items, i);
-    const done = group ? childrenOf(items, i).every(k => k.done) : it.done;
-    const right = [it.assignee && !it.done ? `For ${esc(it.assignee)}` : '', it.done && !group ? `Done ${fmtShort(it.doneAt)}${it.doneBy ? ` by ${esc(it.doneBy)}` : ''}` : '', it.due ? `Due ${fmtDate(it.due)}` : ''].filter(Boolean).join('<br>');
-    return `<div class="ps-row ${it.level ? 'sub' : ''} ${group ? 'group' : ''}">
-      <span class="ps-box">${done ? '✓' : ''}</span>
-      <div><div class="ps-t">${esc(it.title)}</div>${it.note ? `<div class="ps-n">Note: ${esc(it.note)}</div>` : ''}${[...new Set((it.files || []).map(f => f.link).filter(Boolean))].map(l => `<div class="ps-n">File: ${esc(l)}</div>`).join('')}</div>
-      <div class="ps-r">${right}</div></div>`;
-  }).join('');
+  const pcs = orderPcs(o), ims = mockPics(o).map(f => fileStore.mem.get(f.id)).filter(Boolean);
+  // for the people at the heat press: who, when, the mock-up and the sizes. Nothing else.
   $('#printSheet').innerHTML = `
     <div class="ps-head">
       <div><div class="kind">JOB SHEET${o.no ? ` ${jo(o)}` : ''}</div><h1>${esc(o.client)}</h1></div>
-      <div class="right">Printed ${fmt(new Date().toISOString())}<br>Created ${fmt(o.created)}</div>
+      <div class="right">Printed ${fmt(new Date().toISOString())}</div>
     </div>
     <div class="ps-meta">
       <div><small>Due date</small><b>${o.due ? fmtDate(o.due) : '—'}</b></div>
-      <div><small>Template</small><b>${esc(o.templateName) || 'Custom'}</b></div>
       <div><small>Total pieces</small><b>${hasQty(o) ? pcs : '—'}</b></div>
-      <div><small>Progress</small><b>${s.done} of ${s.total} tasks</b></div>
     </div>
-    ${(() => { const ims = mockPics(o).map(f => fileStore.mem.get(f.id)).filter(Boolean);
-      return ims.length ? `<div class="ps-h2">Mock-up</div><div class="ps-mock n${ims.length}">${ims.map(d => `<img src="${d}" alt="Mock-up">`).join('')}</div>` : ''; })()}
-    ${o.desc ? `<div class="ps-notes"><b>Order notes:</b> ${esc(o.desc)}</div>` : ''}
-    ${o.addr ? `<div class="ps-notes"><b>Deliver to:</b> ${esc(o.addr)}${o.track ? ` (${esc(o.track)})` : ''}</div>` : ''}
-    ${tables}
-    <div class="ps-h2">Checklist</div>
-    <div class="ps-list">${rows || '<div class="ps-row"><span></span><div>No tasks</div><span></span></div>'}</div>
-    <div class="ps-sign"><div>Prepared by</div><div>Checked by</div><div>Date released</div></div>`;
+    ${ims.length ? `<div class="ps-mock n${ims.length}">${ims.map(d => `<img src="${d}" alt="Mock-up">`).join('')}</div>`
+      : '<div class="ps-nopic">No mock-up picture yet. Add one on the MOCK UP task with + Picture.</div>'}
+    ${qtyTables(o) || '<div class="ps-notes">No sizes entered yet.</div>'}`;
 }
 window.addEventListener('beforeprint', buildPrintSheet);
 
@@ -2335,7 +2320,7 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=17').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=18').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
