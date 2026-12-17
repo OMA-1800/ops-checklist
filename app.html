@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#C8175D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -144,6 +144,8 @@
   .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   .pane main { flex: 1; }
   .mbar { display: none; }
+  #btnBack[hidden] { display: none; }
+  #btnBack[hidden] + #mbarTitle { color: var(--text); font-family: var(--font-display); font-size: 16px; padding-left: 6px; }
   main { overflow-y: auto; min-height: 0; }
   .views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .views button { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; padding: 8px 11px; }
@@ -363,6 +365,37 @@
   #dlgAccount input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .loading { max-width: 420px; margin: 20vh auto 0; text-align: center; color: var(--muted); }
 
+
+  /* ---- phone extras: bottom tab bar, short task rows, size grid ---- */
+  .tabbar { display: none; }
+  .item .more { display: none; }
+  @media (max-width: 760px) {
+    :root { --tabbar-h: calc(58px + env(safe-area-inset-bottom)); }
+    body { padding-bottom: var(--tabbar-h); }
+    .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+      height: var(--tabbar-h); padding-bottom: env(safe-area-inset-bottom);
+      background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); }
+    .tabbar button { position: relative; border: none; background: none; border-radius: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 0 4px; color: var(--muted); font-size: 11px; font-weight: 600; }
+    .tabbar button svg { width: 23px; height: 23px; }
+    .tabbar button.on { color: var(--accent); }
+    .tabbar .tab-new svg { width: 30px; height: 30px; padding: 4px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); }
+    .tabbar .tab-new { color: var(--text); }
+    .tabbar .badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff; font-style: normal; font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; }
+    .tabbar .badge.mute { background: var(--tag); color: var(--tag-ink); }
+    .tabbar .badge:empty { display: none; }
+    #views, #btnAddOrder { display: none; }
+    aside { height: calc(100vh - var(--tabbar-h)); height: calc(100dvh - var(--tabbar-h)); }
+    .pane { min-height: calc(100dvh - var(--tabbar-h)); }
+    .toast { bottom: calc(var(--tabbar-h) + 12px); }
+    /* #1 a task shows only what's filled in; "Due, For, note" opens the rest */
+    .item:not(.open) .empty { display: none; }
+    .item .more { display: inline-flex; border: none; background: none; padding: 4px 0; color: var(--accent); font-size: 12.5px; font-weight: 600; }
+    .item .meta:not(:has(> :not(.empty))) { margin-top: 0; }
+    /* #2 every size visible at once: three to a row */
+    .sizes { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; overflow: visible; }
+    .size input { padding: 8px 7px; }
+  }
+
   /* ---------- printable job sheet (always black on white, whatever the theme) ---------- */
   #printSheet { display: none; }
   @page { size: A4; margin: 14mm 12mm; }
@@ -545,6 +578,12 @@
   </div>
 </dialog>
 
+<nav class="tabbar" id="tabbar" aria-label="Main">
+  <button data-tab="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Orders</span></button>
+  <button data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Today</span><i class="badge" id="tabBadgeToday"></i></button>
+  <button data-tab="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span>My tasks</span><i class="badge mute" id="tabBadgeMine"></i></button>
+  <button data-tab="new" class="tab-new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New order</span></button>
+</nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="printSheet"></div>
 <datalist id="dlVariants"></datalist>
@@ -581,6 +620,7 @@ let selectedId = null;
 let filter = 'active';
 let view = 'today'; // what the main pane shows when no order is open: 'today' or 'mine'
 let mineWho = '';
+const openItems = new Set(); // tasks whose empty Due / For / note fields are shown on phones
 
 function load() {
   let s = null;
@@ -714,9 +754,9 @@ function fillDatalists() {
 const isPhone = () => matchMedia('(max-width: 760px)').matches;
 function showMain() {
   if (isPhone() && !$('.app').classList.contains('on-main')) { $('.app').classList.add('on-main'); history.pushState({ ops: 'main' }, ''); }
-  window.scrollTo(0, 0); $('#main').scrollTop = 0;
+  window.scrollTo(0, 0); $('#main').scrollTop = 0; renderTabbar();
 }
-function hideMain() { $('.app').classList.remove('on-main'); }
+function hideMain() { $('.app').classList.remove('on-main'); renderTabbar(); }
 $('#btnBack').addEventListener('click', () => history.state?.ops === 'main' ? history.back() : hideMain());
 addEventListener('popstate', hideMain);
 function openOrder(id, itemId) {
@@ -724,6 +764,20 @@ function openOrder(id, itemId) {
   if (itemId) { const el = document.querySelector(`.item[data-id="${itemId}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } }
 }
 function openView(v) { view = v; selectedId = null; render(); showMain(); }
+$('#tabbar').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  const tab = b.dataset.tab;
+  if (tab === 'new') return $('#btnAddOrder').click();
+  if (tab === 'orders') { selectedId = null; renderList(); return history.state?.ops === 'main' ? history.back() : hideMain(); }
+  openView(tab);
+});
+function renderTabbar() {
+  const onMain = $('.app').classList.contains('on-main'), cur = !onMain || order() ? 'orders' : view;
+  [...$('#tabbar').children].forEach(b => b.classList.toggle('on', b.dataset.tab === cur));
+  const c = counts();
+  $('#tabBadgeToday').textContent = c.late || '';
+  $('#tabBadgeMine').textContent = c.mine || '';
+}
 $('#views').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) openView(b.dataset.view); });
 
 // ---- Today and My tasks ----
@@ -757,6 +811,7 @@ function renderViewsNav() {
   $('#cntToday').classList.toggle('hot', c.late > 0);
   $('#cntMine').textContent = c.mine || '';
   [...$('#views').children].forEach(b => b.classList.toggle('on', noOrder && b.dataset.view === (view === 'mine' ? 'mine' : 'today')));
+  renderTabbar();
 }
 const whenLabel = d => { const t = today(); return d < t ? `Overdue, ${fmtDate(d).replace(/, \d{4}$/, '')}` : d === t ? 'Today' : new Date(d + 'T00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
 function dueEntries() {
@@ -859,13 +914,14 @@ function renderList() {
       ${pcs || o.due ? `<div class="meta">${pcs ? `<span>${pcs} pcs</span>` : ''}${o.due ? `<span class="${late ? 'late' : ''}">${late ? 'Overdue' : 'Due'} ${fmtDate(o.due)}</span>` : ''}</div>` : ''}
       <div class="bar ${s.complete ? 'full' : ''}"><div style="width:${s.pct}%"></div></div>
     </div>`;
-  }).join('') + '' : `<p class="list-empty">${state.orders.length ? (filter === 'done' ? 'No completed orders yet.' : filter === 'active' ? 'Nothing in progress. Every order is done.' : 'No orders match your search.') : 'No orders yet. Click "+ New order" to add your first one.'}</p>`;
+  }).join('') + '' : `<p class="list-empty">${state.orders.length ? (filter === 'done' ? 'No completed orders yet.' : filter === 'active' ? 'Nothing in progress. Every order is done.' : 'No orders match your search.') : 'No orders yet. Use "New order" to add your first one.'}</p>`;
   renderViewsNav();
 }
 
 function renderMain() {
   const o = order();
   $('#mbarTitle').textContent = o ? o.client : view === 'mine' ? 'My tasks' : 'Today';
+  $('#btnBack').hidden = !o; // Today and My tasks are reached from the tab bar
   if (!o) return view === 'mine' ? renderMine() : renderToday();
   const s = stats(o), t = today(), items = o.items;
   const rows = items.map((it, i) => {
@@ -877,19 +933,20 @@ function renderMain() {
       extra = `<span>${kd} of ${kids.length} sub-tasks</span>`;
     }
     const late = !done && it.due && it.due < t;
-    return `<div class="item ${done ? 'done' : ''} ${it.level ? 'sub' : ''} ${group ? 'group' : ''}" data-id="${it.id}">
+    return `<div class="item ${done ? 'done' : ''} ${it.level ? 'sub' : ''} ${group ? 'group' : ''} ${openItems.has(it.id) ? 'open' : ''}" data-id="${it.id}">
       <input type="checkbox" class="check" data-act="toggle" aria-label="${esc(it.title)}" ${done ? 'checked' : ''} ${group ? 'disabled title="Checks itself when every sub-task is done"' : ''}>
       <div>
         <div class="title">${esc(it.title)}</div>
         <div class="meta">
           ${extra}
           ${!group && it.done ? `<span class="doneat">Done ${fmtShort(it.doneAt)}${it.doneBy ? ` by ${esc(it.doneBy)}` : ''}</span>` : ''}
-          <label>Due <input type="date" data-act="due" value="${esc(it.due)}"></label>
-          ${group ? '' : `<label>For <input type="text" class="who" list="dlPeople" data-act="who" value="${esc(it.assignee || '')}" placeholder="Anyone" autocomplete="off"></label>`}
+          <label class="${it.due ? '' : 'empty'}">Due <input type="date" data-act="due" value="${esc(it.due)}"></label>
+          ${group ? '' : `<label class="${it.assignee ? '' : 'empty'}">For <input type="text" class="who" list="dlPeople" data-act="who" value="${esc(it.assignee || '')}" placeholder="Anyone" autocomplete="off"></label>`}
           ${late ? '<span class="late">Overdue</span>' : ''}
         </div>
         ${it.sizeLabels?.length ? renderVariants(it) : ''}
-        <textarea class="note" data-act="note" rows="1" placeholder="Add a note">${esc(it.note)}</textarea>
+        <textarea class="note ${it.note ? '' : 'empty'}" data-act="note" rows="1" placeholder="Add a note">${esc(it.note)}</textarea>
+        ${!it.due || !it.note || (!group && !it.assignee) ? `<button class="more" data-act="more">${openItems.has(it.id) ? 'Hide' : `+ ${[!it.due && 'Due', !group && !it.assignee && 'For', !it.note && 'note'].filter(Boolean).join(', ')}`}</button>` : ''}
       </div>
       <div class="tools">
         <button class="ghost" data-act="up" title="Move up" aria-label="Move up">↑</button>
@@ -1249,6 +1306,11 @@ $('#main').addEventListener('click', e => {
   const items = o.items, idx = items.findIndex(i => i.id === row.dataset.id), it = items[idx];
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'toggle') { setDone(it, e.target.checked); save(); render(); }
+  if (act === 'more') {
+    const open = !openItems.has(it.id);
+    if (open) openItems.add(it.id); else openItems.delete(it.id);
+    renderMain();
+  }
   if (act === 'del') {
     const kids = it.level === 0 ? childrenOf(items, idx) : [];
     askConfirm('Delete this task?', `<p style="margin:0"><b>${esc(it.title)}</b>${kids.length ? ` and its ${kids.length} sub-task${kids.length === 1 ? '' : 's'}` : ''} will be removed from this order.</p>`, 'Delete task')
@@ -1498,7 +1560,7 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (HOSTED) {
-  import('./sync.js?v=5').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=6').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
