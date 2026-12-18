@@ -287,7 +287,7 @@ window.syncPay = (orderId, p) => {
 function connect(shop) {
   const { F, db } = fb;
   disconnect();
-  SY.shop = shop; SY.code = null; SY.names = {}; SY.owner = null; SY.admins = []; SY.boss = null; SY.title = '';
+  SY.shop = shop; SY.code = null; SY.names = {}; SY.owner = null; SY.admins = []; SY.boss = null; SY.title = ''; SY.ann = null;
   srv = { items: null, money: null, pay: null };
   localStorage.setItem(SYNC_KEY, JSON.stringify({ shop, uid: SY.user.uid }));
   base = loadBase(shop);
@@ -298,7 +298,7 @@ function connect(shop) {
   unsubShop = F.onSnapshot(F.doc(db, 'shops', shop), snap => {
     if (!live() || !snap.exists()) return;
     const s = snap.data();
-    SY.names = s.names || {}; SY.owner = s.owner; SY.code = s.code || null; SY.admins = s.admins || []; SY.title = s.title || '';
+    SY.names = s.names || {}; SY.owner = s.owner; SY.code = s.code || null; SY.admins = s.admins || []; SY.title = s.title || ''; SY.ann = s.ann || null;
     const me = SY.teams.find(t => t.id === shop); if (me) { me.title = SY.title; me.n = (s.members || []).length; }
     if (SY.justJoined) { SY.justJoined = false; O.welcome?.(SY.title); }
     updateMyName();
@@ -444,12 +444,37 @@ async function dropPushSub(endpoint) {
   if (cur.exists()) await F.setDoc(ref, { ...cur.data(), subs: (cur.data().subs || []).filter(s => s.endpoint !== endpoint) });
 }
 async function refreshPush() { // on opening: is this phone subscribed? keep its address saved for this team
-  if (!PUSH_URL || pushState() === 'ios' || pushState() === 'unsupported' || Notification.permission !== 'granted') { SY.pushOn = false; return; }
-  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
-  SY.pushOn = !!sub;
-  if (sub) await savePushSub(sub, true);
+  if (!PUSH_URL || pushState() === 'unsupported') { SY.pushOn = false; return; }
+  if (pushState() !== 'ios' && Notification.permission === 'granted') {
+    const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+    SY.pushOn = !!sub;
+    if (sub) await savePushSub(sub, true);
+  } else SY.pushOn = false;
   renderCard(); O.refresh();
+  askPushSoon();
 }
+// Right after joining, and on opening while notifications are off: ask to turn them on (at most once a day unless just joined).
+const PUSH_ASKED = 'opsChecklist.pushAsked';
+let pushAskTimer = 0;
+function askPushSoon(force) {
+  const st = pushState();
+  if (!PUSH_URL || !SY.shop || (st !== 'ask' && st !== 'ios')) return;
+  if (!force && Date.now() - (+localStorage.getItem(PUSH_ASKED) || 0) < 864e5) return;
+  clearTimeout(pushAskTimer);
+  let tries = 0;
+  const go = async () => { // wait until no other window (welcome, name, banners) is open
+    if (document.querySelector('dialog[open]') || document.querySelector('#mission.show')) { if (++tries < 30) pushAskTimer = setTimeout(go, 2000); return; }
+    if (pushState() !== st || SY.pushOn) return;
+    localStorage.setItem(PUSH_ASKED, String(Date.now()));
+    if (st === 'ios') {
+      await O.askConfirm('Get notified about new missions', '<p style="margin:0 0 8px">On iPhone, notifications work only when the app is on your Home Screen:</p><ol style="margin:0;padding-left:20px"><li>Tap <b>Share</b> (the square with an arrow)</li><li>Tap <b>Add to Home Screen</b></li><li>Open the app from your Home Screen and tap <b>Turn on</b></li></ol>', 'Got it');
+      return;
+    }
+    if (await O.askConfirm('Turn on notifications?', "<p style=\"margin:0\">Get a notification when you get a new mission or a comment on your order, and each morning about what's due, even when the app is closed.</p>", 'Turn on')) act('pushon');
+  };
+  pushAskTimer = setTimeout(go, force ? 1500 : 3000);
+}
+window.syncAskPush = askPushSoon;
 async function pushCall(path, body) {
   const token = await fb.auth.currentUser.getIdToken();
   const r = await fetch(PUSH_URL + path, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -461,6 +486,23 @@ window.syncNotify = ids => {
   if (!PUSH_URL || !SY.shop || !SY.user || !fb || !ids?.length) return;
   const shop = SY.shop;
   lastCommit.then(() => pushCall('/notify', { shop, ids: ids.slice(0, 20) })).catch(e => console.warn('notify', e.message));
+};
+window.syncNotifyComment = (order, cid, all) => {
+  if (!PUSH_URL || !SY.shop || !SY.user || !fb || !order || !cid) return;
+  const shop = SY.shop;
+  lastCommit.then(() => pushCall('/comment', { shop, order, cid, all: !!all })).catch(e => console.warn('comment notify', e.message));
+};
+// "Message the team" (owners): kept on the team record for a day (only the team's creator may write it there), and sent to every phone.
+window.syncAnnounce = async text => {
+  if (!SY.shop || !SY.user || !SY.boss || !text) return;
+  const shop = SY.shop, ann = { text: text.slice(0, 300), by: SY.myName || defaultName(SY.user), at: new Date().toISOString() };
+  try {
+    if (SY.owner === SY.user.uid) await fb.F.updateDoc(fb.F.doc(fb.db, 'shops', shop), { ann });
+    else { SY.ann = ann; O.refresh(); }
+    if (!PUSH_URL) return O.toast('Message posted');
+    const r = await pushCall('/announce', { shop, text: ann.text });
+    O.toast(r?.people ? `Message sent to ${r.people} ${r.people === 1 ? 'person' : 'people'}` : 'Message posted. Nobody in the team has notifications on yet.');
+  } catch (e) { console.warn('announce', e); O.toast('Could not send the message. Check your internet and try again.'); }
 };
 window.syncPushOn = () => act('pushon');
 window.syncPushState = () => SY.shop && PUSH_URL && SY.user ? pushState() : '';
@@ -581,6 +623,7 @@ async function act(a, arg) {
       canLeaveTeam();
       O.toast(title ? `Joining ${title}…` : 'Joining the team…');
       await F.updateDoc(F.doc(db, 'shops', shop), { members: F.arrayUnion(u.uid), ['names.' + u.uid]: SY.myName || defaultName(u) });
+      localStorage.removeItem(PUSH_ASKED); // just joined: ask about notifications right away
       switchTo(shop); loadTeams().catch(console.error);
       if (title) O.welcome?.(title); else SY.justJoined = true;
       return;
@@ -592,6 +635,7 @@ async function act(a, arg) {
     }
     O.toast(title ? `Joining ${title}…` : 'Joining the team…'); // the next step waits for the server: show that something is happening
     await F.updateDoc(F.doc(db, 'shops', shop), { members: F.arrayUnion(u.uid), ['names.' + u.uid]: SY.myName || defaultName(u) });
+    localStorage.removeItem(PUSH_ASKED); // just joined: ask about notifications right away
     connect(shop); loadTeams().catch(console.error);
     if (title) O.welcome?.(title); else SY.justJoined = true; // no name in the code: welcome when the team record arrives
   });

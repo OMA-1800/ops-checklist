@@ -402,6 +402,9 @@
   .cmt-add { display: flex; gap: 8px; align-items: flex-end; margin-top: 4px; }
   .cmt-add textarea { flex: 1; resize: vertical; min-height: 44px; font: inherit; font-size: 16px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
   .cmt-add textarea:focus { outline: none; border-color: var(--accent); }
+  .cmt-add { flex-wrap: wrap; }
+  .cmt-all { flex-basis: 100%; display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .cmt-all input { width: 16px; height: 16px; margin: 0; }
   .cmt-new { font-size: 11.5px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 999px; padding: 1px 8px; margin-right: 6px; }
   .drow .dx { border: none; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 0 2px 0 8px; cursor: pointer; }
   .drow .dx:hover { color: var(--danger); }
@@ -699,6 +702,12 @@
   .acc-h { font-family: var(--font-display); font-size: 14px; font-weight: 600; margin: 18px 0 6px; }
   .acc-team { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
   .acc-teams li.here { border-color: var(--accent); }
+  .ann { display: grid; gap: 8px; margin: 4px 0 14px; }
+  .ann-msg { padding: 12px 14px; border: 1px solid var(--accent); border-radius: 12px; background: var(--panel-2); }
+  .ann-h { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+  .ann-h span { color: var(--muted); }
+  .ann-msg p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ann-btn { justify-self: start; }
   .push-nudge { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 14px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 12px; background: var(--panel-2); }
   .push-nudge > svg { flex: none; width: 24px; height: 24px; color: var(--accent); }
   .push-nudge > div:nth-child(2) { flex: 1 1 200px; display: grid; gap: 2px; font-size: 14px; }
@@ -1345,6 +1354,18 @@ const objList = d => { // a mission's objectives, each with its own optional tic
 const objCount = d => { const ls = objLines(d.obj); if (ls.length < 2 || d.done) return ''; const ok = new Set(d.objDone || []); return `<span class="obj-n">${ls.filter(l => ok.has(l)).length}/${ls.length}</span>`; };
 // My tasks: ask once in a while to turn on phone notifications ("Not now" hides it for a week)
 const PUSH_LATER = 'opsChecklist.pushLater';
+// "Message the team": the owner's note on Today and My tasks for a day; the button is for owners only
+function annCard() {
+  const S = window.SYNC, a = S?.shop && S.ann, boss = !!window.syncPushState?.() && canMoney();
+  const fresh = a && a.text && Date.now() - Date.parse(a.at || 0) < 864e5;
+  if (!fresh && !boss) return '';
+  return `<div class="ann">${fresh ? `<div class="ann-msg"><div class="ann-h"><b>Message from ${esc(a.by || 'the boss')}</b><span>${cmtTime(a.at)}</span></div><p>${esc(a.text)}</p></div>` : ''}${boss ? '<button type="button" class="ghost ann-btn" data-announce>Message the team</button>' : ''}</div>`;
+}
+async function announceTeam() {
+  if (!canMoney()) return;
+  const text = await askText('Message the team', 'Everyone in the team gets a notification, and sees it on Today for a day.', '', 'Send', 'Type a message');
+  if (text) window.syncAnnounce?.(text.slice(0, 300));
+}
 function pushNudge() {
   const st = window.syncPushState?.() || '';
   if (!['ask', 'ios'].includes(st) || Date.now() - (+localStorage.getItem(PUSH_LATER) || 0) < 7 * 864e5) return '';
@@ -1405,7 +1426,8 @@ function commentsBlock(o) {
   const list = (o.comments || []).slice().sort((a, b) => a.at.localeCompare(b.at)), seen = cmtSeen();
   return `<section class="cmts" id="cmts"><h3 class="cmts-h">Comments${list.length ? ` <span>${list.length}</span>` : ''}</h3>
     ${list.length ? list.map(c => cmtRow(c, o, false, seen)).join('') : '<p class="hint" style="margin:0 0 10px">No comments yet. Ask a question or post an update about this order. Your team sees it here and on the Comments page.</p>'}
-    <form class="cmt-add" id="cmtForm" autocomplete="off"><textarea id="cmtText" rows="2" maxlength="500" placeholder="Write a comment" aria-label="Write a comment">${esc(cmtDraft[o.id] || '')}</textarea><button class="primary" type="submit">Post</button></form></section>`;
+    <form class="cmt-add" id="cmtForm" autocomplete="off"><textarea id="cmtText" rows="2" maxlength="500" placeholder="Write a comment" aria-label="Write a comment">${esc(cmtDraft[o.id] || '')}</textarea><button class="primary" type="submit">Post</button>
+      ${window.syncPushState?.() && canMoney() ? '<label class="cmt-all"><input type="checkbox" id="cmtAll"> Notify the whole team (otherwise only the people on this order)</label>' : ''}</form></section>`;
 }
 function renderCmts() {
   const all = [], seen = cmtSeen();
@@ -1423,9 +1445,11 @@ function postCmt() {
   const o = order(), text = (cmtDraft[o?.id] ?? $('#cmtText')?.value ?? '').trim();
   if (!o) return;
   if (!text) return $('#cmtText')?.focus();
-  (o.comments ||= []).push({ id: uid(), by: myName() || 'Me', at: new Date().toISOString(), text: text.slice(0, 500) });
+  const c = { id: uid(), by: myName() || 'Me', at: new Date().toISOString(), text: text.slice(0, 500) }, all = !!$('#cmtAll')?.checked;
+  (o.comments ||= []).push(c);
   delete cmtDraft[o.id];
   markCmtsSeen([o]); save(); renderMain();
+  window.syncNotifyComment?.(o.id, c.id, all); // phones of the people on this order (or the whole team) get a notification
   $('#cmts')?.scrollIntoView({ block: 'end' });
 }
 $('#main').addEventListener('input', e => { if (e.target.id === 'cmtText' && order()) cmtDraft[order().id] = e.target.value; });
@@ -1479,6 +1503,7 @@ function renderToday() {
     <div class="dlist">${list.length ? list.map(dueRow).join('') : `<p class="dash-empty">${empty}</p>`}</div>`;
   $('#main').innerHTML = `<div class="wrap dash">
     <div class="head"><div><h2>Today</h2><div class="sub"><span>${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span></div></div></div>
+    ${annCard()}
     <div class="dash-stats">
       <div class="stat ${late.length ? 'hot' : ''}"><b>${late.length}</b><span>Overdue</span></div>
       <div class="stat"><b>${now.length}</b><span>Due today</span></div>
@@ -1568,7 +1593,7 @@ function renderMine() {
       ${rk ? `<div class="rank"><span class="rank-name">${rk.name}</span><span class="rank-bar"><i style="width:${rk.pct}%"></i></span><span class="rank-n">${rk.n} mission${rk.n === 1 ? '' : 's'}${rk.next ? `, ${rk.next.at - rk.n} to ${rk.next.name}` : ''}</span></div>` : ''}
       ${people.length > 1 ? `<div class="who-pick"><span>Show tasks for</span><div class="ta-chips"><button type="button" class="ta-chip ${ALL ? 'on' : ''}" data-mwho="*">Everyone</button>${people.map(p => `<button type="button" class="ta-chip ${!ALL && same(p, mineWho) ? 'on' : ''}" data-mwho="${esc(p)}">${esc(p)}</button>`).join('')}${crewBtn}</div></div>` : crewBtn ? `<div class="who-pick"><div class="ta-chips">${crewBtn}</div></div>` : ''}
     </div>
-    ${pushNudge()}
+    ${annCard()}${pushNudge()}
     ${mineWho && !ALL ? `<div class="mission-print"><label>Missions for <input type="date" id="mpDay" value="${addDays(today(), 1)}" aria-label="Day of the mission list"></label>
       <button id="btnMissions" class="btn-mission" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Print missions</button></div>` : ''}
     <button id="btnNewMission" class="ta-new ${missionFormOpen ? 'open' : ''}" type="button" aria-expanded="${missionFormOpen}">${missionFormOpen ? 'Close' : '+ New mission'}</button></div>
@@ -1632,6 +1657,7 @@ $('#main').addEventListener('click', e => {
   if (tall) { const on = !tall.classList.contains('on'); document.querySelectorAll('#todoAdd [data-tdwho]').forEach(b => b.classList.toggle('on', on)); syncAll(); return; }
   if (e.target.closest('[data-crew]')) { window.openCrew?.(); return; }
   if (e.target.closest('[data-pushon]')) { window.syncPushOn?.(); return; }
+  if (e.target.closest('[data-announce]')) { announceTeam(); return; }
   if (e.target.closest('[data-pushlater]')) { localStorage.setItem(PUSH_LATER, String(Date.now())); renderMain(); return; }
   const mw = e.target.closest('[data-mwho]');
   if (mw) { mineWho = mw.dataset.mwho; return renderMain(); }
@@ -3021,7 +3047,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=35').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=36').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
