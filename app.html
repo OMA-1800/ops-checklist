@@ -301,6 +301,8 @@
   .ta-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 0; }
   .ta-chip { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font-weight: 600; font-size: 13.5px; cursor: pointer; }
   .ta-chip:hover { border-color: var(--accent); }
+  .ta-chip.crew-btn { display: inline-flex; align-items: center; gap: 6px; border-style: dashed; border-color: var(--accent-2, #2ee6c9); color: var(--accent-2, #2ee6c9); background: transparent; }
+  .ta-chip.crew-btn svg { width: 16px; height: 16px; }
   .ta-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 14px rgba(255, 62, 138, .35); }
   .todo-add .ta-chips input { width: 150px; padding: 6px 10px; font-size: 13.5px; }
   .ta-go { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding: 11px 22px; border: 0; cursor: pointer; color: #fff; font-family: var(--font-display); font-weight: 800; font-style: italic;
@@ -367,6 +369,25 @@
   @keyframes ck-pop { 0% { transform: skewX(-12deg) scale(.7); box-shadow: 0 0 0 0 rgba(255, 62, 138, .9); } 55% { transform: skewX(-12deg) scale(1.18); }
     100% { transform: skewX(-12deg) scale(1); box-shadow: 0 0 0 12px rgba(255, 62, 138, 0); } }
   @media (prefers-reduced-motion: reduce) { .drow.mine input[type="checkbox"]:checked:focus { animation: none; } }
+  /* Comments: on each order, and the Comments page */
+  .cmts { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+  .cmts.on-page { margin-top: 0; }
+  .cmts-h { margin: 0 0 10px; font-size: 15px; }
+  .cmts-h span { color: var(--muted); font-weight: 600; font-size: 13px; margin-left: 4px; }
+  .cmt { padding: 9px 12px; margin-bottom: 8px; border-radius: 10px; background: var(--panel-2); border-left: 3px solid var(--line); }
+  .cmt.mine { border-left-color: var(--accent-2, #2ee6c9); }
+  .cmt.new { border-left-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .cmt[data-cmt] { cursor: pointer; }
+  .cmt[data-cmt]:hover { background: var(--panel); }
+  .cmt-h { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+  .cmt-o { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .cmt-t { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .cmt .dx { border: none; background: none; color: var(--muted); font-size: 17px; line-height: 1; padding: 0 0 0 6px; cursor: pointer; }
+  .cmt-x { margin-top: 3px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+  .cmt-add { display: flex; gap: 8px; align-items: flex-end; margin-top: 4px; }
+  .cmt-add textarea { flex: 1; resize: vertical; min-height: 44px; font: inherit; font-size: 16px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
+  .cmt-add textarea:focus { outline: none; border-color: var(--accent); }
+  .cmt-new { font-size: 11.5px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 999px; padding: 1px 8px; margin-right: 6px; }
   .drow .dx { border: none; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 0 2px 0 8px; cursor: pointer; }
   .drow .dx:hover { color: var(--danger); }
   @media (max-width: 760px) { .who-pick { flex-direction: column; align-items: flex-start; } .todo-add { padding: 14px; } .ta-hint { display: none; } .todo-add .ta-chips input { width: 130px; } .ta-go { width: 100%; justify-content: center; margin: 4px 0 0; } }
@@ -675,7 +696,7 @@
   @media (max-width: 760px) {
     :root { --tabbar-h: calc(58px + env(safe-area-inset-bottom)); }
     body { padding-bottom: var(--tabbar-h); }
-    .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    .tabbar { display: grid; grid-template-columns: repeat(6, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
       height: var(--tabbar-h); padding-bottom: env(safe-area-inset-bottom);
       background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); }
     .tabbar button { position: relative; border: none; background: none; border-radius: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 0 4px; color: var(--muted); font-size: 11px; font-weight: 600; }
@@ -838,6 +859,7 @@
         <button data-view="today"><span>Today</span><span class="vcount" id="cntToday"></span></button>
         <button data-view="mine"><span>My tasks</span><span class="vcount" id="cntMine"></span></button>
         <button data-view="cal"><span>Calendar</span></button>
+        <button data-view="cmts"><span>Comments</span><span class="vcount hot" id="cntCmts"></span></button>
       </div>
       <input type="text" id="search" placeholder="Search client, JO no. or phone" aria-label="Search orders">
       <div class="seg" id="tabs" role="tablist">
@@ -1007,6 +1029,7 @@
   <button data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Today</span><i class="badge" id="tabBadgeToday"></i></button>
   <button data-tab="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span>My tasks</span><i class="badge mute" id="tabBadgeMine"></i></button>
   <button data-tab="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg><span>Calendar</span></button>
+  <button data-tab="cmts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span>Comments</span><i class="badge" id="tabBadgeCmts"></i></button>
   <button data-tab="new" class="tab-new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New order</span></button>
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -1260,6 +1283,7 @@ function renderTabbar() {
   const c = counts();
   $('#tabBadgeToday').textContent = c.late || '';
   $('#tabBadgeMine').textContent = c.mine || '';
+  $('#tabBadgeCmts').textContent = c.cmts || '';
 }
 $('#views').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) openView(b.dataset.view); });
 
@@ -1281,19 +1305,85 @@ function taskRows() { // every leaf task of every live order, with its main task
 }
 const myName = () => window.SYNC?.myName || '';
 function counts() {
-  const t = today(), rows = taskRows().filter(r => !r.it.done && !paused(r.o));
+  const t = today(), rows = taskRows().filter(r => !r.it.done && !paused(r.o)), seen = cmtSeen();
+  const cmts = state.orders.reduce((n, o) => n + (o.deletedAt ? 0 : newCmts(o, seen)), 0);
   const lateTasks = rows.filter(r => r.it.due && r.it.due < t).length;
   const dueToday = rows.filter(r => r.it.due === t).length;
   const lateOrders = state.orders.filter(o => !o.deletedAt && o.due && o.due < t && !isDone(o) && !paused(o)).length;
   const mine = (myName() ? rows.filter(r => !r.it.ask && same(r.it.assignee, myName())).length + state.todos.filter(d => !d.done && !d.ask && same(d.who, myName())).length : 0)
     + (window.SYNC?.shop && canMoney() ? asks().length : 0);
-  return { late: lateTasks + lateOrders, today: dueToday + state.orders.filter(o => !o.deletedAt && o.due === t && !isDone(o) && !paused(o)).length, mine };
+  return { late: lateTasks + lateOrders, today: dueToday + state.orders.filter(o => !o.deletedAt && o.due === t && !isDone(o) && !paused(o)).length, mine, cmts };
 }
+// ---- Comments: on each order (o.comments), and one page with all of them ----
+// Each comment syncs as its own small record, so two people writing at once never overwrite each other.
+const CMT_SEEN = 'opsChecklist.cmtSeen', cmtDraft = {};
+const cmtSeen = () => { try { return JSON.parse(localStorage.getItem(CMT_SEEN)) || {}; } catch (e) { return {}; } };
+const isNewCmt = (c, o, seen) => c.at > (seen[o.id] || '') && !same(c.by, myName());
+const newCmts = (o, seen = cmtSeen()) => (o.comments || []).filter(c => isNewCmt(c, o, seen)).length;
+function markCmtsSeen(list) { // returns true if something was new
+  const s = cmtSeen(); let changed = false;
+  list.forEach(o => { const last = (o.comments || []).reduce((m, c) => c.at > m ? c.at : m, ''); if (last && last > (s[o.id] || '')) { s[o.id] = last; changed = true; } });
+  if (changed) localStorage.setItem(CMT_SEEN, JSON.stringify(s));
+  return changed;
+}
+function cmtTime(iso) {
+  const d = new Date(iso), time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  if (d.toLocaleDateString('en-CA') === today()) return time;
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ', ' + time;
+}
+function cmtRow(c, o, onPage, seen) {
+  const mine = same(c.by, myName()), canDel = mine || canMoney();
+  return `<div class="cmt ${mine ? 'mine' : ''} ${isNewCmt(c, o, seen) ? 'new' : ''}" ${onPage ? `data-cmt="${o.id}" tabindex="0"` : ''}>
+    <div class="cmt-h"><b>${esc(c.by || 'Someone')}</b>${onPage ? `<span class="cmt-o">on ${esc(o.client)}</span>` : ''}<span class="cmt-t">${cmtTime(c.at)}</span>${!onPage && canDel ? `<button class="dx" data-cdel="${esc(c.id)}" aria-label="Delete comment">×</button>` : ''}</div>
+    <div class="cmt-x">${esc(c.text)}</div></div>`;
+}
+function commentsBlock(o) {
+  const list = (o.comments || []).slice().sort((a, b) => a.at.localeCompare(b.at)), seen = cmtSeen();
+  return `<section class="cmts" id="cmts"><h3 class="cmts-h">Comments${list.length ? ` <span>${list.length}</span>` : ''}</h3>
+    ${list.length ? list.map(c => cmtRow(c, o, false, seen)).join('') : '<p class="hint" style="margin:0 0 10px">No comments yet. Ask a question or post an update about this order. Your team sees it here and on the Comments page.</p>'}
+    <form class="cmt-add" id="cmtForm" autocomplete="off"><textarea id="cmtText" rows="2" maxlength="500" placeholder="Write a comment" aria-label="Write a comment">${esc(cmtDraft[o.id] || '')}</textarea><button class="primary" type="submit">Post</button></form></section>`;
+}
+function renderCmts() {
+  const all = [], seen = cmtSeen();
+  state.orders.forEach(o => { if (!o.deletedAt) (o.comments || []).forEach(c => all.push({ o, c })); });
+  all.sort((a, b) => b.c.at.localeCompare(a.c.at));
+  const nOrders = new Set(all.map(x => x.o.id)).size;
+  $('#main').innerHTML = `<div class="wrap dash">
+    <div class="head"><div><h2>Comments</h2><div class="sub"><span>${all.length ? `${all.length} comment${all.length === 1 ? '' : 's'} on ${nOrders} order${nOrders === 1 ? '' : 's'}` : 'None yet'}</span></div></div></div>
+    <div class="cmts on-page">${all.length ? all.slice(0, 150).map(({ o, c }) => cmtRow(c, o, true, seen)).join('')
+      : '<p class="hint" style="margin:0">Comments from every order show up here, newest first. To write one, open an order and scroll to Comments at the bottom.</p>'}</div>
+  </div>`;
+  if (markCmtsSeen(state.orders.filter(o => !o.deletedAt))) renderList();
+}
+function postCmt() {
+  const o = order(), text = (cmtDraft[o?.id] ?? $('#cmtText')?.value ?? '').trim();
+  if (!o) return;
+  if (!text) return $('#cmtText')?.focus();
+  (o.comments ||= []).push({ id: uid(), by: myName() || 'Me', at: new Date().toISOString(), text: text.slice(0, 500) });
+  delete cmtDraft[o.id];
+  markCmtsSeen([o]); save(); renderMain();
+  $('#cmts')?.scrollIntoView({ block: 'end' });
+}
+$('#main').addEventListener('input', e => { if (e.target.id === 'cmtText' && order()) cmtDraft[order().id] = e.target.value; });
+$('#main').addEventListener('submit', e => { if (e.target.id !== 'cmtForm') return; e.preventDefault(); postCmt(); });
+$('#main').addEventListener('keydown', e => { // Enter posts on a computer; on a phone Enter makes a new line and Post sends
+  if (e.target.id === 'cmtText' && e.key === 'Enter' && !e.shiftKey && (!isPhone() || e.ctrlKey || e.metaKey)) { e.preventDefault(); postCmt(); }
+});
+$('#main').addEventListener('click', async e => {
+  const page = e.target.closest('[data-cmt]');
+  if (page && !order()) { openOrder(page.dataset.cmt); return $('#cmts')?.scrollIntoView({ block: 'start' }); }
+  const d = e.target.closest('[data-cdel]'), o = order(); if (!d || !o) return;
+  const c = (o.comments || []).find(x => x.id === d.dataset.cdel); if (!c) return;
+  if (!await askConfirm('Delete this comment?', `<p style="margin:0">"${esc(c.text.length > 80 ? c.text.slice(0, 80) + '…' : c.text)}" will be removed${window.SYNC?.shop ? ' for everyone on your team' : ''}.</p>`, 'Delete')) return;
+  o.comments = o.comments.filter(x => x !== c); if (!o.comments.length) delete o.comments;
+  save(); renderMain(); toast('Comment deleted');
+});
 function renderViewsNav() {
   const c = counts(), noOrder = !order();
   $('#cntToday').textContent = c.late + c.today || '';
   $('#cntToday').classList.toggle('hot', c.late > 0);
   $('#cntMine').textContent = c.mine || '';
+  $('#cntCmts').textContent = c.cmts || '';
   renderTeamName();
   [...$('#views').children].forEach(b => b.classList.toggle('on', noOrder && b.dataset.view === view));
   renderTabbar();
@@ -1407,11 +1497,12 @@ function renderMine() {
   const nWait = todo.filter(r => r.it.ask).length + dTodo.filter(d => d.ask).length, nTodo = todo.length + dTodo.length - nWait;
   const rk = !ALL && mineWho ? rankOf(mineWho) : null, board = ALL ? leaderboard(people) : [];
   const pickWho = ALL ? '' : same(mineWho, myName()) || !mineWho ? (myName() || '') : mineWho;
+  const crewBtn = window.SYNC?.shop ? `<button type="button" class="ta-chip crew-btn" data-crew><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c2.9.2 5 2.6 5 5.8"/></svg>Crew</button>` : '';
   $('#main').innerHTML = `<div class="wrap dash">
     <div class="head"><div><h2>${ALL ? "Everyone's tasks" : same(mineWho, myName()) ? 'My tasks' : `Tasks for ${esc(mineWho || '…')}`}</h2>
       <div class="sub"><span>${nTodo} to do</span>${nWait ? `<span class="wait">${nWait} for ${esc(bossName() || "the boss")}'s approval</span>` : ''}${done ? `<span>${done} done</span>` : ''}</div>
       ${rk ? `<div class="rank"><span class="rank-name">${rk.name}</span><span class="rank-bar"><i style="width:${rk.pct}%"></i></span><span class="rank-n">${rk.n} mission${rk.n === 1 ? '' : 's'}${rk.next ? `, ${rk.next.at - rk.n} to ${rk.next.name}` : ''}</span></div>` : ''}
-      ${people.length > 1 ? `<div class="who-pick"><span>Show tasks for</span><div class="ta-chips"><button type="button" class="ta-chip ${ALL ? 'on' : ''}" data-mwho="*">Everyone</button>${people.map(p => `<button type="button" class="ta-chip ${!ALL && same(p, mineWho) ? 'on' : ''}" data-mwho="${esc(p)}">${esc(p)}</button>`).join('')}</div></div>` : ''}
+      ${people.length > 1 ? `<div class="who-pick"><span>Show tasks for</span><div class="ta-chips"><button type="button" class="ta-chip ${ALL ? 'on' : ''}" data-mwho="*">Everyone</button>${people.map(p => `<button type="button" class="ta-chip ${!ALL && same(p, mineWho) ? 'on' : ''}" data-mwho="${esc(p)}">${esc(p)}</button>`).join('')}${crewBtn}</div></div>` : crewBtn ? `<div class="who-pick"><div class="ta-chips">${crewBtn}</div></div>` : ''}
     </div>
     ${mineWho && !ALL ? `<div class="mission-print"><label>Missions for <input type="date" id="mpDay" value="${addDays(today(), 1)}" aria-label="Day of the mission list"></label>
       <button id="btnMissions" class="btn-mission" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Print missions</button></div>` : ''}
@@ -1472,6 +1563,7 @@ $('#main').addEventListener('click', e => {
   if (tw) { tw.classList.toggle('on'); syncAll(); return; }
   const tall = e.target.closest('[data-tdall]');
   if (tall) { const on = !tall.classList.contains('on'); document.querySelectorAll('#todoAdd [data-tdwho]').forEach(b => b.classList.toggle('on', on)); syncAll(); return; }
+  if (e.target.closest('[data-crew]')) { window.openCrew?.(); return; }
   const mw = e.target.closest('[data-mwho]');
   if (mw) { mineWho = mw.dataset.mwho; return renderMain(); }
   const tdd = e.target.closest('[data-tdday]');
@@ -1653,7 +1745,7 @@ const moneyTag = o => !canMoney() ? (o.dp === 'due' && !stats(o).complete ? '<sp
   : needsDown(o) && !stats(o).complete ? '<span class="owe">No down payment yet</span>' : owes(o) ? `<span class="owe">${peso(balanceOf(o))} unpaid</span>` : '';
 function renderList() {
   const list = visibleOrders().sort((a, b) => (isDone(a) ? 1e9 : a.prio || 1e6) - (isDone(b) ? 1e9 : b.prio || 1e6));
-  const t = today();
+  const t = today(), seen = cmtSeen();
   // total shirts of the orders shown (follows the In progress / Completed / All tab and the search)
   const total = list.reduce((a, o) => a + orderPcs(o), 0);
   $('#listSum').innerHTML = list.length ? `<b>${total.toLocaleString()}</b> pcs total <span>in ${list.length} order${list.length === 1 ? '' : 's'}</span>` : '';
@@ -1665,7 +1757,7 @@ function renderList() {
     const grip = !isDone(o) ? `<button class="grip ${o.prio ? 'set' : ''}" data-grip="${o.id}" title="Priority. Drag to move up or down, tap to type a number." aria-label="Priority ${o.prio || 'not set'} for ${esc(o.client)}">${o.prio || '⋮⋮'}</button>` : '';
     return `<div class="order ${o.id === selectedId ? 'active' : ''} ${grip ? 'has-grip' : ''}" data-id="${o.id}" tabindex="0">${grip}
       <div class="row1"><span class="name">${esc(o.client)}</span>
-        <span class="right"><span class="count">${s.done}/${s.total}</span>
+        <span class="right">${newCmts(o, seen) ? `<span class="cmt-new" title="New comments">${newCmts(o, seen)} new</span>` : ''}<span class="count">${s.done}/${s.total}</span>
           <button class="odel" data-del="${o.id}" title="Delete order" aria-label="Delete order for ${esc(o.client)}">${TRASH_ICON}</button></span></div>
       ${pcs || o.due || o.no ? `<div class="meta">${o.no ? `<span class="jo">${jo(o)}</span>` : ''}${pcs ? `<span>${pcs} pcs</span>` : ''}${o.due ? `<span class="${late ? 'late' : ''}">${late ? 'Overdue' : 'Due'} ${fmtDate(o.due)}</span>` : ''}</div>` : ''}
       ${tag || moneyTag(o) ? `<div class="meta">${tag}${moneyTag(o)}</div>` : ''}
@@ -1678,9 +1770,9 @@ function renderList() {
 
 function renderMain() {
   const o = order();
-  $('#mbarTitle').textContent = o ? o.client : { mine: 'My tasks', cal: 'Calendar' }[view] || 'Today';
+  $('#mbarTitle').textContent = o ? o.client : { mine: 'My tasks', cal: 'Calendar', cmts: 'Comments' }[view] || 'Today';
   $('#btnBack').hidden = !o; // Today and My tasks are reached from the tab bar
-  if (!o) return view === 'mine' ? renderMine() : view === 'cal' ? renderCal() : renderToday();
+  if (!o) return view === 'mine' ? renderMine() : view === 'cal' ? renderCal() : view === 'cmts' ? renderCmts() : renderToday();
   const s = stats(o), t = today(), items = o.items;
   const rows = items.map((it, i) => {
     const group = isGroup(items, i);
@@ -1766,7 +1858,9 @@ function renderMain() {
         <button class="primary" id="btnAddItem">Add</button>
       </div>
     </div>
+    ${commentsBlock(o)}
   </div>`;
+  if (markCmtsSeen([o])) renderList();
 }
 let cpOpen = innerWidth > 760; // the card starts folded on phones so the checklist comes first
 function staffCard(o) { // staff: contact, delivery, whether the down payment is in, and a way to record a payment
@@ -1859,7 +1953,7 @@ $('#main').addEventListener('toggle', e => { if (e.target.classList?.contains('c
 function duplicateOrder(o) {
   const c = clone(o);
   Object.assign(c, { id: uid(), client: `${o.client} (copy)`, created: new Date().toISOString(), due: '' });
-  ['deletedAt', 'deletedBy', 'archivedAt', 'price', 'payments', 'no', 'prio', 'status', 'statusAt', 'released', 'addr', 'track'].forEach(k => delete c[k]);
+  ['deletedAt', 'deletedBy', 'archivedAt', 'price', 'payments', 'no', 'prio', 'status', 'statusAt', 'released', 'addr', 'track', 'comments'].forEach(k => delete c[k]);
   c.items = c.items.map(it => {
     const n = { ...it, id: uid(), done: false, doneAt: null };
     ['doneBy', 'okBy', 'ask', 'files', 'due', 'assignee'].forEach(k => delete n[k]);
@@ -2734,11 +2828,26 @@ async function download(name, text, type) {
   return true;
 }
 const safeName = s => String(s).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'order';
+let printing = false;
 async function printOrder() { // load the mock-up pictures first so they are on the paper
-  const o = order();
-  if (o) await Promise.all(mockPics(o).map(f => fileStore.get(f.id).catch(() => null)));
-  buildPrintSheet(); await Promise.all([...document.querySelectorAll('#printSheet img')].map(i => i.decode().catch(() => {})));
-  window.print();
+  if (printing) return; // a second tap while it gets ready would print twice
+  const o = order(), btn = $('#btnPrint'), pics = o ? mockPics(o) : [];
+  // Pictures not on this device yet download first. On a slow phone connection that took long with no sign
+  // of anything happening, so show it, and wait at most 2.5 s: a picture that isn't in by then is left off.
+  const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+  const slow = pics.some(f => !fileStore.mem.has(f.id));
+  printing = true;
+  if (btn) { btn.disabled = true; btn.textContent = 'Preparing…'; }
+  if (slow) toast('Getting the job sheet ready…');
+  try {
+    if (pics.length) await wait(Promise.all(pics.map(f => fileStore.get(f.id).catch(() => null))), 2500);
+    buildPrintSheet();
+    await wait(Promise.all([...document.querySelectorAll('#printSheet img')].map(i => i.decode().catch(() => {}))), 1000);
+    window.print();
+  } finally {
+    printing = false;
+    const b = $('#btnPrint'); if (b) { b.disabled = false; b.textContent = 'Print job sheet'; }
+  }
 }
 $('#btnExportCsv').addEventListener('click', async () => {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -2814,7 +2923,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=30').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=31').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];

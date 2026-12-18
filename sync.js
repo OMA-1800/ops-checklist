@@ -75,7 +75,7 @@ function localItems() {
   const { orders, templates, todos = [] } = O.get();
   const m = new Map(), put = (id, k, d) => m.set(id, { k, d: plain(d) });
   orders.forEach(o => {
-    const { items, ...head } = o;
+    const { items, comments, ...head } = o;
     if (SY.boss) { // owners: the money goes to its own records, the order keeps only whether the down payment is in
       const money = {};
       MONEY.forEach(k => { if (head[k] !== undefined && head[k] !== '') money[k] = head[k]; delete head[k]; });
@@ -86,14 +86,16 @@ function localItems() {
     }
     put('o_' + o.id, 'order', head);
     (items || []).forEach((it, i) => put('i_' + o.id + '_' + it.id, 'task', { ...it, order: o.id, pos: i }));
+    (comments || []).forEach(c => put('c_' + o.id + '_' + c.id, 'cmt', { ...c, order: o.id })); // one record each: no clashes
   });
   templates.forEach((t, i) => put('t_' + t.id, 'tpl', { ...t, pos: i }));
   todos.forEach(d => put('d_' + d.id, 'todo', d)); // daily tasks, not part of an order
   return m;
 }
 function applyItems(items) {
-  const all = [...items.values()], tasks = new Map(), money = new Map(), pays = new Map();
+  const all = [...items.values()], tasks = new Map(), money = new Map(), pays = new Map(), cmts = new Map();
   all.forEach(x => {
+    if (x.k === 'cmt') { if (!cmts.has(x.d.order)) cmts.set(x.d.order, []); cmts.get(x.d.order).push(x.d); }
     if (x.k === 'money') money.set(x.d.order, x.d);
     if (x.k === 'pay') { if (!pays.has(x.d.order)) pays.set(x.d.order, []); pays.get(x.d.order).push(x.d); }
   });
@@ -106,6 +108,9 @@ function applyItems(items) {
     if (ts) o.items = ts.slice().sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0) || String(a.id).localeCompare(String(b.id)))
       .map(t => { const { order, pos, ...it } = plain(t); return it; });
     else o.items = o.items || []; // older format kept tasks inside the order
+    const cs = cmts.get(o.id);
+    if (cs) o.comments = cs.slice().sort((a, b) => String(a.at).localeCompare(String(b.at))).map(c => { const { order, ...rest } = plain(c); return rest; });
+    else delete o.comments;
     const mo = money.get(o.id), ps = pays.get(o.id);
     if (mo) MONEY.forEach(k => { if (mo[k] !== undefined) o[k] = mo[k]; else delete o[k]; });
     if (ps) o.payments = ps.slice().sort((a, b) => (a.pos ?? 1e6) - (b.pos ?? 1e6) || String(a.date).localeCompare(String(b.date)))
@@ -454,6 +459,7 @@ async function act(a, arg) {
     else await A.signInWithEmailAndPassword(auth, email, pass);
     O.toast(a === 'signup' ? 'Account created. Your orders now sync.' : 'Signed in. Your orders now sync.');
   });
+  if (a === 'account') { SY.crewView = false; accTitle('Account & sync'); renderCard(); return; }
   if (a === 'reset') return run(async () => {
     if (!email) throw new Error('Type your email first, then use "Forgot password?"');
     await ensureAuth();
@@ -586,6 +592,14 @@ function card() {
       <button class="${alone ? 'primary' : ''}" ${busy}>Join</button>
     </form>`;
   const wantBoss = alone && localStorage.getItem('opsChecklist.wantBoss');
+  if (SY.crewView && SY.shop) { // the "Crew" button on the tasks page: just the members
+    const n = Object.keys(SY.names).length;
+    return `<h4 class="acc-h" style="margin-top:0">${esc(SY.title || 'Your team')}: ${n} ${n === 1 ? 'member' : 'members'}</h4>
+    <ul class="acc-team">${team || '<li class="hint">Loading…</li>'}</ul>
+    <p class="hint">${iOwn ? 'Remove takes someone out of the team right away and makes a new invite code.' : 'Only the owner can add or remove crew.'}</p>
+    ${iOwn ? `<div class="acc-row"><button data-sync="share" ${SY.code ? '' : 'disabled'}>Send invite</button></div>` : ''}
+    <button type="button" class="linkish" data-sync="account" style="margin-top:10px">Account & sync settings</button>`;
+  }
   const teamBlock = `    <h4 class="acc-h">Your team${SY.title ? `: ${esc(SY.title)}` : ''}</h4>
     ${iOwn ? `<form class="acc-inline" id="syTeamForm">
       <label class="field" style="margin:0;flex:1"><span>Team name (teammates see "Welcome to …" when they join)</span><input type="text" id="syTeam" maxlength="40" value="${esc(SY.title || '')}" placeholder="e.g. JM Prints"></label>
@@ -641,7 +655,15 @@ function renderCard() {
   typed.forEach(([id, v]) => { const i = document.getElementById(id); if (i) i.value = v; });
   if (focused) document.getElementById(focused)?.focus();
 }
+const accTitle = t => { const h = document.querySelector('#dlgAccount .dlg-head h3'); if (h) h.textContent = t; };
+document.getElementById('dlgAccount').addEventListener('close', e => { if (e.target.open) return; SY.crewView = false; accTitle('Account & sync'); }); // the close event comes late: skip it if the dialog was opened again
+window.openCrew = () => {
+  SY.crewView = true; accTitle('Crew');
+  document.getElementById('accBody').innerHTML = card();
+  document.getElementById('dlgAccount').showModal();
+};
 window.openAccount = () => {
+  SY.crewView = false; accTitle('Account & sync');
   document.getElementById('accBody').innerHTML = card();
   document.getElementById('dlgAccount').showModal();
   if (!fb && !SY.loading) { SY.loading = true; renderCard(); ensureAuth().catch(() => O.toast('No internet connection')).finally(() => { SY.loading = false; renderCard(); }); }
