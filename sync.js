@@ -519,6 +519,24 @@ window.syncAnnounce = async (text, to) => { // to: names, or none for everyone
     O.toast(r?.people ? `Message sent to ${r.people} ${r.people === 1 ? 'person' : 'people'}` : 'Message posted. Nobody in the team has notifications on yet.');
   } catch (e) { console.warn('announce', e); O.toast('Could not send the message. Check your internet and try again.'); }
 };
+// Owners take a message down (with its replies), or delete one reply. Only the team's creator saves messages on the team record.
+window.syncDeleteAnn = async () => {
+  if (!SY.shop || !SY.user || !SY.boss || !SY.ann) return;
+  const { F, db } = fb, shop = SY.shop, at = SY.ann.at;
+  try {
+    if (SY.owner === SY.user.uid) await F.updateDoc(F.doc(db, 'shops', shop), { ann: null });
+    SY.ann = null;
+    SY.replies.filter(r => r.ann === at).forEach(r => F.deleteDoc(F.doc(db, 'shops', shop, 'replies', r.id)).catch(console.warn));
+    SY.replies = SY.replies.filter(r => r.ann !== at);
+    O.refresh(); O.toast('Message deleted');
+  } catch (e) { console.warn('delete message', e); O.toast('Could not delete the message. Check your internet and try again.'); }
+};
+window.syncDeleteReply = async id => {
+  if (!SY.shop || !SY.boss || !id) return;
+  const { F, db } = fb;
+  try { await F.deleteDoc(F.doc(db, 'shops', SY.shop, 'replies', id)); SY.replies = SY.replies.filter(r => r.id !== id); O.refresh(); O.toast('Reply deleted'); }
+  catch (e) { console.warn('delete reply', e); O.toast('Could not delete the reply. Check your internet and try again.'); }
+};
 // A crew member's reply to the owner's message: saved where only owners can read it, and the owners get a notification.
 const MY_REPLIES = 'opsChecklist.myReplies';
 window.syncMyReplies = at => { try { return (JSON.parse(localStorage.getItem(MY_REPLIES)) || {})[SY.user?.uid + '|' + at] || []; } catch (e) { return []; } }; // per account: a shared PC never shows one person's reply to another

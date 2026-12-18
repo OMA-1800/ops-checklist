@@ -715,6 +715,11 @@
   .ann-r span { color: var(--muted); font-size: 12px; }
   .ann-r p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .ann-none { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  .ann-del { margin-left: 10px; border: none; background: none; padding: 0; color: var(--muted); font-size: 12.5px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+  .ann-del:hover { color: var(--danger); }
+  .ann-r { position: relative; }
+  .ann-x { position: absolute; top: 4px; right: 6px; border: none; background: none; color: var(--muted); font-size: 17px; line-height: 1; padding: 2px 4px; cursor: pointer; }
+  .ann-x:hover { color: var(--danger); }
   .ann-reply { margin-top: 10px; color: var(--accent); font-weight: 600; }
   .ann-l { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
   .ann-to { margin-bottom: 10px; }
@@ -778,6 +783,11 @@
     #views, #btnAddOrder { display: none; }
     aside { height: calc(100vh - var(--tabbar-h)); height: calc(100dvh - var(--tabbar-h)); }
     .pane { min-height: calc(100dvh - var(--tabbar-h)); }
+    /* the page itself never scrolls (each screen scrolls inside), so Safari's toolbar and the bounce can't move the tab bar */
+    html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+    body { padding-bottom: 0; }
+    .app.on-main .pane { height: calc(100vh - var(--tabbar-h)); height: calc(100dvh - var(--tabbar-h)); min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+    .order-list { overscroll-behavior: contain; }
     .toast { bottom: calc(var(--tabbar-h) + 12px); }
     /* #2 every size visible at once: three to a row */
     .sizes { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; overflow: visible; }
@@ -828,7 +838,7 @@
   #printSheet { display: none; }
   @page { size: A4; margin: 14mm 12mm; }
   @media print {
-    html, body { background: #fff !important; color: #000 !important; height: auto; }
+    html, body { background: #fff !important; color: #000 !important; height: auto; overflow: visible !important; }
     .app, dialog, .toast, .tabbar { display: none !important; }
     #printSheet { display: block; font-family: var(--font); color: #000; font-size: 11pt; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
@@ -1360,7 +1370,7 @@ function fillDatalists() {
 const isPhone = () => matchMedia('(max-width: 760px)').matches;
 function showMain() {
   if (isPhone() && !$('.app').classList.contains('on-main')) { $('.app').classList.add('on-main'); history.pushState({ ops: 'main' }, ''); }
-  window.scrollTo(0, 0); $('#main').scrollTop = 0; renderTabbar();
+  window.scrollTo(0, 0); $('#main').scrollTop = 0; $('.pane').scrollTop = 0; renderTabbar();
 }
 function hideMain() { $('.app').classList.remove('on-main'); renderTabbar(); }
 $('#btnBack').addEventListener('click', () => history.state?.ops === 'main' ? history.back() : hideMain());
@@ -1420,12 +1430,12 @@ function annCard() {
   let extra = '';
   if (forMe && canMoney()) { // owners: the replies (only owners can read them)
     const rs = (S.replies || []).filter(r => r.ann === a.at).sort((x, y) => String(x.at).localeCompare(String(y.at)));
-    extra = rs.length ? `<div class="ann-replies">${rs.map(r => `<div class="ann-r"><b>${esc(r.name || 'Crew')}</b><span>${cmtTime(r.at)}</span><p>${esc(r.text)}</p></div>`).join('')}</div>` : '<p class="ann-none">No replies yet. Only you see the replies.</p>';
+    extra = rs.length ? `<div class="ann-replies">${rs.map(r => `<div class="ann-r"><b>${esc(r.name || 'Crew')}</b><span>${cmtTime(r.at)}</span><button type="button" class="ann-x" data-repdel="${esc(r.id)}" aria-label="Delete the reply from ${esc(r.name || 'Crew')}" title="Delete reply">×</button><p>${esc(r.text)}</p></div>`).join('')}</div>` : '<p class="ann-none">No replies yet. Only you see the replies.</p>';
   } else if (forMe) { // crew: what I replied, and a Reply button
     const mine = window.syncMyReplies?.(a.at) || [];
     extra = `${mine.map(t => `<div class="ann-r me"><b>You</b><p>${esc(t)}</p></div>`).join('')}<button type="button" class="ghost ann-reply" data-annreply>Reply to ${esc(a.by || 'the boss')}</button>`;
   }
-  return `<div class="ann">${forMe ? `<div class="ann-msg"><div class="ann-h"><b>${head}</b><span>${cmtTime(a.at)}</span></div><p>${esc(a.text)}</p>${extra}</div>` : ''}${boss ? '<button type="button" class="ghost ann-btn" data-announce>Message the team</button>' : ''}</div>`;
+  return `<div class="ann">${forMe ? `<div class="ann-msg"><div class="ann-h"><b>${head}</b><span>${cmtTime(a.at)}${canMoney() ? '<button type="button" class="ann-del" data-anndel>Delete</button>' : ''}</span></div><p>${esc(a.text)}</p>${extra}</div>` : ''}${boss ? '<button type="button" class="ghost ann-btn" data-announce>Message the team</button>' : ''}</div>`;
 }
 async function replyAnn() {
   const a = window.SYNC?.ann; if (!a) return;
@@ -1766,6 +1776,8 @@ $('#main').addEventListener('click', e => {
   if (e.target.closest('[data-crew]')) { window.openCrew?.(); return; }
   if (e.target.closest('[data-pushon]')) { window.syncPushOn?.(); return; }
   if (e.target.closest('[data-announce]')) { announceTeam(); return; }
+  if (e.target.closest('[data-anndel]')) { askConfirm('Delete this message?', "<p style=\"margin:0\">It's removed from everyone's Today and My tasks, with its replies. Notifications already sent stay on their phones.</p>", 'Delete message').then(ok => { if (ok) window.syncDeleteAnn?.(); }); return; }
+  const rpd = e.target.closest('[data-repdel]'); if (rpd) { window.syncDeleteReply?.(rpd.dataset.repdel); return; }
   if (e.target.closest('[data-annreply]')) { replyAnn(); return; }
   if (e.target.closest('[data-pushlater]')) { localStorage.setItem(PUSH_LATER, String(Date.now())); renderMain(); return; }
   const mw = e.target.closest('[data-mwho]');
@@ -3207,7 +3219,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=39').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=40').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
