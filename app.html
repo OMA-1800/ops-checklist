@@ -717,6 +717,118 @@
   .ann-none { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
   .ann-del { margin-left: 10px; border: none; background: none; padding: 0; color: var(--muted); font-size: 12.5px; font-weight: 600; text-decoration: underline; cursor: pointer; }
   .ann-del:hover { color: var(--danger); }
+  /* Inbox: conversations on the left, the open chat on the right (one at a time on a phone) */
+  .wrap.inbox { max-width: 1180px; }
+  .ib { display: grid; grid-template-columns: 300px minmax(0, 1fr); margin-top: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); overflow: hidden;
+    height: calc(100vh - 150px); height: calc(100dvh - 150px); min-height: 440px; }
+  .ib-list { border-right: 1px solid var(--line); overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+  .ib-lh { margin: 14px 10px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .ib-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 11px; width: 100%; padding: 9px 10px; border: none; border-radius: 12px; background: none; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+  .ib-row:hover { background: var(--panel-2); }
+  .ib-row.on { background: var(--accent-soft); }
+  .ib-rt { display: grid; min-width: 0; }
+  .ib-rt b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ib-rt span { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ib-row.unread .ib-rt b, .ib-row.unread .ib-rt span { color: var(--text); font-weight: 700; }
+  .ib-rm { display: grid; justify-items: end; gap: 4px; align-self: start; padding-top: 2px; }
+  .ib-rm time { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .ib-n { min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: var(--accent); color: #fff; font-style: normal; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+  .ib-av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 13.5px; font-weight: 700; letter-spacing: .02em;
+    color: hsl(var(--h) 80% 88%); background: hsl(var(--h) 45% 32%); }
+  .ib-av.team, .ib-av.cm { color: var(--accent); background: var(--accent-soft); }
+  .ib-av svg { width: 20px; height: 20px; }
+  .ib-solo { margin: 14px 10px; }
+  .ib-conv { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .ib-ch { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+  .ib-ch div { display: grid; min-width: 0; }
+  .ib-ch b { font-size: 15.5px; }
+  .ib-ch span { font-size: 12.5px; color: var(--muted); }
+  .ib-back { border: none; background: none; color: var(--text); padding: 6px; margin-left: -8px; display: grid; cursor: pointer; }
+  .ib-back svg { width: 22px; height: 22px; }
+  .ib-msgs { flex: 1; overflow-y: auto; padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 3px; }
+  .ib-msgs.cm { gap: 10px; }
+  .ib-empty { margin: auto; max-width: 300px; text-align: center; color: var(--muted); font-size: 13.5px; }
+  .ib-pick { justify-content: center; }
+  .ib-off { margin: 12px 18px 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--danger) 14%, transparent); font-size: 13px; }
+  .ib-day { display: flex; justify-content: center; margin: 12px 0 6px; }
+  .ib-day span { font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 3px 10px; border-radius: 10px; background: var(--panel-2); }
+  .ib-m { position: relative; align-self: flex-start; max-width: min(78%, 520px); padding: 7px 12px 6px; border-radius: 4px 16px 16px 4px; background: var(--panel-2); }
+  .ib-m.first { margin-top: 8px; border-top-left-radius: 16px; }
+  .ib-m.me { align-self: flex-end; border-radius: 16px 4px 4px 16px; background: var(--accent); color: #fff; }
+  .ib-m.me.first { border-top-right-radius: 16px; }
+  [data-theme="neon"] .ib-m.me { background: var(--sunset); }
+  .ib-m p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.4; }
+  .ib-who { display: block; font-size: 12px; margin-bottom: 1px; color: hsl(var(--h) 75% 72%); }
+  .ib-tag { display: block; font-size: 11.5px; color: var(--muted); font-style: normal; margin-bottom: 2px; }
+  .ib-mt { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 1px; font-size: 10.5px; opacity: .7; }
+  .ib-x { border: none; background: none; color: inherit; padding: 0 2px; font-size: 14px; line-height: 1; cursor: pointer; opacity: 0; }
+  .ib-m:hover .ib-x, .ib-x:focus-visible { opacity: 1; }
+  .ib-send { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--panel); }
+  .ib-send textarea { flex: 1; resize: none; min-height: 40px; max-height: 160px; box-sizing: border-box; padding: 9px 14px; border-radius: 20px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-size: 15px; line-height: 1.35; }
+  .ib-send textarea:focus { outline: none; border-color: var(--accent); }
+  .ib-send .primary { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 20px; }
+  .ib-send .primary svg { width: 17px; height: 17px; }
+  .ib-note { display: flex; align-items: center; gap: 12px; width: 100%; margin: 4px 0 14px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 12px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .ib-note:hover { background: var(--accent-soft); }
+  .ib-note .ib-ic { width: 22px; height: 22px; color: var(--accent); flex: none; }
+  .ib-note > span:nth-child(2) { flex: 1; min-width: 0; }
+  .ib-go { color: var(--accent); font-weight: 600; font-size: 13px; white-space: nowrap; }
+  /* Crew profile (owners): stats on top, skills and notes, edit at the bottom */
+  .crew-card { margin: 16px 0 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); overflow: hidden; }
+  .cc-stats { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+  .cc-stats > div { display: grid; gap: 2px; padding: 12px 16px; }
+  .cc-stats > div + div { border-left: 1px solid var(--line); }
+  .cc-stats b { font-family: var(--font-display); font-size: 21px; font-weight: 700; line-height: 1.1; }
+  .cc-stats b.low { color: var(--danger); }
+  .cc-stats span { font-size: 12px; color: var(--muted); }
+  .cc-stats em { font-style: normal; color: var(--danger); }
+  .cc-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 28px; padding: 14px 16px 6px; }
+  .cc-skills { display: grid; gap: 7px; align-content: start; }
+  .cc-sk { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13.5px; }
+  .cc-lv { display: inline-flex; gap: 4px; }
+  .cc-lv i { width: 16px; height: 6px; border-radius: 3px; background: var(--panel-2); }
+  .cc-lv i.on { background: var(--accent); }
+  [data-theme="neon"] .cc-lv i.on { background: var(--sunset); }
+  .cc-none { margin: 0; font-size: 13px; color: var(--muted); }
+  .cc-notes { display: grid; gap: 10px; align-content: start; }
+  .cc-notes p { margin: 0; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cc-notes b { display: block; font-size: 12px; margin-bottom: 1px; }
+  .cc-notes b.up { color: #4ade80; }
+  .cc-notes b.dn { color: #fbbf24; }
+  .cc-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 16px 12px; font-size: 12px; color: var(--muted); }
+  .ce-l { display: block; margin: 14px 0 6px; font-size: 13px; font-weight: 600; }
+  .ce-l:first-child { margin-top: 0; }
+  .ce-l span { font-weight: 400; color: var(--muted); margin-left: 6px; }
+  .ce-sk { display: grid; gap: 2px; }
+  .ce-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; font-size: 14px; }
+  .ce-lv { display: inline-flex; gap: 5px; }
+  .ce-lv button { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; cursor: pointer; }
+  .ce-lv button.on { background: var(--accent); border-color: var(--accent); }
+  [data-theme="neon"] .ce-lv button.on { background: var(--sunset); border-color: transparent; }
+  .ce-add { display: flex; gap: 8px; margin-top: 8px; }
+  .ce-add input { flex: 1; font-size: 15px; }
+  .ta-best { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; font-size: 12.5px; color: var(--muted); }
+  .ta-best > span { margin-right: 2px; }
+  .ta-chip.best small { margin-left: 6px; opacity: .75; font-size: 11.5px; }
+  @media (max-width: 760px) {
+    .cc-stats { grid-template-columns: repeat(2, 1fr); }
+    .cc-stats > div:nth-child(3) { border-left: none; }
+    .cc-stats > div:nth-child(n+3) { border-top: 1px solid var(--line); }
+    .cc-body { grid-template-columns: 1fr; gap: 14px; }
+  }
+  @media (max-width: 760px) {
+    .wrap.inbox { padding-bottom: 0; }
+    .wrap.inbox > .head { display: none; }
+    .ib { display: block; height: auto; min-height: 0; margin: 0 -16px; border: none; border-radius: 0; background: none; overflow: visible; }
+    .ib.has-conv .ib-list, .ib:not(.has-conv) .ib-conv { display: none; }
+    .ib-list { border: none; padding: 0 6px; }
+    .ib-conv { min-height: calc(100dvh - var(--tabbar-h) - 60px); }
+    .ib-ch { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 10px 14px; }
+    .ib-msgs { overflow: visible; padding: 10px 12px 12px; }
+    .ib-m { max-width: 82%; }
+    .ib-x { opacity: .8; }
+    .ib-send { position: sticky; bottom: 0; padding: 8px 10px; }
+  }
   .ann-r { position: relative; }
   .ann-x { position: absolute; top: 4px; right: 6px; border: none; background: none; color: var(--muted); font-size: 17px; line-height: 1; padding: 2px 4px; cursor: pointer; }
   .ann-x:hover { color: var(--danger); }
@@ -950,7 +1062,7 @@
         <button data-view="today"><span>Today</span><span class="vcount" id="cntToday"></span></button>
         <button data-view="mine"><span>My tasks</span><span class="vcount" id="cntMine"></span></button>
         <button data-view="cal"><span>Calendar</span></button>
-        <button data-view="cmts"><span>Comments</span><span class="vcount hot" id="cntCmts"></span></button>
+        <button data-view="cmts"><span>Inbox</span><span class="vcount hot" id="cntCmts"></span></button>
       </div>
       <input type="text" id="search" placeholder="Search client, JO no. or phone" aria-label="Search orders">
       <div class="seg" id="tabs" role="tablist">
@@ -1135,7 +1247,7 @@
   <button data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Today</span><i class="badge" id="tabBadgeToday"></i></button>
   <button data-tab="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span>My tasks</span><i class="badge mute" id="tabBadgeMine"></i></button>
   <button data-tab="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg><span>Calendar</span></button>
-  <button data-tab="cmts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span>Comments</span><i class="badge" id="tabBadgeCmts"></i></button>
+  <button data-tab="cmts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span>Inbox</span><i class="badge" id="tabBadgeCmts"></i></button>
   <button data-tab="new" class="tab-new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New order</span></button>
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -1436,51 +1548,17 @@ const repTag = d => { const r = d.from && state.repeats.find(x => x.id === d.fro
 const objCount = d => { const ls = objLines(d.obj); if (ls.length < 2 || d.done) return ''; const ok = new Set(d.objDone || []); return `<span class="obj-n">${ls.filter(l => ok.has(l)).length}/${ls.length}</span>`; };
 // My tasks: ask once in a while to turn on phone notifications ("Not now" hides it for a week)
 const PUSH_LATER = 'opsChecklist.pushLater';
-// "Message the team": the owner's note on Today and My tasks for a day; the button is for owners only
-function annCard() {
-  const S = window.SYNC, a = S?.shop && S.ann, boss = !!window.syncPushState?.() && canMoney();
-  const fresh = a && a.text && Date.now() - Date.parse(a.at || 0) < 864e5;
-  const forMe = fresh && (!a.to || canMoney() || a.to.some(n => same(n, myName()))); // a message to some people: only they (and owners) see it
-  if (!forMe && !boss) return '';
-  const head = a?.to && canMoney() ? `Message to ${esc(a.to.join(', '))}` : `Message from ${esc(a?.by || 'the boss')}`;
-  let extra = '';
-  if (forMe && canMoney()) { // owners: the replies (only owners can read them)
-    const rs = (S.replies || []).filter(r => r.ann === a.at).sort((x, y) => String(x.at).localeCompare(String(y.at)));
-    extra = rs.length ? `<div class="ann-replies">${rs.map(r => `<div class="ann-r"><b>${esc(r.name || 'Crew')}</b><span>${cmtTime(r.at)}</span><button type="button" class="ann-x" data-repdel="${esc(r.id)}" aria-label="Delete the reply from ${esc(r.name || 'Crew')}" title="Delete reply">×</button><p>${esc(r.text)}</p></div>`).join('')}</div>` : '<p class="ann-none">No replies yet. Only you see the replies.</p>';
-  } else if (forMe) { // crew: what I replied, and a Reply button
-    const mine = window.syncMyReplies?.(a.at) || [];
-    extra = `${mine.map(t => `<div class="ann-r me"><b>You</b><p>${esc(t)}</p></div>`).join('')}<button type="button" class="ghost ann-reply" data-annreply>Reply to ${esc(a.by || 'the boss')}</button>`;
-  }
-  return `<div class="ann">${forMe ? `<div class="ann-msg"><div class="ann-h"><b>${head}</b><span>${cmtTime(a.at)}${canMoney() ? '<button type="button" class="ann-del" data-anndel>Delete</button>' : ''}</span></div><p>${esc(a.text)}</p>${extra}</div>` : ''}${boss ? '<button type="button" class="ghost ann-btn" data-announce>Message the team</button>' : ''}</div>`;
-}
-async function replyAnn() {
-  const a = window.SYNC?.ann; if (!a) return;
-  const text = await askText(`Reply to ${a.by || 'the boss'}`, `Only ${a.by || 'the boss'} sees your reply.`, '', 'Send', 'Type a reply');
-  if (text) window.syncReply?.(text.slice(0, 500));
-}
-async function announceTeam() {
-  if (!canMoney()) return;
-  const people = teamNames().filter(n => n && !same(n, myName()));
-  const ok = askConfirm('Message the team', `<p class="ann-l">Send to</p>
-    <div class="ta-chips ann-to"><button type="button" class="ta-chip on" data-annto="*">Everyone</button>${people.map(p => `<button type="button" class="ta-chip" data-annto="${esc(p)}">${esc(p)}</button>`).join('')}</div>
-    <textarea id="annText" class="ann-text" rows="3" maxlength="300" placeholder="Type your message" aria-label="Message"></textarea>
-    <p class="hint" style="margin:6px 0 0">They get a notification, and see it on Today for a day.</p>`, 'Send');
-  const chips = () => [...document.querySelectorAll('#cBody [data-annto]')];
-  $('#cBody').onclick = e => {
-    const c = e.target.closest('[data-annto]'); if (!c) return;
-    if (c.dataset.annto === '*') chips().forEach(x => x.classList.toggle('on', x === c));
-    else { c.classList.toggle('on'); chips()[0].classList.toggle('on', !chips().some(x => x.dataset.annto !== '*' && x.classList.contains('on'))); }
-  };
-  $('#annText').focus();
-  const go = await ok; $('#cBody').onclick = null;
-  if (!go) return;
-  const text = ($('#annText')?.value || '').trim();
-  if (!text) return toast('Type a message first');
-  const picked = chips().filter(x => x.dataset.annto !== '*' && x.classList.contains('on')).map(x => x.dataset.annto);
-  window.syncAnnounce?.(text.slice(0, 300), picked.length ? picked : null);
+// Today and My tasks: one line when there are new messages; the messages themselves live in the Inbox.
+function inboxNote() {
+  if (!window.SYNC?.shop) return '';
+  const seen = chatSeen(), me = meUid(), cs = convs().filter(c => unreadIn(c, seen));
+  if (!cs.length) return '';
+  const n = cs.reduce((t, c) => t + unreadIn(c, seen), 0);
+  const who = [...new Set(cs.flatMap(c => c.msgs.filter(m => m.by !== me && String(m.at) > (seen[me + '|' + c.key] || '')).map(m => m.name || 'Someone')))];
+  return `<button type="button" class="ib-note" data-conv-open="${cs.length === 1 ? esc(cs[0].key) : ''}">${IB_ICON}<span><b>${n} new message${n === 1 ? '' : 's'}</b> from ${esc(who.slice(0, 3).join(', '))}${who.length > 3 ? ` and ${who.length - 3} more` : ''}</span><span class="ib-go">Open Inbox</span></button>`;
 }
 // The notices at the top of Today and My tasks: the boss's message, then the ask to turn notifications on.
-const notices = () => annCard() + pushNudge();
+const notices = () => inboxNote() + pushNudge();
 function pushNudge() {
   const st = window.syncPushState?.() || '';
   if (!['ask', 'ios'].includes(st) || Date.now() - (+localStorage.getItem(PUSH_LATER) || 0) < 7 * 864e5) return '';
@@ -1506,7 +1584,7 @@ const myName = () => window.SYNC?.myName || '';
 const teamNames = () => Object.values(window.SYNC?.names || {}).filter(n => !/^ops bot$/i.test((n || '').trim()));
 function counts() {
   const t = today(), rows = taskRows().filter(r => !r.it.done && !paused(r.o)), seen = cmtSeen();
-  const cmts = state.orders.reduce((n, o) => n + (o.deletedAt ? 0 : newCmts(o, seen)), 0);
+  const cmts = state.orders.reduce((n, o) => n + (o.deletedAt ? 0 : newCmts(o, seen)), 0) + chatUnread();
   const lateTasks = rows.filter(r => r.it.due && r.it.due < t).length;
   const dueToday = rows.filter(r => r.it.due === t).length;
   const lateOrders = state.orders.filter(o => !o.deletedAt && o.due && o.due < t && !isDone(o) && !paused(o)).length;
@@ -1540,22 +1618,103 @@ function cmtRow(c, o, onPage, seen) {
 function commentsBlock(o) {
   const list = (o.comments || []).slice().sort((a, b) => a.at.localeCompare(b.at)), seen = cmtSeen();
   return `<section class="cmts" id="cmts"><h3 class="cmts-h">Comments${list.length ? ` <span>${list.length}</span>` : ''}</h3>
-    ${list.length ? list.map(c => cmtRow(c, o, false, seen)).join('') : '<p class="hint" style="margin:0 0 10px">No comments yet. Ask a question or post an update about this order. Your team sees it here and on the Comments page.</p>'}
+    ${list.length ? list.map(c => cmtRow(c, o, false, seen)).join('') : '<p class="hint" style="margin:0 0 10px">No comments yet. Ask a question or post an update about this order. Your team sees it here and in the Inbox.</p>'}
     <form class="cmt-add" id="cmtForm" autocomplete="off"><textarea id="cmtText" rows="2" maxlength="500" placeholder="Write a comment" aria-label="Write a comment">${esc(cmtDraft[o.id] || '')}</textarea><button class="primary" type="submit">Post</button>
       ${window.syncPushState?.() && canMoney() ? '<label class="cmt-all"><input type="checkbox" id="cmtAll"> Notify the whole team (otherwise only the people on this order)</label>' : ''}</form></section>`;
 }
-function renderCmts() {
-  const all = [], seen = cmtSeen();
-  state.orders.forEach(o => { if (!o.deletedAt) (o.comments || []).forEach(c => all.push({ o, c })); });
-  all.sort((a, b) => b.c.at.localeCompare(a.c.at));
-  const nOrders = new Set(all.map(x => x.o.id)).size;
-  $('#main').innerHTML = `<div class="wrap dash">
-    <div class="head"><div><h2>Comments</h2><div class="sub"><span>${all.length ? `${all.length} comment${all.length === 1 ? '' : 's'} on ${nOrders} order${nOrders === 1 ? '' : 's'}` : 'None yet'}</span></div></div></div>
-    <div class="cmts on-page">${all.length ? all.slice(0, 150).map(({ o, c }) => cmtRow(c, o, true, seen)).join('')
-      : '<p class="hint" style="margin:0">Comments from every order show up here, newest first. To write one, open an order and scroll to Comments at the bottom.</p>'}</div>
-  </div>`;
-  if (markCmtsSeen(state.orders.filter(o => !o.deletedAt))) renderList();
+// ---- Inbox: team chat, private chats (two people only) and the comments from every order ----
+const IB_ICON = '<svg class="ib-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>';
+const CHAT_SEEN = 'opsChecklist.chatSeen', ibDraft = {};
+let ibConv = null, ibShown = '';
+const meUid = () => window.SYNC?.user?.uid || '';
+const chatSeen = () => { try { return JSON.parse(localStorage.getItem(CHAT_SEEN)) || {}; } catch (e) { return {}; } };
+const byAt = (x, y) => String(x.at).localeCompare(String(y.at));
+function convs() { // the team chat, then one private chat per teammate
+  const S = window.SYNC; if (!S?.shop) return [];
+  const me = meUid(), legacy = canMoney() ? (S.replies || []) : []; // replies to the old "Message the team" card show in that person's chat
+  const out = [{ key: 'team', name: S.title || 'Team', team: true, msgs: S.chat || [] }];
+  Object.entries(S.names || {}).filter(([u, n]) => u !== me && n && !/^ops bot$/i.test(n.trim())).forEach(([u, n]) => out.push({ key: u, name: n,
+    msgs: [...(S.dm || []).filter(m => (m.users || []).includes(u)), ...legacy.filter(r => r.by === u).map(r => ({ ...r, legacy: true }))].sort(byAt) }));
+  return out;
 }
+const unreadIn = (c, seen) => c.msgs.filter(m => m.by !== meUid() && String(m.at) > (seen[meUid() + '|' + c.key] || '')).length;
+const chatUnread = () => { if (!window.SYNC?.shop) return 0; const s = chatSeen(); return convs().reduce((n, c) => n + unreadIn(c, s), 0); };
+function markConvSeen(c) {
+  const last = c.msgs.reduce((m, x) => String(x.at) > m ? String(x.at) : m, ''), s = chatSeen(), k = meUid() + '|' + c.key;
+  if (!last || last <= (s[k] || '')) return false;
+  s[k] = last; localStorage.setItem(CHAT_SEEN, JSON.stringify(s)); return true;
+}
+const ibHue = name => [...(name || '?')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
+const ibAv = (name, team) => `<span class="ib-av ${team ? 'team' : ''}" style="--h:${ibHue(name)}" aria-hidden="true">${team ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6M15 15c2.6-.2 4.5 1.2 5 4"/></svg>' : esc((name || '?').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase())}</span>`;
+const ibDay = iso => { const d = new Date(iso).toLocaleDateString('en-CA'); return d === today() ? 'Today' : d === addDays(today(), -1) ? 'Yesterday' : new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
+const ibTime = iso => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+function renderInbox() {
+  const S = window.SYNC, team = !!S?.shop, wide = !isPhone(), me = meUid(), seen = chatSeen(), cs = convs(), cseen = cmtSeen();
+  if (ibConv && ibConv !== 'cmts' && !cs.some(c => c.key === ibConv)) ibConv = null;
+  if (!ibConv && wide) ibConv = team ? 'team' : 'cmts';
+  const allC = []; state.orders.forEach(o => { if (!o.deletedAt) (o.comments || []).forEach(c => allC.push({ o, c })); });
+  allC.sort((a, b) => b.c.at.localeCompare(a.c.at));
+  const nNewC = state.orders.reduce((n, o) => n + (o.deletedAt ? 0 : newCmts(o, cseen)), 0);
+  const row = (key, av, name, sub, at, n) => `<button type="button" class="ib-row ${ibConv === key ? 'on' : ''} ${n ? 'unread' : ''}" data-conv="${esc(key)}">${av}<span class="ib-rt"><b>${esc(name)}</b><span>${esc(sub)}</span></span><span class="ib-rm">${at ? `<time>${ibDay(at) === 'Today' ? ibTime(at) : ibDay(at).replace(/^\w+, /, '')}</time>` : ''}${n ? `<i class="ib-n">${n}</i>` : ''}</span></button>`;
+  const prev = c => { const m = c.msgs[c.msgs.length - 1]; return m ? `${m.by === me ? 'You: ' : c.team ? (m.name || 'Someone') + ': ' : ''}${m.text}` : c.team ? 'Everyone in the team' : 'Private chat'; };
+  const people = cs.filter(c => !c.team).sort((a, b) => String(b.msgs.at(-1)?.at || '').localeCompare(String(a.msgs.at(-1)?.at || '')) || a.name.localeCompare(b.name));
+  const list = `<nav class="ib-list" aria-label="Conversations">
+    ${team ? row('team', ibAv('', true), cs[0].name, prev(cs[0]), cs[0].msgs.at(-1)?.at, unreadIn(cs[0], seen)) : ''}
+    ${people.length ? `<p class="ib-lh">Private</p>${people.map(c => row(c.key, ibAv(c.name), c.name, prev(c), c.msgs.at(-1)?.at, unreadIn(c, seen))).join('')}` : ''}
+    <p class="ib-lh">Orders</p>${row('cmts', `<span class="ib-av cm" aria-hidden="true">${IB_ICON}</span>`, 'Order comments', allC[0] ? `${allC[0].c.by}: ${allC[0].c.text}` : 'Comments from every order', allC[0]?.c.at, nNewC)}
+    ${team ? '' : '<p class="hint ib-solo">Sign in and join your team (Account &amp; sync) to chat with your crew.</p>'}
+  </nav>`;
+  let panel = '';
+  const back = wide ? '' : '<button type="button" class="ib-back" data-conv-back aria-label="Back to the list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>';
+  if (ibConv === 'cmts') {
+    panel = `<section class="ib-conv"><header class="ib-ch">${back}<span class="ib-av cm" aria-hidden="true">${IB_ICON}</span><div><b>Order comments</b><span>${allC.length ? `${allC.length} on ${new Set(allC.map(x => x.o.id)).size} orders, newest first` : 'None yet'}</span></div></header>
+      <div class="ib-msgs cm">${allC.length ? allC.slice(0, 150).map(({ o, c }) => cmtRow(c, o, true, cseen)).join('') : '<p class="ib-empty">Comments from every order show up here. To write one, open an order and scroll to Comments.</p>'}</div></section>`;
+  } else if (ibConv) {
+    const c = cs.find(x => x.key === ibConv); let day = '', lastBy = '';
+    const msgs = c.msgs.map(m => {
+      const mine = m.by === me, d = ibDay(m.at), newDay = d !== day, first = newDay || m.by !== lastBy; day = d; lastBy = m.by;
+      const del = m.legacy ? `<button type="button" class="ib-x" data-repdel="${esc(m.id)}" aria-label="Delete message">×</button>`
+        : mine || (c.team && canMoney()) ? `<button type="button" class="ib-x" data-mdel="${c.team ? 'chat' : 'dm'}:${esc(m.id)}" aria-label="Delete message">×</button>` : '';
+      return `${newDay ? `<div class="ib-day"><span>${d}</span></div>` : ''}<div class="ib-m ${mine ? 'me' : ''} ${first ? 'first' : ''}">${c.team && !mine && first ? `<b class="ib-who" style="--h:${ibHue(m.name)}">${esc(m.name || 'Someone')}</b>` : ''}${m.legacy ? '<i class="ib-tag">Reply to your team message</i>' : ''}<p>${esc(m.text)}</p><span class="ib-mt"><time>${ibTime(m.at)}</time>${del}</span></div>`;
+    }).join('');
+    const sub = c.team ? `${Object.keys(S.names || {}).filter(u => !/^ops bot$/i.test((S.names[u] || '').trim())).length} people${canMoney() ? ', and they get a notification' : ''}` : 'Only you two can see this chat';
+    panel = `<section class="ib-conv"><header class="ib-ch">${back}${ibAv(c.name, c.team)}<div><b>${esc(c.name)}</b><span>${sub}</span></div></header>
+      ${S.chatOff ? '<p class="ib-off">Messages are not switched on for this team yet. The team owner needs to update the database rules.</p>' : ''}
+      <div class="ib-msgs" id="ibMsgs">${msgs || `<p class="ib-empty">${c.team ? 'Nothing here yet. A message here goes to everyone in the team.' : `Start a private chat with ${esc(c.name)}. Only the two of you can read it.`}</p>`}</div>
+      <form class="ib-send" id="ibSend" autocomplete="off"><textarea id="ibText" rows="1" maxlength="1000" placeholder="Message ${esc(c.team ? 'the team' : c.name)}" aria-label="Message">${esc(ibDraft[c.key] || '')}</textarea><button class="primary" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg><span>Send</span></button></form></section>`;
+  }
+  const focused = document.activeElement?.id === 'ibText', oldBox = $('#ibMsgs'), stick = !oldBox || oldBox.scrollHeight - oldBox.scrollTop - oldBox.clientHeight < 60;
+  const sig = ibConv + '|' + (cs.find(x => x.key === ibConv)?.msgs.length ?? '');
+  $('#main').innerHTML = `<div class="wrap inbox"><div class="head"><div><h2>Inbox</h2></div></div>
+    <div class="ib ${ibConv ? 'has-conv' : ''}">${list}${panel || '<section class="ib-conv ib-pick"><p class="ib-empty">Pick a conversation.</p></section>'}</div></div>`;
+  const box = $('#ibMsgs');
+  if (box && (stick || sig !== ibShown)) box.scrollTop = box.scrollHeight;
+  if (!wide && ibConv && ibConv !== 'cmts' && sig !== ibShown) { const p = $('.pane'); if (p) p.scrollTop = p.scrollHeight; }
+  ibShown = sig;
+  const t = $('#ibText'); if (t) { ibGrow(t); if (focused) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
+  let changed = false;
+  if (ibConv === 'cmts') changed = markCmtsSeen(state.orders.filter(o => !o.deletedAt));
+  else if (ibConv) changed = markConvSeen(cs.find(x => x.key === ibConv));
+  if (changed) { renderViewsNav(); if (ibConv === 'cmts') renderList(); }
+}
+const ibGrow = t => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; };
+function sendChat() {
+  const t = $('#ibText'), text = (t?.value || '').trim(); if (!text || !ibConv || ibConv === 'cmts') return t?.focus();
+  window.syncChatSend?.(ibConv === 'team' ? null : ibConv, text);
+  delete ibDraft[ibConv]; t.value = ''; ibGrow(t); t.focus();
+}
+$('#main').addEventListener('input', e => { if (e.target.id === 'ibText') { ibDraft[ibConv] = e.target.value; ibGrow(e.target); } });
+$('#main').addEventListener('submit', e => { if (e.target.id !== 'ibSend') return; e.preventDefault(); sendChat(); });
+$('#main').addEventListener('keydown', e => { if (e.target.id === 'ibText' && e.key === 'Enter' && !e.shiftKey && (!isPhone() || e.ctrlKey || e.metaKey)) { e.preventDefault(); sendChat(); } });
+$('#main').addEventListener('click', async e => {
+  const cv = e.target.closest('[data-conv]'); if (cv) { ibConv = cv.dataset.conv; renderInbox(); if (ibConv !== 'cmts') $('#ibText')?.focus({ preventScroll: true }); return; }
+  if (e.target.closest('[data-conv-back]')) { ibConv = null; renderInbox(); $('.pane').scrollTop = 0; return; }
+  const op = e.target.closest('[data-conv-open]'); if (op) { ibConv = op.dataset.convOpen || (isPhone() ? null : 'team'); openView('cmts'); return; }
+  const md = e.target.closest('[data-mdel]'); if (md) {
+    const [kind, id] = md.dataset.mdel.split(':');
+    if (await askConfirm('Delete this message?', `<p style="margin:0">It's removed for ${kind === 'dm' ? 'both of you' : 'everyone in the team'}.</p>`, 'Delete')) window.syncChatDelete?.(kind, id);
+  }
+});
 function postCmt() {
   const o = order(), text = (cmtDraft[o?.id] ?? $('#cmtText')?.value ?? '').trim();
   if (!o) return;
@@ -1727,6 +1886,7 @@ function renderMine() {
       ${people.length > 1 ? `<div class="who-pick"><span>Show tasks for</span><div class="ta-chips"><button type="button" class="ta-chip ${ALL ? 'on' : ''}" data-mwho="*">Everyone</button>${people.map(p => `<button type="button" class="ta-chip ${!ALL && same(p, mineWho) ? 'on' : ''}" data-mwho="${esc(p)}">${esc(p)}</button>`).join('')}${crewBtn}</div></div>` : crewBtn ? `<div class="who-pick"><div class="ta-chips">${crewBtn}</div></div>` : ''}
     </div></div>
     ${notices()}
+    ${canMoney() && !ALL && mineWho ? crewCard(mineWho) : ''}
     <div class="mine-tools">${mineWho && !ALL ? `<div class="mission-print"><label>Missions for <input type="date" id="mpDay" value="${addDays(today(), 1)}" aria-label="Day of the mission list"></label>
       <button id="btnMissions" class="btn-mission" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Print missions</button></div>` : ''}
     <button id="btnNewMission" class="ta-new ${missionFormOpen ? 'open' : ''}" type="button" aria-expanded="${missionFormOpen}">${missionFormOpen ? 'Close' : '+ New mission'}</button></div>
@@ -1736,6 +1896,7 @@ function renderMine() {
       <div class="ta-top"><span class="ta-tag">New mission</span><span class="ta-hint">Give someone a job for the day</span></div>
       <label class="ta-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
         <input id="tdTitle" type="text" maxlength="120" placeholder="What needs doing?" aria-label="Task"></label>
+      ${canMoney() ? '<div class="ta-best" id="tdBest" hidden></div>' : ''}
       <textarea id="tdObj" class="ta-obj" rows="3" maxlength="600" placeholder="Objectives, one per line (optional)&#10;e.g. Print 20 shirts&#10;Check the sizes before packing" aria-label="Objectives, one per line"></textarea>
       <div class="ta-row">
         <span class="ta-lab">For</span>
@@ -1808,10 +1969,7 @@ $('#main').addEventListener('click', e => {
   if (tall) { const on = !tall.classList.contains('on'); document.querySelectorAll('#todoAdd [data-tdwho]').forEach(b => b.classList.toggle('on', on)); syncAll(); return; }
   if (e.target.closest('[data-crew]')) { window.openCrew?.(); return; }
   if (e.target.closest('[data-pushon]')) { window.syncPushOn?.(); return; }
-  if (e.target.closest('[data-announce]')) { announceTeam(); return; }
-  if (e.target.closest('[data-anndel]')) { askConfirm('Delete this message?', "<p style=\"margin:0\">It's removed from everyone's Today and My tasks, with its replies. Notifications already sent stay on their phones.</p>", 'Delete message').then(ok => { if (ok) window.syncDeleteAnn?.(); }); return; }
   const rpd = e.target.closest('[data-repdel]'); if (rpd) { window.syncDeleteReply?.(rpd.dataset.repdel); return; }
-  if (e.target.closest('[data-annreply]')) { replyAnn(); return; }
   if (e.target.closest('[data-pushlater]')) { localStorage.setItem(PUSH_LATER, String(Date.now())); renderMain(); return; }
   const mw = e.target.closest('[data-mwho]');
   if (mw) { mineWho = mw.dataset.mwho; return renderMain(); }
@@ -1961,6 +2119,94 @@ function rankOf(who) {
   const n = doneCount(who), i = RANKS.findLastIndex(r => n >= r.at), cur = RANKS[i], next = RANKS[i + 1];
   return { n, name: cur.name, next, pct: next ? Math.round((n - cur.at) / (next.at - cur.at) * 100) : 100 };
 }
+// ---- Crew profiles (owners only): skills rated 1 to 5, strong points, what needs work; the stats come from the missions ----
+const SKILLS = [ // the usual jobs in a T-shirt shop, with the words that hint at each in a mission title
+  ['Design', 'design layout mockup artwork logo edit'], ['Printing', 'print dtf screen sublimation ink film'], ['Heat press', 'press heat'],
+  ['Cutting and weeding', 'cut weed vinyl plotter cutter'], ['Sewing', 'sew tahi stitch'], ['Quality check', 'check inspect sizes size quality'],
+  ['Folding and packing', 'fold pack tupi bag box label'], ['Customer service', 'client customer chat reply inquiry'], ['Delivery', 'deliver ship lalamove pickup hatid rider'],
+];
+const LOCAL_CREW = 'opsChecklist.crew';
+const crewId = who => 'p_' + nameKey(who);
+const crewAll = () => window.SYNC?.shop ? (window.SYNC.crew || {}) : (() => { try { return JSON.parse(localStorage.getItem(LOCAL_CREW)) || {}; } catch (e) { return {}; } })();
+const crewOf = who => crewAll()[crewId(who)] || null;
+function saveCrew(who, data) {
+  const id = crewId(who), d = { ...data, name: who.trim(), at: new Date().toISOString() };
+  if (!window.SYNC?.shop) { const all = crewAll(); all[id] = d; localStorage.setItem(LOCAL_CREW, JSON.stringify(all)); return; }
+  window.syncSaveCrew?.(id, d).catch(e => { console.warn('crew save', e); toast(e.code === 'permission-denied' ? 'Profiles are not switched on for this team yet.' : 'Could not save the profile. Check your internet and try again.'); });
+}
+function crewStats(who) {
+  const t = today(), mine = state.todos.filter(d => same(d.who, who)), dated = mine.filter(d => d.done && d.date && d.doneAt);
+  const onTime = dated.filter(d => new Date(d.doneAt).toLocaleDateString('en-CA') <= d.date).length;
+  return { total: doneCount(who), week: doneCount(who, Date.now() - 7 * 864e5), late: mine.filter(d => !d.done && d.date && d.date < t).length,
+    onTime: dated.length ? Math.round(onTime / dated.length * 100) : null, rank: rankOf(who) };
+}
+const ccDots = v => `<span class="cc-lv" aria-label="${v} of 5">${'<i class="on"></i>'.repeat(v)}${'<i></i>'.repeat(5 - v)}</span>`;
+function crewCard(who) {
+  const p = crewOf(who), st = crewStats(who), sk = Object.entries(p?.skills || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return `<section class="crew-card" aria-label="${esc(who)}'s profile">
+    <div class="cc-stats">
+      <div><b>${st.rank.name}</b><span>Rank</span></div>
+      <div><b>${st.total}</b><span>Missions done</span></div>
+      <div><b>${st.week}</b><span>Last 7 days</span></div>
+      <div><b class="${st.onTime != null && st.onTime < 70 ? 'low' : ''}">${st.onTime == null ? '\u2013' : st.onTime + '%'}</b><span>On time${st.late ? `, <em>${st.late} late now</em>` : ''}</span></div>
+    </div>
+    <div class="cc-body">
+      <div class="cc-skills">${sk.length ? sk.map(([n, v]) => `<div class="cc-sk"><span>${esc(n)}</span>${ccDots(v)}</div>`).join('') : `<p class="cc-none">No skills yet. Rate what ${esc(who)} is good at, and the app suggests the right person when you make a mission.</p>`}</div>
+      ${p?.strong || p?.weak ? `<div class="cc-notes">${p.strong ? `<p><b class="up">Strong at</b>${esc(p.strong)}</p>` : ''}${p.weak ? `<p><b class="dn">Needs work on</b>${esc(p.weak)}</p>` : ''}</div>` : ''}
+    </div>
+    <div class="cc-foot"><span>Only owners see this profile</span><button type="button" class="ghost" data-crewedit="${esc(who)}">${p ? 'Edit profile' : 'Set up profile'}</button></div>
+  </section>`;
+}
+async function editCrew(who) {
+  const p = crewOf(who) || {}, skills = { ...(p.skills || {}) }, names = [...new Set([...SKILLS.map(s => s[0]), ...Object.keys(skills)])];
+  const rows = () => names.map(n => `<div class="ce-row"><span>${esc(n)}</span><span class="ce-lv">${[1, 2, 3, 4, 5].map(v => `<button type="button" class="${(skills[n] || 0) >= v ? 'on' : ''}" data-cesk="${esc(n)}" data-celv="${v}" aria-label="${esc(n)}: ${v} of 5"></button>`).join('')}</span></div>`).join('');
+  const ok = askConfirm(`${who}'s profile`, `<p class="ce-l">Skills <span>Tap 1 to 5. Tap the same dot again to clear.</span></p><div class="ce-sk" id="ceSk">${rows()}</div>
+    <div class="ce-add"><input id="ceNew" type="text" maxlength="40" placeholder="Add a skill, e.g. Embroidery" aria-label="New skill"><button type="button" class="ghost" data-ceadd>Add</button></div>
+    <label class="ce-l" for="ceStrong">Strong at</label><textarea id="ceStrong" class="ann-text" rows="2" maxlength="300" placeholder="e.g. Fast and careful on the heat press">${esc(p.strong || '')}</textarea>
+    <label class="ce-l" for="ceWeak">Needs work on</label><textarea id="ceWeak" class="ann-text" rows="2" maxlength="300" placeholder="e.g. Check the sizes before packing">${esc(p.weak || '')}</textarea>`, 'Save profile');
+  $('#cBody').onclick = e => {
+    const b = e.target.closest('[data-cesk]');
+    if (b) { const n = b.dataset.cesk, v = +b.dataset.celv; skills[n] = skills[n] === v ? 0 : v; $('#ceSk').innerHTML = rows(); return; }
+    if (e.target.closest('[data-ceadd]')) {
+      const n = $('#ceNew').value.trim().slice(0, 40);
+      if (n && !names.some(x => same(x, n))) { names.push(n); skills[n] = 3; $('#ceSk').innerHTML = rows(); }
+      $('#ceNew').value = ''; $('#ceNew').focus();
+    }
+  };
+  $('#cBody').onkeydown = e => { if (e.target.id === 'ceNew' && e.key === 'Enter') { e.preventDefault(); $('#cBody [data-ceadd]').click(); } };
+  const go = await ok, strong = ($('#ceStrong')?.value || '').trim(), weak = ($('#ceWeak')?.value || '').trim();
+  $('#cBody').onclick = $('#cBody').onkeydown = null;
+  if (!go) return;
+  saveCrew(who, { skills: Object.fromEntries(Object.entries(skills).filter(([, v]) => v > 0)), strong: strong.slice(0, 300), weak: weak.slice(0, 300) });
+  renderMain(); toast('Profile saved');
+}
+function bestFor(title) { // people whose rated skills match the words of a mission title, best first
+  const words = (title || '').toLowerCase().match(/[a-z0-9]+/g) || [];
+  if (!words.length) return [];
+  const keys = n => { const d = SKILLS.find(s => same(s[0], n)); return ((d ? d[1] + ' ' : '') + n.toLowerCase()).match(/[a-z0-9]+/g).filter(w => w.length >= 3 && w !== 'and' && w !== 'the'); };
+  const best = new Map();
+  Object.values(crewAll()).forEach(p => Object.entries(p.skills || {}).forEach(([n, v]) => {
+    if (!(v > 0) || !p.name || !keys(n).some(k => words.some(w => w.startsWith(k) || (w.length >= 4 && k.startsWith(w))))) return;
+    const id = p.name.toLowerCase(); if (!best.has(id) || best.get(id).v < v) best.set(id, { who: p.name, skill: n, v });
+  }));
+  return [...best.values()].sort((a, b) => b.v - a.v).slice(0, 3);
+}
+function showBest() {
+  const box = $('#tdBest'); if (!box) return;
+  const b = bestFor($('#tdTitle')?.value);
+  box.hidden = !b.length;
+  box.innerHTML = b.length ? `<span>Best for this</span>${b.map(x => `<button type="button" class="ta-chip best" data-tdbest="${esc(x.who)}">${esc(x.who)}<small>${esc(x.skill)} ${x.v}/5</small></button>`).join('')}` : '';
+}
+$('#main').addEventListener('input', e => { if (e.target.id === 'tdTitle') showBest(); });
+$('#main').addEventListener('click', e => {
+  const ed = e.target.closest('[data-crewedit]'); if (ed) { editCrew(ed.dataset.crewedit); return; }
+  const bf = e.target.closest('[data-tdbest]'); if (!bf) return;
+  const who = bf.dataset.tdbest, chips = [...document.querySelectorAll('#todoAdd [data-tdwho]')];
+  chips.forEach(c => c.classList.toggle('on', same(c.dataset.tdwho, who)));
+  document.querySelector('#todoAdd [data-tdall]')?.classList.remove('on');
+  if (!chips.some(c => same(c.dataset.tdwho, who)) && $('#tdWho')) $('#tdWho').value = who;
+  else if ($('#tdWho')) $('#tdWho').value = '';
+});
 function leaderboard(people) {
   const from = Date.now() - 7 * 864e5;
   return people.map(who => ({ who, n: doneCount(who, from) })).filter(b => b.n > 0).sort((a, b) => b.n - a.n).slice(0, 5);
@@ -2066,9 +2312,9 @@ function renderList() {
 
 function renderMain() {
   const o = order();
-  $('#mbarTitle').textContent = o ? o.client : { mine: 'My tasks', cal: 'Calendar', cmts: 'Comments' }[view] || 'Today';
+  $('#mbarTitle').textContent = o ? o.client : { mine: 'My tasks', cal: 'Calendar', cmts: 'Inbox' }[view] || 'Today';
   $('#btnBack').hidden = !o; // Today and My tasks are reached from the tab bar
-  if (!o) return view === 'mine' ? renderMine() : view === 'cal' ? renderCal() : view === 'cmts' ? renderCmts() : renderToday();
+  if (!o) return view === 'mine' ? renderMine() : view === 'cal' ? renderCal() : view === 'cmts' ? renderInbox() : renderToday();
   const s = stats(o), t = today(), items = o.items;
   const rows = items.map((it, i) => {
     const group = isGroup(items, i);
@@ -3253,7 +3499,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=42').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=43').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];

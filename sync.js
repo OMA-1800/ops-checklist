@@ -237,9 +237,13 @@ function watchMoney(shop, live) {
 function setRole(boss, shop, live) {
   const was = SY.boss;
   SY.boss = boss;
-  unsubMoney?.(); unsubPay?.(); unsubReplies?.(); unsubMoney = unsubPay = unsubReplies = null; srv.money = srv.pay = null; SY.replies = []; repliesTidied = false;
+  unsubMoney?.(); unsubPay?.(); unsubReplies?.(); unsubCrew?.(); unsubMoney = unsubPay = unsubReplies = unsubCrew = null; srv.money = srv.pay = null; SY.replies = []; SY.crew = {}; repliesTidied = false;
   if (boss) {
     watchMoney(shop, live);
+    unsubCrew = fb.F.onSnapshot(fb.F.collection(fb.db, 'shops', shop, 'crew'), snap => { // crew profiles: owners only (rules)
+      if (!live()) return;
+      const c = {}; snap.forEach(d => { c[d.id] = d.data(); }); SY.crew = c; O.refresh();
+    }, e => console.warn('crew profiles', e.code));
     const { F, db } = fb; // replies to "Message the team": owners only (rules)
     unsubReplies = F.onSnapshot(F.collection(db, 'shops', shop, 'replies'), snap => {
       if (!live()) return;
@@ -324,6 +328,7 @@ function connect(shop) {
     O.refresh(); // team names feed the "For" suggestions and My tasks
     renderCard();
   }, err => { if (live() && err.code === 'permission-denied') { disconnect(); setStatus('error', 'This account is no longer in this team, or the database rules are not published. Sign out, or ask the team owner.'); } });
+  watchInbox(shop, live);
   unsubItems = F.onSnapshot(F.collection(db, 'shops', shop, 'items'), { includeMetadataChanges: true }, snap => {
     if (!live()) return;
     const m = snap.metadata;
@@ -343,7 +348,7 @@ function connect(shop) {
     setStatus(m.hasPendingWrites ? 'saving' : m.fromCache ? 'offline' : 'synced');
   }, err => { console.error(err); setStatus('error', err.code === 'permission-denied' ? errMsg(err) : 'Sync stopped. Reopen the app to try again.'); });
 }
-function disconnect() { gen++; [unsubItems, unsubShop, unsubMoney, unsubPay, unsubReplies].forEach(u => u?.()); unsubItems = unsubShop = unsubMoney = unsubPay = unsubReplies = null; SY.replies = []; }
+function disconnect() { gen++; [unsubItems, unsubShop, unsubMoney, unsubPay, unsubReplies, unsubChat, unsubDm, unsubCrew].forEach(u => u?.()); unsubItems = unsubShop = unsubMoney = unsubPay = unsubReplies = unsubChat = unsubDm = unsubCrew = null; SY.replies = []; SY.chat = []; SY.dm = []; SY.chatOff = false; SY.crew = {}; }
 
 // The starter T-shirt template exists on every new device with its own id. When a device joins,
 // drop its copies of templates the team already has (same name and tasks), so they don't double up.
@@ -520,6 +525,55 @@ window.syncAnnounce = async (text, to) => { // to: names, or none for everyone
     const r = await pushCall('/announce', { shop, text: ann.text, ...(ann.to ? { to: ann.to } : {}) });
     O.toast(r?.people ? `Message sent to ${r.people} ${r.people === 1 ? 'person' : 'people'}` : 'Message posted. Nobody in the team has notifications on yet.');
   } catch (e) { console.warn('announce', e); O.toast('Could not send the message. Check your internet and try again.'); }
+};
+// ---------- Inbox: team chat (every member) and private chats (two people) ----------
+// shops/{shop}/chat/{id} = {by, name, text, at}; shops/{shop}/dm/{id} = {users: [uid, uid], by, name, to, text, at}.
+// The rules let only the two people read a private chat. Each person removes their own messages after 30 days.
+let unsubChat = null, unsubDm = null, unsubCrew = null;
+SY.crew = {};
+// Crew profiles (owners): shops/{shop}/crew/p_<name key> = {name, skills: {skill: 1-5}, strong, weak, at}
+window.syncSaveCrew = (id, data) => {
+  if (!SY.shop || !SY.boss) return Promise.reject(new Error('owners only'));
+  SY.crew = { ...SY.crew, [id]: data };
+  return fb.F.setDoc(fb.F.doc(fb.db, 'shops', SY.shop, 'crew', id), data);
+};
+SY.chat = []; SY.dm = [];
+const KEEP_CHAT = 30 * 864e5;
+function watchInbox(shop, live) {
+  const { F, db } = fb, me = SY.user.uid, tidy = {};
+  const take = (kind, coll) => snap => {
+    if (!live()) return;
+    const a = []; snap.forEach(d => a.push({ id: d.id, ...d.data() }));
+    SY[kind] = a.sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    if (!snap.metadata?.fromCache && !tidy[kind]) { // once per connect
+      tidy[kind] = true;
+      a.filter(m => m.by === me && !(Date.now() - Date.parse(m.at) < KEEP_CHAT)).forEach(m => F.deleteDoc(F.doc(db, 'shops', shop, coll, m.id)).catch(console.warn));
+    }
+    O.refresh();
+  };
+  const off = e => { if (!live()) return; console.warn('inbox', e.code || e.message); if (e.code === 'permission-denied') { SY.chatOff = true; O.refresh(); } };
+  unsubChat = F.onSnapshot(F.collection(db, 'shops', shop, 'chat'), take('chat', 'chat'), off);
+  unsubDm = F.onSnapshot(F.query(F.collection(db, 'shops', shop, 'dm'), F.where('users', 'array-contains', me)), take('dm', 'dm'), off);
+}
+window.syncChatSend = (to, text) => { // to: a member's uid for a private chat, or nothing for the team
+  if (!SY.shop || !SY.user || !text) return;
+  const { F, db } = fb, shop = SY.shop, me = SY.user.uid, name = SY.myName || defaultName(SY.user);
+  const t = text.slice(0, 1000), at = new Date().toISOString();
+  const data = to ? { users: [me, to], by: me, name, to, text: t, at } : { by: me, name, text: t, at };
+  F.setDoc(F.doc(F.collection(db, 'shops', shop, to ? 'dm' : 'chat')), data)
+    .catch(e => { console.warn('chat send', e); O.toast(e.code === 'permission-denied' ? 'Messages are not set up for this team yet.' : 'Could not send. Check your internet and try again.'); });
+  if (!to && SY.owner === me) F.updateDoc(F.doc(db, 'shops', shop), { ann: { text: t.slice(0, 300), by: name, at } }).catch(console.warn); // older app versions show it on Today
+  if (!PUSH_URL) return;
+  const isBoss = uid => uid === SY.owner || SY.admins.includes(uid);
+  const call = SY.boss ? pushCall('/announce', { shop, text: t.slice(0, 300), ...(to ? { to: [SY.names[to] || ''] } : {}) }) // the boss: to everyone, or to that person
+    : !to || isBoss(to) ? pushCall('/reply', { shop, text: t.slice(0, 500) }) : null; // crew: the owners hear about it; chats between crew have no notification yet
+  call?.catch(e => console.warn('chat notify', e.message));
+};
+window.syncChatDelete = (kind, id) => {
+  if (!SY.shop || !id) return;
+  const { F, db } = fb;
+  F.deleteDoc(F.doc(db, 'shops', SY.shop, kind === 'dm' ? 'dm' : 'chat', id)).then(() => O.toast('Message deleted'))
+    .catch(e => { console.warn('chat delete', e); O.toast('Could not delete the message.'); });
 };
 // Owners take a message down (with its replies), or delete one reply. Only the team's creator saves messages on the team record.
 window.syncDeleteAnn = async () => {
