@@ -207,18 +207,19 @@ const defaultName = u => (u?.email || '').split('@')[0];
 function updateMyName() { SY.myName = (SY.names[SY.user?.uid] || '').trim() || defaultName(SY.user); }
 
 // ---------- connect ----------
-let tidied = false, serverSeen = false;
+let tidied = false, serverSeen = false, merged = false;
 function tidy() {
-  if (tidied || !serverSeen || SY.boss === null) return;
+  if (tidied || !serverSeen || !merged || SY.boss === null) return;
   tidied = true;
   O.takeLocalArchive().forEach(o => window.syncArchive.put(o)); // archived before signing in: move it to the team
   O.housekeep();
   O.uploadPendingFiles?.(); // pictures added before signing in or while offline
 }
 function tryReconcile() {
-  tidy();
   if (SY.boss === null || !srv.items || (SY.boss && (!srv.money || !srv.pay))) return;
   reconcile(new Map([...srv.items, ...(SY.boss ? [...srv.money, ...srv.pay] : [])]));
+  merged = true; // housekeeping (cleanup, ranks, repeating missions) works on the team's data, never on a new device's empty copy
+  tidy();
   if (SY.boss) moveArchiveMoney();
 }
 function watchMoney(shop, live) {
@@ -306,7 +307,7 @@ function connect(shop) {
   base = loadBase(shop);
   let first = base.size === 0; // first time on this device: merge this device's orders with the team's
   const g = ++gen, live = () => g === gen;
-  tidied = serverSeen = false; // archive upload + housekeeping run once per connect, after real data arrives and the role is known
+  tidied = serverSeen = merged = false; // archive upload + housekeeping run once per connect, after real data arrives and the role is known
   setStatus('connecting');
   unsubShop = F.onSnapshot(F.doc(db, 'shops', shop), snap => {
     if (!live() || !snap.exists()) return;

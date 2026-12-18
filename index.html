@@ -219,28 +219,38 @@
     @keyframes settle { from { opacity: 0; transform: translateY(18px); } }
   }
 
-  /* What's new: a phone lock screen with the app's notifications (always dark, it's a phone) */
-  .new-grid { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 64px; align-items: center; }
+  /* "Know your shop is on track": the owner's Today board, missions with objectives */
+  .new-grid { display: grid; grid-template-columns: minmax(300px, 400px) 1fr; gap: 64px; align-items: center; }
   .new .intro { margin-bottom: 28px; }
-  .lock { border-radius: 38px; padding: 34px 14px 26px; color: #fff; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 30px 80px rgba(20,6,40,.45);
-    background: radial-gradient(120% 70% at 20% 0%, #5A1F6E 0%, transparent 60%), radial-gradient(90% 60% at 100% 100%, #8A2A3F 0%, transparent 60%), #160A26; }
-  .lock-clock { text-align: center; font-family: var(--font-display); font-weight: 700; font-size: 64px; line-height: 1; letter-spacing: -.02em; }
-  .lock-date { text-align: center; font-size: 15px; opacity: .8; margin: 6px 0 26px; }
-  .notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .notes li { display: grid; grid-template-columns: 34px 1fr; gap: 10px; padding: 11px 12px; border-radius: 18px; background: rgba(255,255,255,.14); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-  .notes .ic svg { width: 34px; height: 34px; display: block; }
-  .n-top { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
-  .n-top time { opacity: .65; font-size: 12.5px; white-space: nowrap; }
-  .notes p { margin: 1px 0 0; font-size: 14px; line-height: 1.35; opacity: .9; }
+  .board { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 18px 18px 8px; transform: rotate(-1deg); }
+  .board-head { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 12px; }
+  .board-head b { font-family: var(--font-display); font-size: 22px; }
+  .board-head span { color: var(--muted); font-size: 13.5px; }
+  .ms-list { list-style: none; margin: 0; padding: 0; }
+  .ms { padding: 12px 0; border-top: 1px solid var(--line); }
+  .ms-top { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .ms-rank { font-size: 12px; color: var(--muted); }
+  .ms-st { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .ms-st.wait { color: var(--accent); }
+  .ms-st.late { color: var(--accent); }
+  .ms-t { font-weight: 600; margin: 3px 0 8px; line-height: 1.3; }
+  .ms-bar { height: 5px; background: var(--panel-2); border-radius: 5px; overflow: hidden; margin-bottom: 8px; }
+  .ms-bar i { display: block; height: 100%; width: var(--p); background: var(--accent); border-radius: 5px; }
+  [data-theme="neon"] .ms-bar i { background: var(--sunset); }
+  .ms-obj { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+  .ms-obj li { display: flex; align-items: center; gap: 8px; }
+  .ms-obj .ob { width: 13px; height: 13px; border: 2px solid var(--line-strong); border-radius: 4px; flex: none; box-sizing: border-box; }
+  .ms-obj .ok { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+  .ms-obj .ok .ob { background: var(--accent); border-color: var(--accent); }
   .news { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px 32px; margin: 0; padding: 0; list-style: none; }
   .news h3 { margin: 0 0 4px; font-size: 17px; }
   .news p { margin: 0; color: var(--muted); font-size: 15px; }
   [data-theme="neon"] .news h3 { font-family: var(--font-display); font-style: italic; text-transform: uppercase; letter-spacing: .02em; font-size: 16px; }
-  @media (max-width: 860px) { .new-grid { grid-template-columns: 1fr; gap: 40px; } .lock { max-width: 380px; margin: 0 auto; width: 100%; box-sizing: border-box; } }
+  @media (max-width: 860px) { .new-grid { grid-template-columns: 1fr; gap: 40px; } .board { max-width: 440px; margin: 0 auto; width: 100%; box-sizing: border-box; transform: none; } }
   @media (max-width: 560px) { .news { grid-template-columns: 1fr; } }
   @media (prefers-reduced-motion: no-preference) {
-    .notes li { animation: note-in .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(.35s + var(--i) * .35s); }
-    @keyframes note-in { from { opacity: 0; transform: translateY(-14px) scale(.97); } }
+    .ms-bar i { animation: ms-fill .9s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(.3s + var(--i, 0) * .25s); }
+    @keyframes ms-fill { from { width: 0; } }
   }
 </style>
 </head>
@@ -313,26 +323,39 @@
 
 <section id="new" class="new">
   <div class="wrap new-grid">
-    <div class="lock" role="img" aria-label="A phone's lock screen showing notifications from Ops Checklist: the morning list, a new mission, a message from the boss and a comment on an order">
-      <div class="lock-clock">7:02</div>
-      <div class="lock-date">Saturday, December 19</div>
-      <ul class="notes">
-        <li style="--i:0"><span class="ic" aria-hidden="true"><svg viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="10" fill="#FF3E8A"/><path d="M11.5 20.5 l6 6 l11 -12" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><div class="n-top"><b>2 missions today</b><time>7:00 AM</time></div><p>Print the Bayanihan order, Sweep the shop</p></div></li>
-        <li style="--i:1"><span class="ic" aria-hidden="true"><svg viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="10" fill="#FF3E8A"/><path d="M11.5 20.5 l6 6 l11 -12" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><div class="n-top"><b>New mission from Boss</b><time>7:01 AM</time></div><p>Press 120 shirts (3 objectives)</p></div></li>
-        <li style="--i:2"><span class="ic" aria-hidden="true"><svg viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="10" fill="#FF3E8A"/><path d="M11.5 20.5 l6 6 l11 -12" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><div class="n-top"><b>Message from Boss</b><time>7:01 AM</time></div><p>Linis muna ng shop bago mag-print. Meeting 5pm.</p></div></li>
-        <li style="--i:3"><span class="ic" aria-hidden="true"><svg viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="10" fill="#FF3E8A"/><path d="M11.5 20.5 l6 6 l11 -12" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><div class="n-top"><b>Boss commented on Juan</b><time>now</time></div><p>Use the blue ink on the front</p></div></li>
+    <div class="board" role="img" aria-label="Example of the owner's Today screen: each person's mission for the day, with their objectives and how far along they are">
+      <div class="board-head"><b>Today</b><span>3 people, 3 missions</span></div>
+      <ul class="ms-list">
+        <li class="ms" style="--i:0">
+          <div class="ms-top"><b>Bart</b><span class="ms-rank">Pro</span><span class="ms-st ">2 of 3</span></div>
+          <div class="ms-t">Press 120 shirts for Barangay Fun Run</div>
+          <div class="ms-bar" aria-hidden="true"><i style="--p:67%"></i></div>
+          <ul class="ms-obj"><li class="ok"><span class="ob" aria-hidden="true"></span>Heat press set to 160°C</li><li class="ok"><span class="ob" aria-hidden="true"></span>Front print, 120 pcs</li><li class=""><span class="ob" aria-hidden="true"></span>Fold and count by size</li></ul>
+        </li>
+        <li class="ms" style="--i:1">
+          <div class="ms-top"><b>Siets</b><span class="ms-rank">Runner</span><span class="ms-st wait">Waiting for your OK</span></div>
+          <div class="ms-t">Prepare the DTF films</div>
+          <div class="ms-bar" aria-hidden="true"><i style="--p:100%"></i></div>
+          <ul class="ms-obj"><li class="ok"><span class="ob" aria-hidden="true"></span>Print films for 3 orders</li><li class="ok"><span class="ob" aria-hidden="true"></span>Cut and label</li></ul>
+        </li>
+        <li class="ms" style="--i:2">
+          <div class="ms-top"><b>Miss Leigh</b><span class="ms-rank">Veteran</span><span class="ms-st late">Due today</span></div>
+          <div class="ms-t">Follow up the unpaid orders</div>
+          <div class="ms-bar" aria-hidden="true"><i style="--p:0%"></i></div>
+          <ul class="ms-obj"><li class=""><span class="ob" aria-hidden="true"></span>Message 4 clients</li><li class=""><span class="ob" aria-hidden="true"></span>Update the order list</li></ul>
+        </li>
       </ul>
     </div>
     <div>
-      <h2>What's new</h2>
-      <p class="intro">Your crew hears about the work the moment it's theirs, even with the app closed.</p>
+      <h2>Know your shop is on track</h2>
+      <p class="intro">Every person knows what to do today. You see how far along they are without asking anyone.</p>
       <ul class="news">
-        <li><h3>Notifications on the phone</h3><p>A new mission, a message from the boss, a comment on your order, and a list each morning of what's due. Turn it on once from My tasks.</p></li>
-        <li><h3>Message the team</h3><p>The owner sends a note to everyone, or only to the people picked. It stays at the top of Today for the day.</p></li>
-        <li><h3>Replies only the boss reads</h3><p>The crew can answer the owner's message. Nobody else sees the replies, and the crew can't message each other.</p></li>
-        <li><h3>Comments reach the right people</h3><p>Comment on an order and the people working on it are told. Owners can tell the whole team instead.</p></li>
-        <li><h3>Missions with objectives</h3><p>Give a mission a short checklist. Finishing it earns respect and moves your crew up the ranks.</p></li>
-        <li><h3>Prices stay with the owners</h3><p>Staff see orders, sizes and tasks. Prices, payments and balances are for owners only.</p></li>
+        <li><h3>Missions for your crew</h3><p>Give each person their work for the day, or one mission to several people at once.</p></li>
+        <li><h3>Objectives inside each mission</h3><p>Break a mission into a short checklist, so "done" means the same thing to everyone.</p></li>
+        <li><h3>Progress at a glance</h3><p>Every ticked objective shows on your screen right away, with the name of the person who did it.</p></li>
+        <li><h3>Nothing counts until you approve it</h3><p>Work that needs your OK waits for you, so mistakes are caught before they reach the client.</p></li>
+        <li><h3>Late work stands out</h3><p>Missions and order steps that are due today or overdue are flagged, so you know where to look first.</p></li>
+        <li><h3>A reason to finish</h3><p>Finished missions earn respect, and your crew moves up from Rookie to Legend.</p></li>
       </ul>
     </div>
   </div>
@@ -433,7 +456,7 @@
   <div class="wrap split">
     <div><h2>On every device</h2></div>
     <div class="devices">
-      <div><h3>iPhone and iPad</h3><p>Open the app in Safari, tap Share, then <b>Add to Home Screen</b>. It gets its own icon, opens like an app, and can show notifications (iOS 16.4 or later).</p></div>
+      <div><h3>iPhone and iPad</h3><p>Open the app in Safari, tap Share, then <b>Add to Home Screen</b>. It gets its own icon and opens like an app.</p></div>
       <div><h3>Windows PC and Mac</h3><p>Open it in Edge, Chrome or Safari. Install it from the address bar for its own window.</p></div>
       <div><h3>Android</h3><p>Open it in Chrome and choose <b>Add to Home screen</b>.</p></div>
       <div><h3>Neon, light and dark</h3><p>Pick the look that suits your shop, from the night-shift neon to plain light.</p></div>

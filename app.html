@@ -737,7 +737,30 @@
 
   /* ---- phone extras: bottom tab bar, short task rows, size grid ---- */
   .tabbar { display: none; }
-  .item .more { display: none; }
+  /* a task shows only what's filled in; "+ Due, For, note, file" opens the rest (phone and PC) */
+  .item:not(.open) .unset { display: none; }
+  .item .more { display: inline-flex; border: none; background: none; padding: 4px 0; color: var(--accent); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .item .meta:not(:has(> :not(.unset))) { margin-top: 0; }
+  /* filled-in fields read like text: the box shows on hover and while typing */
+  .item .meta label:not(.unset) > input { border-color: transparent; background: transparent; color: var(--text); font-weight: 600; }
+  .item .meta label:not(.unset) > input:hover, .item .meta label:not(.unset) > input:focus { border-color: var(--line-strong); background: var(--panel); }
+  .item .note:not(.unset):not(:focus) { border-color: transparent; padding-left: 0; padding-right: 0; resize: none; }
+  @media (hover: hover) { .item .tools { opacity: 0; } .item:hover .tools, .item:focus-within .tools { opacity: 1; } }
+  @media (hover: hover) {
+    .item .meta label:not(.unset) > input[type=date]:not(:hover):not(:focus)::-webkit-calendar-picker-indicator { opacity: 0; }
+    .item.done:not(:hover):not(.open) .more { visibility: hidden; }
+  }
+  /* missions: the box and the date line up with the mission's name */
+  .drow.mine { align-items: start; }
+  .drow.mine > .when { padding-top: 3px; }
+  .drow .m:empty { display: none; }
+  .drow .t .obj-n { display: inline-block; margin: 0 0 0 8px; padding: 0 7px; border: 1px solid currentColor; border-radius: 999px; font-size: 11px; line-height: 17px; vertical-align: 1px; }
+  .rep-tag { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; font-weight: 600; color: var(--text); opacity: .85; }
+  .rep-tag svg { width: 12px; height: 12px; flex: none; }
+  .drow.rep-row { cursor: default; }
+  .drow.rep-row:hover { background: none; }
+  .dgroup .jo { margin-left: 8px; font-weight: 500; opacity: .8; }
+  .dlg-foot .m-del { margin-right: auto; color: var(--danger); }
   @media (max-width: 760px) {
     :root { --tabbar-h: calc(58px + env(safe-area-inset-bottom)); }
     body { padding-bottom: var(--tabbar-h); }
@@ -756,10 +779,6 @@
     aside { height: calc(100vh - var(--tabbar-h)); height: calc(100dvh - var(--tabbar-h)); }
     .pane { min-height: calc(100dvh - var(--tabbar-h)); }
     .toast { bottom: calc(var(--tabbar-h) + 12px); }
-    /* #1 a task shows only what's filled in; "Due, For, note" opens the rest */
-    .item:not(.open) .unset { display: none; }
-    .item .more { display: inline-flex; border: none; background: none; padding: 4px 0; color: var(--accent); font-size: 12.5px; font-weight: 600; }
-    .item .meta:not(:has(> :not(.unset))) { margin-top: 0; }
     /* #2 every size visible at once: three to a row */
     .sizes { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; overflow: visible; }
     .size input { padding: 8px 7px; }
@@ -1068,8 +1087,10 @@
     <label class="field"><span>Mission</span><input type="text" id="mTitle" maxlength="120"></label>
     <label class="field"><span>Objectives, one per line (optional)</span><textarea id="mObj" class="ta-obj" rows="5" maxlength="600"></textarea></label>
     <label class="m-also" id="mAlso" hidden><input type="checkbox" id="mAlsoBox" checked><span id="mAlsoText"></span></label>
+    <label class="m-also" id="mRep" hidden><input type="checkbox" id="mRepBox" checked><span>Also change it for the next days (repeating mission)</span></label>
   </div>
   <div class="dlg-foot">
+    <button class="m-del" id="mDel">Delete mission</button>
     <button id="mCancel">Cancel</button>
     <button class="primary" id="mSave">Save changes</button>
   </div>
@@ -1133,7 +1154,7 @@ const openItems = new Set(); // tasks whose empty Due / For / note fields are sh
 function load() {
   let s = null;
   try { const raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); } catch (e) { console.error(e); }
-  if (!s) return { version: 2, sizesAdded: true, templates: [TSHIRT_TEMPLATE()], orders: [], archive: [], todos: [] };
+  if (!s) return { version: 2, sizesAdded: true, templates: [TSHIRT_TEMPLATE()], orders: [], archive: [], todos: [], repeats: [], respect: null };
   if (s.version !== 2) {
     // migrate v1 (single template + clients) to v2
     const templates = [TSHIRT_TEMPLATE()];
@@ -1152,7 +1173,19 @@ function load() {
   s.orders.forEach(upgradeOrder);
   if (!Array.isArray(s.archive)) s.archive = [];
   if (!Array.isArray(s.todos)) s.todos = [];
+  const sp = splitTodos(s.todos); s.todos = sp.todos;
+  if (!Array.isArray(s.repeats)) s.repeats = [];
+  sp.repeats.forEach(r => { if (!s.repeats.some(x => x.id === r.id)) s.repeats.push(r); });
+  if (sp.respect) s.respect = sp.respect;
+  if (!s.respect || typeof s.respect !== 'object') s.respect = null;
   return s;
+}
+// Repeating-mission rules and the respect tally are saved with the missions as records without a name,
+// which older app versions skip (and keep) instead of showing or deleting them.
+function splitTodos(list) {
+  const todos = [], repeats = []; let respect = null;
+  (list || []).forEach(d => { if (d?.rep) repeats.push(d); else if (d?.respect) respect = d.respect; else if (d) todos.push(d); });
+  return { todos, repeats, respect };
 }
 // older orders kept sizes as item.qty = [{label, n}]; now each item has variations, each with a color and its own sizes
 function upgradeOrder(o) {
@@ -1173,7 +1206,7 @@ function persistLocal() {
 }
 // bridge for sync.js
 window.ops = {
-  get: () => ({ orders: state.orders, templates: state.templates, todos: state.todos }),
+  get: () => ({ orders: state.orders, templates: state.templates, todos: [...state.todos, ...state.repeats, ...(state.respect ? [{ id: 'respect', respect: state.respect }] : [])] }),
   apply(orders, templates, todos) {
     const me = myName(), waiting = new Set();
     if (me) { taskRows().forEach(r => r.it.ask && same(r.it.ask.by, me) && waiting.add(r.it.id)); state.todos.forEach(d => d.ask && same(d.ask.by, me) && waiting.add(d.id)); }
@@ -1186,7 +1219,8 @@ window.ops = {
       }
     }, 0);
     orders.forEach(upgradeOrder);
-    state.orders = orders; state.templates = templates; if (todos) state.todos = todos;
+    state.orders = orders; state.templates = templates;
+    if (todos) { const sp = splitTodos(todos); state.todos = sp.todos; state.repeats = sp.repeats; state.respect = sp.respect; }
     sortState(); persistLocal(); fillDatalists(); scheduleRender(); renderTrash();
   },
   housekeep: () => housekeep(),
@@ -1363,6 +1397,16 @@ const objList = d => { // a mission's objectives, each with its own optional tic
   const ok = new Set(d.objDone || []);
   return `<ul class="obj">${ls.map((l, i) => `<li class="${ok.has(l) ? 'ok' : ''}"><label><input type="checkbox" data-objt="${d.id}|${i}" ${ok.has(l) || d.done ? 'checked' : ''} ${d.done ? 'disabled' : ''} aria-label="Objective: ${esc(l)}"><span>${esc(l)}</span></label></li>`).join('')}</ul>`;
 };
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const REP_DAYS = { daily: [0, 1, 2, 3, 4, 5, 6], monsat: [1, 2, 3, 4, 5, 6] };
+const dayOf = d => new Date(d + 'T00:00').getDay();
+const repText = r => { const ds = [...r.rep.days].sort(); const k = ds.join('');
+  return k === '0123456' ? 'Every day' : k === '123456' ? 'Mon to Sat' : ds.length === 1 ? `Every ${WEEKDAYS[ds[0]]}` : ds.map(d => WEEKDAYS[d].slice(0, 3)).join(', '); };
+const nameKey = s => { let h = 7; for (const c of (s || '').trim().toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h.toString(36); };
+const repId = (r, day, who) => `${r.id}-${day.replace(/-/g, '')}-${nameKey(who)}`; // the same on every phone, so a day's mission is never made twice
+const openCopy = (r, who) => state.todos.some(d => d.from === r.id && !d.done && same(d.who, who));
+const repeatsOn = day => state.repeats.filter(r => r.rep.start <= day && r.rep.days.includes(dayOf(day)));
+const repTag = d => { const r = d.from && state.repeats.find(x => x.id === d.from); return r ? `<span class="rep-tag" title="Repeating mission"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 0 1 14-5l2 2M20 4v4h-4M20 13a8 8 0 0 1-14 5l-2-2M4 20v-4h4"/></svg>${esc(repText(r))}</span>` : ''; };
 const objCount = d => { const ls = objLines(d.obj); if (ls.length < 2 || d.done) return ''; const ok = new Set(d.objDone || []); return `<span class="obj-n">${ls.filter(l => ok.has(l)).length}/${ls.length}</span>`; };
 // My tasks: ask once in a while to turn on phone notifications ("Not now" hides it for a week)
 const PUSH_LATER = 'opsChecklist.pushLater';
@@ -1624,10 +1668,11 @@ function renderMine() {
   const byOrder = new Map(); todo.forEach(r => { if (!byOrder.has(r.o)) byOrder.set(r.o, []); byOrder.get(r.o).push(r); });
   const canDel = d => canMoney() || same(d.by, myName());
   const okList = window.SYNC?.shop && canMoney() ? asks() : [];
+  const reps = canMoney() ? state.repeats.filter(r => ALL || r.rep.who.some(w => same(w, mineWho))) : [];
   const dRow = d => `<div class="drow mine daily ${d.done ? 'isdone' : ''}">
       <input type="checkbox" class="${d.ask && !d.done ? 'asking' : ''}" data-dtoggle="${d.id}" ${d.done || d.ask ? 'checked' : ''} aria-label="Mark ${esc(d.title)} done">
-      <div><div class="t">${esc(d.title)}</div>${objList(d)}<div class="m">${objCount(d)}${ALL ? `<span class="who-tag">${esc(d.who)}</span>` : ''}${d.done ? doneText(d) : d.ask ? askChip(d) : d.by && !same(d.by, mineWho) ? `From ${esc(d.by)}` : ''}</div></div>
-      <div class="when ${!d.done && d.date && d.date < today() ? 'late' : ''}">${d.date ? whenLabel(d.date) : 'Any day'}${canDel(d) ? `<button class="dedit" data-dedit="${d.id}" aria-label="Edit ${esc(d.title)}" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>` : ''}${canDel(d) ? ` <button class="dx" data-ddel="${d.id}" aria-label="Remove ${esc(d.title)}">×</button>` : ''}</div></div>`;
+      <div><div class="t">${esc(d.title)}${objCount(d)}</div>${objList(d)}<div class="m">${ALL ? `<span class="who-tag">${esc(d.who)}</span>` : ''}${repTag(d)}${d.done ? doneText(d) : d.ask ? askChip(d) : d.by && !same(d.by, mineWho) ? `From ${esc(d.by)}` : ''}</div></div>
+      <div class="when ${!d.done && d.date && d.date < today() ? 'late' : ''}">${d.date ? (d.done && d.date < today() ? fmtDate(d.date).replace(/, \d{4}$/, '') : whenLabel(d.date)) : 'Any day'}${canDel(d) ? `<button class="dedit" data-dedit="${d.id}" aria-label="Edit ${esc(d.title)}" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>` : ''}</div></div>`;
   const nWait = todo.filter(r => r.it.ask).length + dTodo.filter(d => d.ask).length, nTodo = todo.length + dTodo.length - nWait;
   const rk = !ALL && mineWho ? rankOf(mineWho) : null, board = ALL ? leaderboard(people) : [];
   const pickWho = ALL ? '' : same(mineWho, myName()) || !mineWho ? (myName() || '') : mineWho;
@@ -1655,8 +1700,12 @@ function renderMine() {
           <input id="tdWho" type="text" list="tdPeople" maxlength="80" placeholder="${people.length ? 'Other name' : 'Name'}" value="${people.some(p => same(p, pickWho)) ? '' : esc(pickWho)}" aria-label="For someone else (separate names with a comma)"></div>
         <datalist id="tdPeople">${people.map(p => `<option value="${esc(p)}">`).join('')}</datalist>
       </div>
+      ${canMoney() ? `<div class="ta-row">
+        <span class="ta-lab">Repeat</span>
+        <div class="ta-chips"><button type="button" class="ta-chip on" data-tdrep="">Once</button><button type="button" class="ta-chip" data-tdrep="daily">Every day</button><button type="button" class="ta-chip" data-tdrep="monsat">Mon to Sat</button><button type="button" class="ta-chip" data-tdrep="weekly">Every ${WEEKDAYS[dayOf(today())]}</button></div>
+      </div>` : ''}
       <div class="ta-row">
-        <span class="ta-lab">Day</span>
+        <span class="ta-lab" id="tdDayLab">Day</span>
         <div class="ta-chips"><button type="button" class="ta-chip on" data-tdday="0">Today</button><button type="button" class="ta-chip" data-tdday="1">Tomorrow</button>
           <input id="tdDate" type="date" value="${today()}" aria-label="Day"></div>
         <button class="ta-go" type="submit"><span>Assign mission</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
@@ -1666,10 +1715,14 @@ function renderMine() {
     <div class="dlist ok-list">${okList.map(a => `<div class="drow okrow">
       <div><div class="t">${esc(a.title)}</div><div class="m">${esc(a.it.ask.by || 'Staff')} says it's done, ${esc(a.sub)}${a.it.ask.at ? `, ${fmtShort(a.it.ask.at)}` : ''}</div></div>
       <div class="ok-acts"><button class="mini ok-btn" data-approve="${a.kind}|${a.kind === 'd' ? a.it.id : a.o.id}|${a.it.id}">Approve</button><button class="mini" data-approve="${a.kind}|${a.kind === 'd' ? a.it.id : a.o.id}|${a.it.id}" data-no="1">Send back</button></div></div>`).join('')}</div>` : ''}
-    <h3>Daily tasks <small>${dTodo.length || ''}</small></h3>
+    <h3>Missions <small>${dTodo.length || ''}</small></h3>
     <div class="dlist">${dTodo.length || dDone.length ? dTodo.map(dRow).join('') + dDone.map(dRow).join('') : '<p class="dash-empty">No daily missions. Tap "+ New mission" to give someone a job.</p>'}</div>
+    ${reps.length ? `<h3>Repeating missions <small>${reps.length}</small></h3>
+    <div class="dlist">${reps.map(r => `<div class="drow rep-row"><div><div class="t">${esc(r.rep.title)}</div>
+      <div class="m"><span class="rep-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 0 1 14-5l2 2M20 4v4h-4M20 13a8 8 0 0 1-14 5l-2-2M4 20v-4h4"/></svg>${esc(repText(r))}</span>${r.rep.start > today() ? `from ${esc(fmtDate(r.rep.start))}, ` : ''}for ${esc(r.rep.who.join(', '))}</div></div>
+      <button class="mini" data-repstop="${r.id}">Stop</button></div>`).join('')}</div>` : ''}
     <h3>Order tasks <small>${todo.length || ''}</small></h3>
-    <div class="dlist">${todo.length ? [...byOrder].map(([o, rs]) => `<div class="dgroup" data-open="${o.id}">${esc(o.client)}</div>` + rs.map(r => `
+    <div class="dlist">${todo.length ? [...byOrder].map(([o, rs]) => `<div class="dgroup" data-open="${o.id}">${esc(o.client)}${o.no ? `<span class="jo">${esc(jo(o))}</span>` : ''}</div>` + rs.map(r => `
       <div class="drow mine" data-open="${o.id}" data-item="${r.it.id}">
         <input type="checkbox" class="${r.it.ask ? 'asking' : ''}" data-mtoggle="${o.id}|${r.it.id}" ${r.it.ask ? 'checked' : ''} aria-label="Mark ${esc(r.label)} done">
         <div><div class="t">${esc(r.label)}</div>${ALL || r.it.ask || r.it.note ? `<div class="m">${ALL ? `<span class="who-tag">${esc(r.it.assignee)}</span>` : ''}${askChip(r.it)}${r.it.ask && r.it.note ? ' ' : ''}${esc(r.it.note || '')}</div>` : ''}</div>
@@ -1687,8 +1740,18 @@ $('#main').addEventListener('submit', e => {
   if (!whos.length) { toast('Pick who will do it'); return $('#tdWho').focus(); }
   const grp = whos.length > 1 ? uid() : null, at = new Date().toISOString(), date = $('#tdDate').value || '';
   const obj = objLines($('#tdObj')?.value || '').join('\n').slice(0, 600);
+  const rep = document.querySelector('#todoAdd [data-tdrep].on')?.dataset.tdrep || '';
+  if (rep) { // a repeating mission is a rule: it gives the mission on each of its days (today's right away)
+    const start = date || today(), r = { id: uid(), rep: { title, who: whos, days: REP_DAYS[rep] || [dayOf(start)], start, at, ...(obj ? { obj } : {}), ...(myName() ? { by: myName() } : {}) } };
+    state.repeats.push(r);
+    const made = spawnRepeats(); save(); window.syncNotify?.(made.ids);
+    mineWho = whos.length > 1 ? '*' : whos[0]; renderMain(); renderViewsNav?.();
+    toast(`Repeating mission added, ${repText(r).toLowerCase()}${start > today() ? ` from ${fmtDate(start)}` : ''}`); setTimeout(() => $('#tdTitle')?.focus(), 0);
+    return;
+  }
   const ids = whos.map(who => { const id = uid(); state.todos.push({ id, title, who, date, done: false, created: at, ...(obj ? { obj } : {}), ...(grp ? { grp } : {}), ...(myName() ? { by: myName() } : {}) }); return id; });
-  save(); window.syncNotify?.(ids); // phones of the people it's for get a notification (when push is set up) mineWho = whos.length > 1 ? '*' : whos[0]; renderMain(); renderViewsNav?.();
+  save(); window.syncNotify?.(ids); // phones of the people it's for get a notification (when push is set up)
+  mineWho = whos.length > 1 ? '*' : whos[0]; renderMain(); renderViewsNav?.();
   toast(`Mission added for ${whos.length > 3 ? `${whos.length} people` : whos.join(', ')}`); setTimeout(() => $('#tdTitle')?.focus(), 0);
 });
 $('#main').addEventListener('click', e => {
@@ -1708,7 +1771,14 @@ $('#main').addEventListener('click', e => {
   const mw = e.target.closest('[data-mwho]');
   if (mw) { mineWho = mw.dataset.mwho; return renderMain(); }
   const tdd = e.target.closest('[data-tdday]');
-  if (tdd) { $('#tdDate').value = addDays(today(), +tdd.dataset.tdday); document.querySelectorAll('#todoAdd [data-tdday]').forEach(b => b.classList.toggle('on', b === tdd)); return; }
+  if (tdd) { $('#tdDate').value = addDays(today(), +tdd.dataset.tdday); document.querySelectorAll('#todoAdd [data-tdday]').forEach(b => b.classList.toggle('on', b === tdd)); syncRepForm(); return; }
+  const trp = e.target.closest('[data-tdrep]');
+  if (trp) { document.querySelectorAll('#todoAdd [data-tdrep]').forEach(b => b.classList.toggle('on', b === trp)); syncRepForm(); return; }
+  const rs = e.target.closest('[data-repstop]');
+  if (rs) { const r = state.repeats.find(x => x.id === rs.dataset.repstop);
+    if (r) askConfirm('Stop this repeating mission?', `<p><b>${esc(r.rep.title)}</b> (${esc(repText(r).toLowerCase())}) won't be given again. Missions already given stay on the list.</p>`, 'Stop repeating')
+      .then(ok => { if (!ok) return; state.repeats = state.repeats.filter(x => x !== r); save(); render(); toast(`Stopped: ${r.rep.title}`); });
+    return; }
   const dt = e.target.closest('[data-dtoggle]');
   if (dt) { const d = state.todos.find(x => x.id === dt.dataset.dtoggle); if (d) { const m = tick(d, dt.checked); if (m === null) { dt.checked = true; return toast('Only an owner can undo a done task'); } save(); toast(m); setTimeout(render, 350); } return; }
   const ap = e.target.closest('[data-approve]');
@@ -1734,7 +1804,12 @@ $('#main').addEventListener('click', e => {
   if (el) openOrder(el.dataset.open, el.dataset.item);
 });
 $('#main').addEventListener('change', e => { if (e.target.id === 'mineWho') { mineWho = e.target.value; renderMain(); }
-  if (e.target.id === 'tdDate') document.querySelectorAll('#todoAdd [data-tdday]').forEach(b => b.classList.toggle('on', addDays(today(), +b.dataset.tdday) === e.target.value)); });
+  if (e.target.id === 'tdDate') { document.querySelectorAll('#todoAdd [data-tdday]').forEach(b => b.classList.toggle('on', addDays(today(), +b.dataset.tdday) === e.target.value)); syncRepForm(); } });
+function syncRepForm() { // a repeating mission "starts" on the day picked; "every week" follows that day
+  const rep = document.querySelector('#todoAdd [data-tdrep].on')?.dataset.tdrep || '', wk = document.querySelector('#todoAdd [data-tdrep="weekly"]');
+  if ($('#tdDayLab')) $('#tdDayLab').textContent = rep ? 'Starts' : 'Day';
+  if (wk) wk.textContent = `Every ${WEEKDAYS[dayOf($('#tdDate')?.value || today())]}`;
+}
 function setDone(it, done) {
   it.done = done; it.doneAt = done ? new Date().toISOString() : null;
   const by = done && myName(); // who ticked it, when signed in to a team
@@ -1756,13 +1831,16 @@ function tick(it, checked) {
 }
 function editMission(d) { // change a mission's name and objectives, even after it's done
   const sibs = d.grp ? state.todos.filter(x => x !== d && x.grp === d.grp) : [];
+  const rule = d.from && state.repeats.find(r => r.id === d.from);
+  $('#mRep').hidden = !rule; $('#mRepBox').checked = true;
   $('#mSub').textContent = `For ${d.who}${d.done ? ', already done' : ''}`;
   $('#mTitle').value = d.title; $('#mObj').value = objLines(d.obj).join('\n');
   $('#mAlso').hidden = !sibs.length; $('#mAlsoBox').checked = true;
   $('#mAlsoText').textContent = `Also change it for ${sibs.length === 1 ? sibs[0].who : `the ${sibs.length} others`} who got this mission`;
   $('#dlgMission').showModal(); $('#mTitle').focus();
-  const done = () => { $('#mSave').onclick = $('#mCancel').onclick = $('#dlgMission').oncancel = null; if ($('#dlgMission').open) $('#dlgMission').close(); };
+  const done = () => { $('#mSave').onclick = $('#mCancel').onclick = $('#mDel').onclick = $('#dlgMission').oncancel = null; if ($('#dlgMission').open) $('#dlgMission').close(); };
   $('#mCancel').onclick = done;
+  $('#mDel').onclick = () => { done(); state.todos = state.todos.filter(x => x !== d); save(); render(); toast(`Removed: ${d.title}${rule ? '. It still repeats: stop it under Repeating missions.' : ''}`); };
   $('#dlgMission').oncancel = e => { e.preventDefault(); done(); };
   $('#mSave').onclick = () => {
     const title = $('#mTitle').value.trim(); if (!title) { $('#mTitle').focus(); return toast('Type the mission'); }
@@ -1773,6 +1851,7 @@ function editMission(d) { // change a mission's name and objectives, even after 
       const keep = (x.objDone || []).filter(l => ls.includes(l)); // ticks stay on lines that weren't changed
       if (keep.length) x.objDone = keep; else delete x.objDone;
     });
+    if (rule && $('#mRepBox').checked) { rule.rep.title = title; if (obj) rule.rep.obj = obj; else delete rule.rep.obj; }
     done(); save(); render(); toast(`Saved: ${title}`);
   };
 }
@@ -1827,9 +1906,10 @@ $('#brandSub').addEventListener('click', e => { if (e.target.closest('#btnTeamSw
 // the team creator's name (the boss), as typed in Account & sync
 const bossName = () => { const S = window.SYNC; return (S?.shop && S.owner && S.names?.[S.owner]) || ''; };
 const RANKS = [{ at: 0, name: 'Rookie' }, { at: 10, name: 'Runner' }, { at: 30, name: 'Pro' }, { at: 75, name: 'Veteran' }, { at: 150, name: 'Legend' }];
-function doneCount(who, sinceMs = 0) {
-  const ok = it => it.done && same(it.doneBy, who) && (!sinceMs || Date.parse(it.doneAt || 0) >= sinceMs);
-  return taskRows().filter(r => ok(r.it)).length + state.todos.filter(ok).length;
+function doneCount(who, sinceMs = 0) { // all time: the running count (state.respect) plus what's still on the lists after it
+  const R = sinceMs ? null : state.respect, from = sinceMs ? new Date(sinceMs).toISOString() : R?.upTo || '';
+  const ok = it => it.done && same(it.doneBy, who) && (!from || (it.doneAt || '') >= from);
+  return (R?.counts?.[(who || '').trim().toLowerCase()] || 0) + taskRows().filter(r => ok(r.it)).length + state.todos.filter(ok).length;
 }
 function rankOf(who) {
   const n = doneCount(who), i = RANKS.findLastIndex(r => n >= r.at), cur = RANKS[i], next = RANKS[i + 1];
@@ -1896,7 +1976,7 @@ const askChip = it => it.ask && !it.done ? `<span class="ask-chip">Waiting for a
 const doneText = it => `Done${it.doneBy ? ` by ${esc(it.doneBy)}` : ''}${it.okBy ? `, approved by ${esc(it.okBy)}` : ''}`;
 function asks() { // everything waiting for an owner's OK
   const out = taskRows().filter(r => r.it.ask && !r.it.done).map(r => ({ kind: 'o', o: r.o, it: r.it, title: r.label, sub: r.o.client }));
-  state.todos.filter(d => d.ask && !d.done).forEach(d => out.push({ kind: 'd', it: d, title: d.title, sub: 'Daily task' }));
+  state.todos.filter(d => d.ask && !d.done).forEach(d => out.push({ kind: 'd', it: d, title: d.title, sub: 'Mission' }));
   return out.sort((a, b) => (a.it.ask.at || '').localeCompare(b.it.ask.at || ''));
 }
 
@@ -2032,7 +2112,7 @@ function renderMain() {
   </div>`;
   if (markCmtsSeen([o])) renderList();
 }
-let cpOpen = innerWidth > 760; // the card starts folded on phones so the checklist comes first
+let cpOpen = null; // null: open only for a new order (no phone or price yet) on a big screen; folded otherwise so the checklist comes first
 function staffCard(o) { // staff: contact, delivery, whether the down payment is in, and a way to record a payment
   const tel = telOf(o.phone), link = linkOf(o.link);
   const dpText = o.dp === 'paid' ? 'Down payment received' : o.dp === 'due' ? 'Waiting for down payment' : '';
@@ -2068,7 +2148,7 @@ function clientCard(o) {
   const tel = telOf(o.phone), link = linkOf(o.link), price = num(o.price), paid = paidOf(o), bal = price - paid;
   const pays = o.payments || [], unit = num(o.unit), addon = num(o.addon), big = bigPcs(o);
   const peek = [o.phone, needsDown(o) ? 'No down payment yet' : '', price ? (bal > 0.004 ? `${peso(bal)} balance` : 'Paid in full') : paid ? `${peso(paid)} paid` : '', o.addr ? 'For delivery' : ''].filter(Boolean).join(', ') || 'Add the phone, price and payments';
-  return `<details class="cp" ${cpOpen ? 'open' : ''}><summary><b>Client &amp; payment</b><span class="cp-peek ${price && bal > 0.004 ? 'owe' : ''}">${esc(peek)}</span></summary>
+  return `<details class="cp" ${(cpOpen ?? (innerWidth > 760 && !o.phone && !price)) ? 'open' : ''}><summary><b>Client &amp; payment</b><span class="cp-peek ${price && bal > 0.004 ? 'owe' : ''}">${esc(peek)}</span></summary>
     <div class="cp-grid cp-2">
       <label class="cp-f"><span>Client phone</span><div class="row">
         <input type="tel" data-oact="phone" value="${esc(o.phone || '')}" placeholder="0917 123 4567" autocomplete="off">
@@ -2119,7 +2199,7 @@ function statusBar(o, s) {
       <option value="">Working on it</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
     <span>${paused(o) ? `Since ${fmtDate(o.statusAt || today())}. Not counted as overdue while it waits.` : 'Set "Waiting for client" while the mockup is out for approval.'}</span></div>`;
 }
-$('#main').addEventListener('toggle', e => { if (e.target.classList?.contains('cp')) cpOpen = e.target.open; }, true);
+$('#main').addEventListener('click', e => { const sm = e.target.closest('details.cp > summary'); if (sm) cpOpen = !sm.parentElement.open; }, true); // only the person's own open/close sticks
 function duplicateOrder(o) {
   const c = clone(o);
   Object.assign(c, { id: uid(), client: `${o.client} (copy)`, created: new Date().toISOString(), due: '' });
@@ -2431,6 +2511,8 @@ function missionsOf(who, day) {
   const daily = state.todos.filter(d => !d.done && !d.ask && same(d.who, who) && (!d.date || d.date <= day))
     .sort((a, b) => todoDate(a).localeCompare(todoDate(b)))
     .map(d => ({ title: d.title, obj: objLines(d.obj), objOk: d.objDone || [], sub: d.date && d.date < day ? `Left over from ${fmtDate(d.date)}` : '', late: d.date && d.date < day }));
+  if (day > today()) repeatsOn(day).forEach(r => { const w = r.rep.who.find(x => same(x, who));
+    if (w && !openCopy(r, w) && !state.todos.some(d => d.id === repId(r, day, w))) daily.push({ title: r.rep.title, obj: objLines(r.rep.obj), objOk: [], sub: '', late: false }); });
   const orders = taskRows().filter(r => !r.it.done && !r.it.ask && same(r.it.assignee, who) && !isDone(r.o) && !paused(r.o) && (!r.it.due || r.it.due <= day))
     .sort((a, b) => (a.o.prio || 1e6) - (b.o.prio || 1e6) || (a.it.due || '9999').localeCompare(b.it.due || '9999'))
     .map(r => ({ title: r.label, sub: [`${r.o.client}${r.o.no ? ` (${jo(r.o)})` : ''}`, hasQty(r.o) ? `${orderPcs(r.o)} pcs` : '', r.it.due ? `due ${fmtDate(r.it.due)}` : '', r.it.note || ''].filter(Boolean).join(', '), late: r.it.due && r.it.due < day }));
@@ -2438,7 +2520,7 @@ function missionsOf(who, day) {
 }
 async function printMissions(who, day) {
   const list = missionsOf(who, day);
-  if (!list.length) return toast(`${who} has nothing to do on ${fmtDate(day)}. Add a daily task or assign a task first.`);
+  if (!list.length) return toast(`${who} has nothing to do on ${fmtDate(day)}. Give a mission or assign a task first.`);
   missionFor = { who, day }; printKind = 'missions'; buildPrintSheet(); window.print();
   setTimeout(() => { printKind = 'job'; missionFor = null; }, 1000);
 }
@@ -2538,15 +2620,45 @@ function archiveOrder(o) {
   if (selectedId === o.id) selectedId = null;
 }
 // Runs when the app opens (after the first sync when signed in): empty old Trash, archive old completed orders.
+function foldRespect(upTo) { // add finished work older than upTo to each person's running count, before cleanup removes it
+  const R = state.respect || { upTo: '', counts: {} };
+  if (R.upTo && R.upTo >= upTo) return false;
+  [...taskRows().map(r => r.it), ...state.todos].forEach(it => {
+    if (!it.done || !it.doneBy || !it.doneAt || it.doneAt >= upTo || (R.upTo && it.doneAt < R.upTo)) return;
+    const k = it.doneBy.trim().toLowerCase(); R.counts[k] = (R.counts[k] || 0) + 1;
+  });
+  R.upTo = upTo; state.respect = R; return true;
+}
+let spawnDay = ''; // the day repeating missions were last made on this device
+function spawnRepeats() { // today's copy of each repeating mission, made once (same id on every phone)
+  const t = today(), at = new Date().toISOString(), ids = []; let changed = false;
+  repeatsOn(t).forEach(r => {
+    const p = r.rep; if (p.last >= t) return;
+    p.who.forEach(who => {
+      const id = repId(r, t, who); if (state.todos.some(d => d.id === id)) return;
+      if (openCopy(r, who)) return; // an earlier day's copy isn't done yet: it stays on the list as late, never two at once
+      state.todos.push({ id, title: p.title, who, date: t, done: false, created: at, from: r.id, ...(p.obj ? { obj: p.obj } : {}),
+        ...(p.who.length > 1 ? { grp: `${r.id}-${t.replace(/-/g, '')}` } : {}), ...(p.by ? { by: p.by } : {}) });
+      ids.push(id);
+    });
+    p.last = t; changed = true;
+  });
+  spawnDay = t;
+  return { ids, changed };
+}
+setInterval(() => { if (spawnDay && spawnDay !== today() && spawnRepeats().changed) { save(); render(); } }, 60000); // the app left open past midnight
 function housekeep() {
   const now = Date.now(), cutoff = new Date(now - KEEP_DAYS * DAY).toISOString();
+  const foldDay = new Date(now - 14 * DAY).toISOString().slice(0, 10);
+  const folded = window.SYNC?.shop ? foldRespect(foldDay) : false; // first, while old orders and missions are still on the lists. Only in a team (names and ranks are team things), so a phone's own copy never replaces the team's count
   const before = state.orders.length;
   state.orders = state.orders.filter(o => { const gone = o.deletedAt && o.deletedAt < cutoff; if (gone && isOwnerOrSolo()) dropFiles(o.items); return !gone; });
   let archived = 0;
   state.orders.filter(o => !o.deletedAt && isDone(o) && (o.released.at || lastDone(o)) < cutoff).forEach(o => { archiveOrder(o); archived++; });
-  const oldDone = new Date(now - 14 * DAY).toISOString(), nTodos = state.todos.length;
-  state.todos = state.todos.filter(d => !(d.done && (d.doneAt || '') < oldDone));
-  if (state.orders.length !== before || archived || state.todos.length !== nTodos) { save(); render(); }
+  const nTodos = state.todos.length;
+  state.todos = state.todos.filter(d => !(d.done && (d.doneAt || '') < foldDay)); // done more than two weeks ago (already counted)
+  const made = spawnRepeats();
+  if (state.orders.length !== before || archived || state.todos.length !== nTodos || folded || made.changed) { save(); render(); }
 }
 function renderTrash() {
   const bin = state.orders.filter(o => o.deletedAt).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
@@ -3053,7 +3165,9 @@ $('#fileRestore').addEventListener('change', async e => {
        <p style="margin:0">They replace everything here now${state.orders.length ? `, including the ${state.orders.length} order${state.orders.length === 1 ? '' : 's'} currently saved` : ''}.</p>`, 'Restore backup');
     if (!ok) return;
     data.orders.forEach(upgradeOrder);
-    state = { version: 2, sizesAdded: true, templates: data.templates, orders: data.orders, archive: [] };
+    const sp = splitTodos(Array.isArray(data.todos) ? data.todos : state.todos); // older backups have no missions: keep the ones here
+    state = { version: 2, sizesAdded: true, templates: data.templates, orders: data.orders, archive: [], todos: sp.todos,
+      repeats: Array.isArray(data.repeats) ? data.repeats : [...state.repeats, ...sp.repeats], respect: data.respect || sp.respect || state.respect };
     if (Array.isArray(data.archive)) data.archive.forEach(o => { upgradeOrder(o); archiveStore.put(o); });
     sortState(); selectedId = null; save(); render(); toast('Backup restored');
   } catch (err) { toast("Couldn't restore: " + err.message); }
@@ -3093,7 +3207,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=38').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=39').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
