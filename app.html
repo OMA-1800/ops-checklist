@@ -699,6 +699,11 @@
   .acc-h { font-family: var(--font-display); font-size: 14px; font-weight: 600; margin: 18px 0 6px; }
   .acc-team { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
   .acc-teams li.here { border-color: var(--accent); }
+  .push-nudge { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 14px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 12px; background: var(--panel-2); }
+  .push-nudge > svg { flex: none; width: 24px; height: 24px; color: var(--accent); }
+  .push-nudge > div:nth-child(2) { flex: 1 1 200px; display: grid; gap: 2px; font-size: 14px; }
+  .push-nudge span { color: var(--muted); font-size: 13px; }
+  .push-nudge-b { display: flex; gap: 6px; }
   .team-sw { display: inline-flex; align-items: center; gap: 3px; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
   .team-sw svg { width: 14px; height: 14px; }
   .team-sw:hover { color: var(--accent); }
@@ -1292,7 +1297,7 @@ function fillDatalists() {
   const used = (key, base) => [...new Set([...base, ...state.orders.flatMap(o => o.items.flatMap(it => (it.variants || []).map(v => v[key]).filter(Boolean)))])];
   $('#dlVariants').innerHTML = used('name', VARIANT_SUGGESTIONS).map(v => `<option value="${esc(v)}">`).join('');
   $('#dlColors').innerHTML = used('color', COLOR_SUGGESTIONS).map(v => `<option value="${esc(v)}">`).join('');
-  const people = new Set([...Object.values(window.SYNC?.names || {}), ...state.orders.flatMap(o => o.items.map(it => it.assignee))].filter(Boolean));
+  const people = new Set([...teamNames(), ...state.orders.flatMap(o => o.items.map(it => it.assignee))].filter(Boolean));
   $('#dlPeople').innerHTML = [...people].map(v => `<option value="${esc(v)}">`).join('');
 }
 
@@ -1338,6 +1343,15 @@ const objList = d => { // a mission's objectives, each with its own optional tic
   return `<ul class="obj">${ls.map((l, i) => `<li class="${ok.has(l) ? 'ok' : ''}"><label><input type="checkbox" data-objt="${d.id}|${i}" ${ok.has(l) || d.done ? 'checked' : ''} ${d.done ? 'disabled' : ''} aria-label="Objective: ${esc(l)}"><span>${esc(l)}</span></label></li>`).join('')}</ul>`;
 };
 const objCount = d => { const ls = objLines(d.obj); if (ls.length < 2 || d.done) return ''; const ok = new Set(d.objDone || []); return `<span class="obj-n">${ls.filter(l => ok.has(l)).length}/${ls.length}</span>`; };
+// My tasks: ask once in a while to turn on phone notifications ("Not now" hides it for a week)
+const PUSH_LATER = 'opsChecklist.pushLater';
+function pushNudge() {
+  const st = window.syncPushState?.() || '';
+  if (!['ask', 'ios'].includes(st) || Date.now() - (+localStorage.getItem(PUSH_LATER) || 0) < 7 * 864e5) return '';
+  return `<div class="push-nudge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+    <div><b>Get notified about new missions</b><span>${st === 'ios' ? 'On iPhone: tap Share, then "Add to Home Screen", and open the app from there to turn notifications on.' : "A notification when you get a mission, and each morning about what's due."}</span></div>
+    <div class="push-nudge-b">${st === 'ask' ? '<button type="button" class="primary" data-pushon>Turn on</button>' : ''}<button type="button" class="ghost" data-pushlater>Not now</button></div></div>`;
+}
 function taskRows() { // every leaf task of every live order, with its main task's title
   const out = [];
   state.orders.forEach(o => {
@@ -1352,6 +1366,8 @@ function taskRows() { // every leaf task of every live order, with its main task
   return out;
 }
 const myName = () => window.SYNC?.myName || '';
+// teammates' names, without the push bot account (named "Ops Bot"), which never gets tasks
+const teamNames = () => Object.values(window.SYNC?.names || {}).filter(n => !/^ops bot$/i.test((n || '').trim()));
 function counts() {
   const t = today(), rows = taskRows().filter(r => !r.it.done && !paused(r.o)), seen = cmtSeen();
   const cmts = state.orders.reduce((n, o) => n + (o.deletedAt ? 0 : newCmts(o, seen)), 0);
@@ -1527,7 +1543,7 @@ function renderCal() {
 const todoDate = d => d.date || '9999';
 function renderMine() {
   const rows = taskRows(), todos = state.todos;
-  const people = [...new Set([myName(), ...Object.values(window.SYNC?.names || {}), ...rows.map(r => r.it.assignee), ...todos.map(d => d.who)].map(x => (x || '').trim()).filter(Boolean))];
+  const people = [...new Set([myName(), ...teamNames(), ...rows.map(r => r.it.assignee), ...todos.map(d => d.who)].map(x => (x || '').trim()).filter(Boolean))];
   if (mineWho !== '*' && (!mineWho || !people.some(p => same(p, mineWho)))) mineWho = people.find(p => same(p, myName())) || people[0] || '';
   const ALL = mineWho === '*', isFor = x => ALL ? !!(x || '').trim() : !!mineWho && same(x, mineWho);
   const mine = rows.filter(r => isFor(r.it.assignee));
@@ -1552,6 +1568,7 @@ function renderMine() {
       ${rk ? `<div class="rank"><span class="rank-name">${rk.name}</span><span class="rank-bar"><i style="width:${rk.pct}%"></i></span><span class="rank-n">${rk.n} mission${rk.n === 1 ? '' : 's'}${rk.next ? `, ${rk.next.at - rk.n} to ${rk.next.name}` : ''}</span></div>` : ''}
       ${people.length > 1 ? `<div class="who-pick"><span>Show tasks for</span><div class="ta-chips"><button type="button" class="ta-chip ${ALL ? 'on' : ''}" data-mwho="*">Everyone</button>${people.map(p => `<button type="button" class="ta-chip ${!ALL && same(p, mineWho) ? 'on' : ''}" data-mwho="${esc(p)}">${esc(p)}</button>`).join('')}${crewBtn}</div></div>` : crewBtn ? `<div class="who-pick"><div class="ta-chips">${crewBtn}</div></div>` : ''}
     </div>
+    ${pushNudge()}
     ${mineWho && !ALL ? `<div class="mission-print"><label>Missions for <input type="date" id="mpDay" value="${addDays(today(), 1)}" aria-label="Day of the mission list"></label>
       <button id="btnMissions" class="btn-mission" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Print missions</button></div>` : ''}
     <button id="btnNewMission" class="ta-new ${missionFormOpen ? 'open' : ''}" type="button" aria-expanded="${missionFormOpen}">${missionFormOpen ? 'Close' : '+ New mission'}</button></div>
@@ -1600,8 +1617,8 @@ $('#main').addEventListener('submit', e => {
   if (!whos.length) { toast('Pick who will do it'); return $('#tdWho').focus(); }
   const grp = whos.length > 1 ? uid() : null, at = new Date().toISOString(), date = $('#tdDate').value || '';
   const obj = objLines($('#tdObj')?.value || '').join('\n').slice(0, 600);
-  whos.forEach(who => state.todos.push({ id: uid(), title, who, date, done: false, created: at, ...(obj ? { obj } : {}), ...(grp ? { grp } : {}), ...(myName() ? { by: myName() } : {}) }));
-  save(); mineWho = whos.length > 1 ? '*' : whos[0]; renderMain(); renderViewsNav?.();
+  const ids = whos.map(who => { const id = uid(); state.todos.push({ id, title, who, date, done: false, created: at, ...(obj ? { obj } : {}), ...(grp ? { grp } : {}), ...(myName() ? { by: myName() } : {}) }); return id; });
+  save(); window.syncNotify?.(ids); // phones of the people it's for get a notification (when push is set up) mineWho = whos.length > 1 ? '*' : whos[0]; renderMain(); renderViewsNav?.();
   toast(`Mission added for ${whos.length > 3 ? `${whos.length} people` : whos.join(', ')}`); setTimeout(() => $('#tdTitle')?.focus(), 0);
 });
 $('#main').addEventListener('click', e => {
@@ -1614,6 +1631,8 @@ $('#main').addEventListener('click', e => {
   const tall = e.target.closest('[data-tdall]');
   if (tall) { const on = !tall.classList.contains('on'); document.querySelectorAll('#todoAdd [data-tdwho]').forEach(b => b.classList.toggle('on', on)); syncAll(); return; }
   if (e.target.closest('[data-crew]')) { window.openCrew?.(); return; }
+  if (e.target.closest('[data-pushon]')) { window.syncPushOn?.(); return; }
+  if (e.target.closest('[data-pushlater]')) { localStorage.setItem(PUSH_LATER, String(Date.now())); renderMain(); return; }
   const mw = e.target.closest('[data-mwho]');
   if (mw) { mineWho = mw.dataset.mwho; return renderMain(); }
   const tdd = e.target.closest('[data-tdday]');
@@ -3002,7 +3021,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=34').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=35').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];

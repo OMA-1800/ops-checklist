@@ -2,3 +2,9 @@
 test-mock.js
 CLAUDE.md
 icons/app.ico
+push/VAPID-KEYS.txt
+push/push-test.html
+push/notif-preview.html
+push/local-push-demo.py
+push/demo.html
+push/.demo-sub.json

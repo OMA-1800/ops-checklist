@@ -36,6 +36,7 @@ let unsubItems = null, unsubShop = null, unsubMoney = null, unsubPay = null;
 let srv = { items: null, money: null, pay: null }; // latest server records per collection
 const payOwner = new Map(); // payment record id -> order id, to tell a removed payment from an archived order
 let gen = 0;               // bumps on every connect, so late events from a previous team are ignored
+let lastCommit = Promise.resolve(); // the latest write to the server (a push waits for the mission to be there)
 
 let fbP = null;
 function loadFb() {
@@ -179,7 +180,7 @@ function reconcile(server) {
       }
       if (n) flush();
     }
-    Promise.all(commits).catch(err => { console.error(err); setStatus('error', errMsg(err)); });
+    lastCommit = Promise.all(commits).catch(err => { console.error(err); setStatus('error', errMsg(err)); });
   }
   base = new Map([...[...result].map(([id, v]) => [id, hash(stable(v))]), ...keep]);
   saveBase();
@@ -305,6 +306,7 @@ function connect(shop) {
     if (boss !== SY.boss) setRole(boss, shop, live);
     if (!s.code && !snap.metadata.fromCache) makeCode(shop).catch(console.error); // teams made before invite codes
     askNameOnce(s.names || {}); // cached names are fine: the server copy often sends no second event
+    if (!snap.metadata.fromCache && pushChecked !== g) { pushChecked = g; refreshPush().catch(console.warn); } // once per team: keep this phone's push address current
     O.refresh(); // team names feed the "For" suggestions and My tasks
     renderCard();
   }, err => { if (live() && err.code === 'permission-denied') { disconnect(); setStatus('error', 'This account is no longer in this team, or the database rules are not published. Sign out, or ask the team owner.'); } });
@@ -412,6 +414,56 @@ async function findOrCreateShop() {
   await makeCode(ref.id).catch(console.error);
   return ref.id;
 }
+
+// ---------- push notifications (phones) ----------
+// A free Cloudflare Worker (push/push-worker.js) sends them. This device stores its push address in
+// shops/{id}/push/{uid} ({ name, subs: [{ endpoint, p256dh, auth, at, dev }] }); the Worker reads it.
+const PUSH_URL = window.__fbMock?.pushUrl || 'https://ops-push.bannedtominorss.workers.dev'; // the Worker's address, filled in once it is set up (empty: push is hidden)
+const VAPID_PUBLIC = 'BKcADhycga5myxUEUVD_mjHjCLIH5G8ZSN2flC_ijp3MxvJJpfBl53YMT1exnTtDCmsCkNLiwvnt2Eo6B7gI5ko';
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const b64dec = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+let pushChecked = 0;
+function pushState() {
+  if (IS_IOS && !STANDALONE) return 'ios';
+  if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  return SY.pushOn ? 'on' : 'ask';
+}
+const devName = () => IS_IOS ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Computer';
+async function savePushSub(sub, quiet) { // add or refresh this device in my push record (at most 5 devices)
+  const { F, db } = fb, j = sub.toJSON(), ref = F.doc(db, 'shops', SY.shop, 'push', SY.user.uid);
+  const cur = await F.getDoc(ref), had = cur.exists() ? cur.data() : { subs: [] };
+  const mine = (had.subs || []).find(s => s.endpoint === j.endpoint);
+  if (quiet && mine && mine.p256dh === j.keys.p256dh && had.name === SY.myName) return; // nothing changed
+  const subs = [{ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, at: new Date().toISOString(), dev: devName() }, ...(had.subs || []).filter(s => s.endpoint !== j.endpoint)];
+  await F.setDoc(ref, { name: SY.myName, subs: subs.slice(0, 5) });
+}
+async function dropPushSub(endpoint) {
+  const { F, db } = fb, ref = F.doc(db, 'shops', SY.shop, 'push', SY.user.uid), cur = await F.getDoc(ref);
+  if (cur.exists()) await F.setDoc(ref, { ...cur.data(), subs: (cur.data().subs || []).filter(s => s.endpoint !== endpoint) });
+}
+async function refreshPush() { // on opening: is this phone subscribed? keep its address saved for this team
+  if (!PUSH_URL || pushState() === 'ios' || pushState() === 'unsupported' || Notification.permission !== 'granted') { SY.pushOn = false; return; }
+  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+  SY.pushOn = !!sub;
+  if (sub) await savePushSub(sub, true);
+  renderCard(); O.refresh();
+}
+async function pushCall(path, body) {
+  const token = await fb.auth.currentUser.getIdToken();
+  const r = await fetch(PUSH_URL + path, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('push ' + r.status);
+  return r.json();
+}
+// The app calls this after adding missions: once they reach the server, the Worker tells the people they are for.
+window.syncNotify = ids => {
+  if (!PUSH_URL || !SY.shop || !SY.user || !fb || !ids?.length) return;
+  const shop = SY.shop;
+  lastCommit.then(() => pushCall('/notify', { shop, ids: ids.slice(0, 20) })).catch(e => console.warn('notify', e.message));
+};
+window.syncPushOn = () => act('pushon');
+window.syncPushState = () => SY.shop && PUSH_URL && SY.user ? pushState() : '';
 
 // ---------- more than one team ----------
 // One account can be in several teams (e.g. two businesses). This device shows one team at a time.
@@ -610,6 +662,28 @@ async function act(a, arg) {
     loadTeams().catch(console.error);
     O.toast('You left the team');
   });
+  if (a === 'pushon') return run(async () => {
+    // iPhone: only an app opened from the Home Screen may ask (and the ask must come straight from this tap)
+    if (IS_IOS && !STANDALONE) throw new Error('On iPhone, first add this app to your Home Screen: tap Share, then "Add to Home Screen". Open it from there and turn notifications on.');
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw new Error(perm === 'denied' ? 'Notifications are blocked. Allow them for Ops Checklist in your phone settings, then try again.' : 'Notifications were not turned on.');
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64dec(VAPID_PUBLIC) });
+    await savePushSub(sub);
+    SY.pushOn = true; O.refresh();
+    const r = await pushCall('/test', { shop: SY.shop }).catch(() => null);
+    O.toast(r?.sent ? 'Notifications are on. A test one is on its way.' : 'Notifications are on.');
+  });
+  if (a === 'pushtest') return run(async () => {
+    const r = await pushCall('/test', { shop: SY.shop });
+    O.toast(r?.sent ? 'Test sent. It should arrive in a few seconds.' : 'No phone to send to. Turn notifications off and on again.');
+  });
+  if (a === 'pushoff') return run(async () => {
+    const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+    if (sub) { await dropPushSub(sub.endpoint); await sub.unsubscribe().catch(() => {}); }
+    SY.pushOn = false; O.refresh();
+    O.toast('Notifications are off on this phone');
+  });
   if (a === 'share') {
     const text = `Join our Ops Checklist team.\n1. Open ${APP_URL}\n2. Tap "Account & sync" and sign in with your own email\n3. Under "Join a team", enter this invite code: ${showCode(SY.code)}`;
     if (navigator.share) navigator.share({ text }).catch(() => {});
@@ -689,6 +763,7 @@ function card() {
       <label class="field" style="margin:0;flex:1"><span>Your name (shows on tasks you tick)</span><input type="text" id="syName" maxlength="40" value="${esc(SY.names[SY.user.uid] || '')}" placeholder="${esc(defaultName(SY.user))}"></label>
       <button ${busy}>Save</button>
     </form>
+    ${SY.shop && PUSH_URL ? pushBlock() : ''}
     ${SY.shop && SY.teams.length > 1 ? teamsBlock() : ''}
     ${SY.shop ? (wantBoss ? `
     <div class="join-first boss-first">
@@ -732,6 +807,19 @@ function teamsBlock() { // switch between this account's teams
       <span><b>${esc(teamLabel(t))}</b> <span class="hint">${t.n} ${t.n === 1 ? 'member' : 'members'}</span>${t.owner === SY.user.uid ? ' <span class="role own">Owner</span>' : ''}</span>
       ${t.id === SY.shop ? '<span class="hint">Open now</span>' : `<button class="ghost" data-sync="switch" data-uid="${esc(t.id)}" ${busy}>Switch</button>`}</li>`).join('')}</ul>
     <p class="hint">Each team has its own orders, missions and crew. This device shows one team at a time.</p>`;
+}
+function pushBlock() { // "Notifications on this phone" in Account & sync
+  const busy = SY.busy ? 'disabled' : '', st = pushState();
+  const text = {
+    ios: 'On iPhone, notifications work only when the app is on your Home Screen. Tap Share, then "Add to Home Screen", and open the app from there.',
+    unsupported: "This browser can't show notifications. Use Chrome on Android, or the Home Screen app on iPhone.",
+    denied: 'Blocked. To get them, allow notifications for Ops Checklist in your phone settings.',
+    on: "On. You'll hear about new missions, and each morning about what's due.",
+    ask: "Get a notification when you get a new mission, and each morning about what's due, even when the app is closed.",
+  }[st];
+  return `<h4 class="acc-h">Notifications on this phone</h4><p class="hint" style="margin-top:0">${text}</p>
+    ${st === 'ask' ? `<div class="acc-row"><button class="primary" data-sync="pushon" ${busy}>Turn on notifications</button></div>` : ''}
+    ${st === 'on' ? `<div class="acc-row"><button data-sync="pushtest" ${busy}>Send a test</button><button class="ghost" data-sync="pushoff" ${busy}>Turn off</button></div>` : ''}`;
 }
 function renderCard() {
   const el = document.getElementById('accBody');

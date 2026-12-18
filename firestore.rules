@@ -87,6 +87,12 @@ service cloud.firestore {
         allow read, write: if isShopMember(shop);
       }
 
+      // Push notification addresses of each member's phones (one doc per member). Members only:
+      // the app saves its own, and the push bot (a member) reads them and drops phones that are gone.
+      match /push/{member} {
+        allow read, write: if isShopMember(shop);
+      }
+
       // Archived (completed) orders, one doc each: members only.
       match /archive/{order} {
         allow read, write: if isShopMember(shop);
