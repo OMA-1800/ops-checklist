@@ -292,6 +292,11 @@
   .ta-tag { display: inline-block; padding: 3px 12px 3px 10px; font-family: var(--font-display); font-weight: 800; font-style: italic; font-size: 13px; letter-spacing: .14em; text-transform: uppercase;
     color: #fff; background: linear-gradient(100deg, #FF2E88, #FF7A59); transform: skewX(-12deg); }
   .ta-hint { color: var(--muted); font-size: 13px; }
+  .ta-obj { width: 100%; margin-top: 10px; resize: vertical; font: inherit; font-size: 15px; line-height: 1.45; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
+  .ta-obj:focus { outline: none; border-color: var(--accent); }
+  .drow .obj { margin: 4px 0 2px; padding-left: 18px; font-size: 13.5px; line-height: 1.45; color: var(--text); opacity: .85; }
+  .drow .obj li::marker { color: var(--accent); }
+  .drow.isdone .obj { text-decoration: line-through; opacity: .5; }
   .ta-title { display: flex; align-items: center; gap: 10px; border-bottom: 2px solid var(--line); padding: 2px 2px 8px; transition: border-color .15s; }
   .ta-title:focus-within { border-color: var(--accent); }
   .ta-title svg { flex: none; width: 22px; height: 22px; color: var(--accent); }
@@ -817,6 +822,7 @@
   .ms-row { display: grid; grid-template-columns: 46px 1fr 34px; gap: 14px; align-items: center; padding: 9px 2px; border-bottom: 1px dashed #000; break-inside: avoid; }
   .ms-no { display: grid; place-items: center; height: 32px; border: 1.5px solid #000; transform: skewX(-12deg); }
   .ms-no i { transform: skewX(12deg); font-style: normal; font-family: var(--font-display); font-size: 15pt; font-weight: 700; }
+  .ms-obj { margin: 1.5mm 0 0; padding-left: 5mm; font-size: 10.5pt; line-height: 1.4; }
   .ms-t { font-family: var(--font-display); font-size: 14pt; font-weight: 600; line-height: 1.2; text-transform: uppercase; letter-spacing: .01em; }
   .ms-s { font-size: 9.5pt; color: #222; margin-top: 2px; }
   .ms-s.late { font-weight: 700; color: #000; }
@@ -1290,6 +1296,9 @@ $('#views').addEventListener('click', e => { const b = e.target.closest('[data-v
 // ---- Today and My tasks ----
 const addDays = (d, n) => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() + n); return new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const same = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+// Mission objectives: the boss's key points, one per line (a leading "-", "*" or "1." is dropped)
+const objLines = s => String(s || '').split(/\r?\n/).map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean).slice(0, 12);
+const objList = s => { const ls = objLines(s); return ls.length ? `<ul class="obj">${ls.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''; };
 function taskRows() { // every leaf task of every live order, with its main task's title
   const out = [];
   state.orders.forEach(o => {
@@ -1492,7 +1501,7 @@ function renderMine() {
   const okList = window.SYNC?.shop && canMoney() ? asks() : [];
   const dRow = d => `<div class="drow mine daily ${d.done ? 'isdone' : ''}">
       <input type="checkbox" class="${d.ask && !d.done ? 'asking' : ''}" data-dtoggle="${d.id}" ${d.done || d.ask ? 'checked' : ''} aria-label="Mark ${esc(d.title)} done">
-      <div><div class="t">${esc(d.title)}</div><div class="m">${ALL ? `<span class="who-tag">${esc(d.who)}</span>` : ''}${d.done ? doneText(d) : d.ask ? askChip(d) : d.by && !same(d.by, mineWho) ? `From ${esc(d.by)}` : ''}</div></div>
+      <div><div class="t">${esc(d.title)}</div>${objList(d.obj)}<div class="m">${ALL ? `<span class="who-tag">${esc(d.who)}</span>` : ''}${d.done ? doneText(d) : d.ask ? askChip(d) : d.by && !same(d.by, mineWho) ? `From ${esc(d.by)}` : ''}</div></div>
       <div class="when ${!d.done && d.date && d.date < today() ? 'late' : ''}">${d.date ? whenLabel(d.date) : 'Any day'}${canDel(d) ? ` <button class="dx" data-ddel="${d.id}" aria-label="Remove ${esc(d.title)}">×</button>` : ''}</div></div>`;
   const nWait = todo.filter(r => r.it.ask).length + dTodo.filter(d => d.ask).length, nTodo = todo.length + dTodo.length - nWait;
   const rk = !ALL && mineWho ? rankOf(mineWho) : null, board = ALL ? leaderboard(people) : [];
@@ -1513,6 +1522,7 @@ function renderMine() {
       <div class="ta-top"><span class="ta-tag">New mission</span><span class="ta-hint">Give someone a job for the day</span></div>
       <label class="ta-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
         <input id="tdTitle" type="text" maxlength="120" placeholder="What needs doing?" aria-label="Task"></label>
+      <textarea id="tdObj" class="ta-obj" rows="3" maxlength="600" placeholder="Objectives, one per line (optional)&#10;e.g. Print 20 shirts&#10;Check the sizes before packing" aria-label="Objectives, one per line"></textarea>
       <div class="ta-row">
         <span class="ta-lab">For</span>
         <div class="ta-chips">${people.length > 1 ? '<button type="button" class="ta-chip ta-all" data-tdall>Everyone</button>' : ''}${people.map(p => `<button type="button" class="ta-chip ${same(p, pickWho) ? 'on' : ''}" data-tdwho="${esc(p)}">${esc(p)}</button>`).join('')}
@@ -1550,7 +1560,8 @@ $('#main').addEventListener('submit', e => {
   if (!title) return $('#tdTitle').focus();
   if (!whos.length) { toast('Pick who will do it'); return $('#tdWho').focus(); }
   const grp = whos.length > 1 ? uid() : null, at = new Date().toISOString(), date = $('#tdDate').value || '';
-  whos.forEach(who => state.todos.push({ id: uid(), title, who, date, done: false, created: at, ...(grp ? { grp } : {}), ...(myName() ? { by: myName() } : {}) }));
+  const obj = objLines($('#tdObj')?.value || '').join('\n').slice(0, 600);
+  whos.forEach(who => state.todos.push({ id: uid(), title, who, date, done: false, created: at, ...(obj ? { obj } : {}), ...(grp ? { grp } : {}), ...(myName() ? { by: myName() } : {}) }));
   save(); mineWho = whos.length > 1 ? '*' : whos[0]; renderMain(); renderViewsNav?.();
   toast(`Mission added for ${whos.length > 3 ? `${whos.length} people` : whos.join(', ')}`); setTimeout(() => $('#tdTitle')?.focus(), 0);
 });
@@ -2260,7 +2271,7 @@ const MS_ART = `<svg class="ms-art" viewBox="0 0 120 64" fill="none" stroke="#00
 function missionsOf(who, day) {
   const daily = state.todos.filter(d => !d.done && !d.ask && same(d.who, who) && (!d.date || d.date <= day))
     .sort((a, b) => todoDate(a).localeCompare(todoDate(b)))
-    .map(d => ({ title: d.title, sub: d.date && d.date < day ? `Left over from ${fmtDate(d.date)}` : '', late: d.date && d.date < day }));
+    .map(d => ({ title: d.title, obj: objLines(d.obj), sub: d.date && d.date < day ? `Left over from ${fmtDate(d.date)}` : '', late: d.date && d.date < day }));
   const orders = taskRows().filter(r => !r.it.done && !r.it.ask && same(r.it.assignee, who) && !isDone(r.o) && !paused(r.o) && (!r.it.due || r.it.due <= day))
     .sort((a, b) => (a.o.prio || 1e6) - (b.o.prio || 1e6) || (a.it.due || '9999').localeCompare(b.it.due || '9999'))
     .map(r => ({ title: r.label, sub: [`${r.o.client}${r.o.no ? ` (${jo(r.o)})` : ''}`, hasQty(r.o) ? `${orderPcs(r.o)} pcs` : '', r.it.due ? `due ${fmtDate(r.it.due)}` : '', r.it.note || ''].filter(Boolean).join(', '), late: r.it.due && r.it.due < day }));
@@ -2280,7 +2291,7 @@ function buildMissions({ who, day }) {
     <div class="ms-sun"></div>
     <div class="ms-list">${list.map((m, i) => `<div class="ms-row">
       <span class="ms-no"><i>${String(i + 1).padStart(2, '0')}</i></span>
-      <div><div class="ms-t">${esc(m.title)}</div>${m.sub ? `<div class="ms-s ${m.late ? 'late' : ''}">${m.late ? '! ' : ''}${esc(m.sub)}</div>` : ''}</div>
+      <div><div class="ms-t">${esc(m.title)}</div>${m.obj?.length ? `<ul class="ms-obj">${m.obj.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${m.sub ? `<div class="ms-s ${m.late ? 'late' : ''}">${m.late ? '! ' : ''}${esc(m.sub)}</div>` : ''}</div>
       <span class="ms-box"></span></div>`).join('')}</div>
     <div class="ms-end"><div class="ms-stamp">MISSION COMPLETE</div>
       <div class="ms-sign"><span>Done by</span><span>Checked by</span><span>Time</span></div></div></div>`;
@@ -2923,7 +2934,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=31').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=32').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];

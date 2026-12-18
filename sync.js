@@ -365,7 +365,7 @@ const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(8)), n =
 const showCode = c => c ? c.slice(0, 4) + '-' + c.slice(4) : '';
 async function makeCode(shop) {
   const { F, db } = fb, code = newCode();
-  await F.setDoc(F.doc(db, 'shopInvites', code), { shop });
+  await F.setDoc(F.doc(db, 'shopInvites', code), { shop, ...(SY.title ? { title: SY.title } : {}) }); // the name lets a joiner see "Welcome to …" sooner
   await F.updateDoc(F.doc(db, 'shops', shop), { code });
   return code;
 }
@@ -487,15 +487,18 @@ async function act(a, arg) {
     const { F, db } = fb, u = SY.user;
     const inv = await F.getDoc(F.doc(db, 'shopInvites', c));
     if (!inv.exists()) throw new Error('No team with that code. Check it and try again.');
-    const shop = inv.data().shop;
+    const { shop, title = '' } = inv.data(); // newer codes carry the team name, so the welcome needn't wait for the team record
     if (shop === SY.shop) throw new Error("You're already in this team.");
     const { orders } = O.get();
-    const ok = await O.askConfirm('Join this team?',
-      `<p style="margin:0">You'll see the team's orders and they'll see yours.${orders.length ? ` The ${orders.length} order${orders.length === 1 ? '' : 's'} on this device will be added to the team's.` : ''}</p>`, 'Join team');
-    if (!ok) return;
+    if (orders.length) { // only ask when this device has orders that would be added to the team (a new crew member has none)
+      const ok = await O.askConfirm(title ? `Join ${title}?` : 'Join this team?',
+        `<p style="margin:0">You'll see the team's orders and they'll see yours. The ${orders.length} order${orders.length === 1 ? '' : 's'} on this device will be added to the team's.</p>`, 'Join team');
+      if (!ok) return;
+    }
+    O.toast(title ? `Joining ${title}…` : 'Joining the team…'); // the next step waits for the server: show that something is happening
     await F.updateDoc(F.doc(db, 'shops', shop), { members: F.arrayUnion(u.uid), ['names.' + u.uid]: SY.myName || defaultName(u) });
-    connect(shop); SY.justJoined = true;
-    O.toast('Joined! Loading the team\'s orders…');
+    connect(shop);
+    if (title) O.welcome?.(title); else SY.justJoined = true; // no name in the code: welcome when the team record arrives
   });
   if (a === 'role') return run(async () => {
     const who = SY.names[arg] || 'this teammate', make = !SY.admins.includes(arg);
