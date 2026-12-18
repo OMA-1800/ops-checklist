@@ -3093,7 +3093,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=37').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=38').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
