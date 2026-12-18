@@ -28,7 +28,7 @@ const SYNC_KEY = 'opsChecklist.sync';
 const APP_URL = new URL('app.html', location.href).href;
 
 const O = window.ops; // bridge to the app: get(), apply(), toast(), esc(), askConfirm(), setSync()
-const SY = window.SYNC = { authMode: localStorage.getItem('opsChecklist.hadAccount') ? 'in' : 'new', draftEmail: '', title: '', justJoined: false, loading: false, user: null, shop: null, code: null, names: {}, owner: null, admins: [], boss: null, myName: '', status: 'off', msg: '', busy: false };
+const SY = window.SYNC = { authMode: localStorage.getItem('opsChecklist.hadAccount') ? 'in' : 'new', draftEmail: '', title: '', justJoined: false, loading: false, user: null, shop: null, teams: [], code: null, names: {}, owner: null, admins: [], boss: null, myName: '', status: 'off', msg: '', busy: false };
 
 let fb = null;            // { A: auth module, F: firestore module, auth, db }
 let base = new Map();     // record id -> hash, as last agreed with the server
@@ -298,6 +298,7 @@ function connect(shop) {
     if (!live() || !snap.exists()) return;
     const s = snap.data();
     SY.names = s.names || {}; SY.owner = s.owner; SY.code = s.code || null; SY.admins = s.admins || []; SY.title = s.title || '';
+    const me = SY.teams.find(t => t.id === shop); if (me) { me.title = SY.title; me.n = (s.members || []).length; }
     if (SY.justJoined) { SY.justJoined = false; O.welcome?.(SY.title); }
     updateMyName();
     const boss = s.owner === SY.user.uid || SY.admins.includes(SY.user.uid);
@@ -397,16 +398,49 @@ window.syncArchive = {
 };
 
 // Find the team this account belongs to (signing in on a new device), or make one.
-// An account in more than one team uses the one it joined over the one it made itself.
+// An account in more than one team opens its own named team first, then a team it joined; the rest are a switch away.
 async function findOrCreateShop() {
   const { F, db } = fb, u = SY.user;
   const q = F.query(F.collection(db, 'shops'), F.where('members', 'array-contains', u.uid), F.limit(10));
   const r = await F.getDocs(q);
-  if (!r.empty) return (r.docs.find(d => d.data().owner !== u.uid) || r.docs[0]).id;
+  if (!r.empty) { // a real team (named, or with teammates) beats the empty one every new account gets; among real ones, your own first
+    const real = d => { const s = d.data(); return !!s.title || (s.members || []).length > 1; }, own = d => d.data().owner === u.uid;
+    return (r.docs.find(d => real(d) && own(d)) || r.docs.find(real) || r.docs[0]).id;
+  }
   const ref = F.doc(F.collection(db, 'shops'));
   await F.setDoc(ref, { owner: u.uid, members: [u.uid], names: { [u.uid]: defaultName(u) }, created: F.serverTimestamp() });
   await makeCode(ref.id).catch(console.error);
   return ref.id;
+}
+
+// ---------- more than one team ----------
+// One account can be in several teams (e.g. two businesses). This device shows one team at a time.
+// The empty team every new account gets is left out of the list until it has a name or a teammate.
+async function loadTeams() {
+  const { F, db } = fb, u = SY.user;
+  const r = await F.getDocs(F.query(F.collection(db, 'shops'), F.where('members', 'array-contains', u.uid), F.limit(20)));
+  SY.teams = r.docs.map(d => { const s = d.data(); return { id: d.id, title: s.title || '', owner: s.owner, n: (s.members || []).length }; })
+    .filter(t => t.id === SY.shop || t.title || t.n > 1)
+    .sort((a, b) => (a.title || '~').localeCompare(b.title || '~'));
+  renderCard(); O.refresh();
+}
+window.loadTeams = () => fb && SY.user ? loadTeams().catch(console.error) : null;
+const teamLabel = t => t.title || (t.owner === SY.user?.uid ? 'My team' : 'Unnamed team');
+// Show another team on this device. This team's orders leave the device first (they stay on the server),
+// so nothing from one team is ever sent to the other.
+function switchTo(shop, templates = []) {
+  disconnect();
+  localStorage.removeItem(BASE_KEY);
+  O.takeLocalArchive();
+  O.apply([], templates, []);
+  O.teamChanged?.();
+  connect(shop);
+}
+// a brand-new account's own empty team (no name, nobody else): joining a crew from it brings this device's orders along
+const aloneHere = () => SY.owner === SY.user?.uid && Object.keys(SY.names).length <= 1 && !SY.title;
+function canLeaveTeam() {
+  if (!navigator.onLine) throw new Error('Connect to the internet first, then switch teams.');
+  if (SY.status === 'saving' || SY.status === 'connecting') throw new Error('Still saving. Wait a moment, then try again.');
 }
 
 async function afterSignIn() {
@@ -415,6 +449,7 @@ async function afterSignIn() {
   try {
     const shop = saved?.uid === SY.user.uid && saved.shop ? saved.shop : await findOrCreateShop();
     connect(shop);
+    loadTeams().catch(console.error);
   } catch (e) {
     console.error(e);
     setStatus('error', e.code === 'permission-denied' ? errMsg(e) : 'Could not reach the database. Check your internet.');
@@ -490,6 +525,14 @@ async function act(a, arg) {
     const { shop, title = '' } = inv.data(); // newer codes carry the team name, so the welcome needn't wait for the team record
     if (shop === SY.shop) throw new Error("You're already in this team.");
     const { orders } = O.get();
+    if (!aloneHere()) { // already in a real team: keep it, and show the new team on its own (nothing is mixed)
+      canLeaveTeam();
+      O.toast(title ? `Joining ${title}…` : 'Joining the team…');
+      await F.updateDoc(F.doc(db, 'shops', shop), { members: F.arrayUnion(u.uid), ['names.' + u.uid]: SY.myName || defaultName(u) });
+      switchTo(shop); loadTeams().catch(console.error);
+      if (title) O.welcome?.(title); else SY.justJoined = true;
+      return;
+    }
     if (orders.length) { // only ask when this device has orders that would be added to the team (a new crew member has none)
       const ok = await O.askConfirm(title ? `Join ${title}?` : 'Join this team?',
         `<p style="margin:0">You'll see the team's orders and they'll see yours. The ${orders.length} order${orders.length === 1 ? '' : 's'} on this device will be added to the team's.</p>`, 'Join team');
@@ -497,8 +540,31 @@ async function act(a, arg) {
     }
     O.toast(title ? `Joining ${title}…` : 'Joining the team…'); // the next step waits for the server: show that something is happening
     await F.updateDoc(F.doc(db, 'shops', shop), { members: F.arrayUnion(u.uid), ['names.' + u.uid]: SY.myName || defaultName(u) });
-    connect(shop);
+    connect(shop); loadTeams().catch(console.error);
     if (title) O.welcome?.(title); else SY.justJoined = true; // no name in the code: welcome when the team record arrives
+  });
+  if (a === 'switch') return run(async () => {
+    const t = SY.teams.find(x => x.id === arg);
+    if (!t || t.id === SY.shop) return;
+    canLeaveTeam();
+    switchTo(t.id);
+    document.getElementById('dlgAccount')?.close();
+    O.toast(`Switched to ${teamLabel(t)}`);
+  });
+  if (a === 'newteam') return run(async () => {
+    const nt = val('syNewTeam').trim().slice(0, 40);
+    if (!nt) throw new Error('Type a name for the new team.');
+    if (SY.teams.some(t => (t.title || '').toLowerCase() === nt.toLowerCase())) throw new Error(`You already have a team called ${nt}.`);
+    canLeaveTeam();
+    const ok = await O.askConfirm(`Start ${nt}?`, `<p style="margin:0 0 8px">A new team with its own orders, missions, crew and invite code. You are its owner.</p><p style="margin:0">${O.esc(SY.title || 'Your current team')} stays as it is. Switch between them in Account & sync.</p>`, 'Start team');
+    if (!ok) return;
+    const { F, db } = fb, u = SY.user, ref = F.doc(F.collection(db, 'shops'));
+    await F.setDoc(ref, { owner: u.uid, members: [u.uid], names: { [u.uid]: SY.myName || defaultName(u) }, title: nt, created: F.serverTimestamp() });
+    SY.title = nt; // makeCode puts the name in the invite
+    await makeCode(ref.id).catch(console.error);
+    switchTo(ref.id, O.starterTemplates?.() || []);
+    await loadTeams().catch(console.error);
+    O.toast(`${nt} is ready. Send your crew its invite code.`);
   });
   if (a === 'role') return run(async () => {
     const who = SY.names[arg] || 'this teammate', make = !SY.admins.includes(arg);
@@ -538,8 +604,10 @@ async function act(a, arg) {
     await F.updateDoc(F.doc(db, 'shops', left), { members: F.arrayRemove(u.uid), ['names.' + u.uid]: F.deleteField() });
     disconnect();
     localStorage.removeItem(SYNC_KEY); localStorage.removeItem(BASE_KEY);
-    O.apply([], O.get().templates, []); O.takeLocalArchive();
-    connect(await findOrCreateShop());
+    SY.teams = SY.teams.filter(t => t.id !== left);
+    O.apply([], SY.teams.length ? [] : O.get().templates, []); O.takeLocalArchive(); O.teamChanged?.(); // going to another team: it has its own templates
+    connect(SY.teams[0]?.id || await findOrCreateShop()); // another team of this account, if there is one
+    loadTeams().catch(console.error);
     O.toast('You left the team');
   });
   if (a === 'share') {
@@ -554,7 +622,7 @@ async function act(a, arg) {
     if (!ok) return;
     disconnect();
     localStorage.removeItem(SYNC_KEY);
-    SY.shop = SY.code = null; SY.names = {}; SY.myName = ''; SY.admins = []; SY.boss = null; SY.title = '';
+    SY.shop = SY.code = null; SY.names = {}; SY.myName = ''; SY.admins = []; SY.boss = null; SY.title = ''; SY.teams = [];
     await fb?.A.signOut(fb.auth);
     setStatus('off'); O.refresh(); O.toast('Signed out');
   }
@@ -621,6 +689,7 @@ function card() {
       <label class="field" style="margin:0;flex:1"><span>Your name (shows on tasks you tick)</span><input type="text" id="syName" maxlength="40" value="${esc(SY.names[SY.user.uid] || '')}" placeholder="${esc(defaultName(SY.user))}"></label>
       <button ${busy}>Save</button>
     </form>
+    ${SY.shop && SY.teams.length > 1 ? teamsBlock() : ''}
     ${SY.shop ? (wantBoss ? `
     <div class="join-first boss-first">
       <ol class="auth-steps"><li class="ok"><b>✓</b>Account</li><li class="${SY.names[SY.user.uid] ? 'ok' : ''}"><b>${SY.names[SY.user.uid] ? '✓' : '2'}</b>Your name</li><li class="on"><b>3</b>Team name</li><li><b>4</b>Invite your crew</li></ol>
@@ -643,10 +712,26 @@ function card() {
 ${teamBlock}
     </details>` : `
     ${teamBlock}
-    <h4 class="acc-h">Join a team</h4>
-    ${joinForm}`) : ''}
+    <h4 class="acc-h">Join another team</h4>
+    <p class="hint" style="margin-top:0">Got a code from another business? You stay in ${esc(SY.title || 'this team')} too, and switch between them here.</p>
+    ${joinForm}
+    <details class="acc-own"><summary>Run another business? Start another team</summary>
+      <p class="hint" style="margin-top:6px">A separate team with its own orders, missions, crew and invite code. Nothing is shared with ${esc(SY.title || 'this team')}.</p>
+      <form class="acc-inline" id="syNewTeamForm">
+        <input type="text" id="syNewTeam" maxlength="40" placeholder="Team name, e.g. JM Prints" aria-label="New team name">
+        <button ${busy}>Start team</button>
+      </form>
+    </details>`) : ''}
     ${SY.shop && !iOwn && SY.owner ? `<button class="ghost del" data-sync="leave" ${busy} style="margin-top:14px;display:block">Leave this team</button>` : ''}
     <button class="ghost" data-sync="signout" ${busy} style="margin-top:${SY.shop && !iOwn ? '4' : '14'}px">Sign out on this device</button>`;
+}
+function teamsBlock() { // switch between this account's teams
+  const esc = O.esc, busy = SY.busy ? 'disabled' : '';
+  return `<h4 class="acc-h">Your teams</h4>
+    <ul class="acc-team acc-teams">${SY.teams.map(t => `<li class="${t.id === SY.shop ? 'here' : ''}">
+      <span><b>${esc(teamLabel(t))}</b> <span class="hint">${t.n} ${t.n === 1 ? 'member' : 'members'}</span>${t.owner === SY.user.uid ? ' <span class="role own">Owner</span>' : ''}</span>
+      ${t.id === SY.shop ? '<span class="hint">Open now</span>' : `<button class="ghost" data-sync="switch" data-uid="${esc(t.id)}" ${busy}>Switch</button>`}</li>`).join('')}</ul>
+    <p class="hint">Each team has its own orders, missions and crew. This device shows one team at a time.</p>`;
 }
 function renderCard() {
   const el = document.getElementById('accBody');
@@ -669,6 +754,7 @@ window.openAccount = () => {
   SY.crewView = false; accTitle('Account & sync');
   document.getElementById('accBody').innerHTML = card();
   document.getElementById('dlgAccount').showModal();
+  if (fb && SY.user && SY.shop) loadTeams().catch(console.error); // a teammate may have added this account to another team
   if (!fb && !SY.loading) { SY.loading = true; renderCard(); ensureAuth().catch(() => O.toast('No internet connection')).finally(() => { SY.loading = false; renderCard(); }); }
 };
 document.getElementById('accBody').addEventListener('click', e => {
@@ -682,6 +768,7 @@ document.getElementById('accBody').addEventListener('submit', e => {
   if (e.target.id === 'syJoinForm') act('join');
   if (e.target.id === 'syNameForm') act('name');
   if (e.target.id === 'syTeamForm') act('team');
+  if (e.target.id === 'syNewTeamForm') act('newteam');
 });
 
 // ---------- start ----------
