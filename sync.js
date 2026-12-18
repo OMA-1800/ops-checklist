@@ -429,7 +429,9 @@ async function findOrCreateShop() {
   return ref.id;
 }
 
-// ---------- push notifications (phones) ----------
+// ---------- push notifications (phones and computers) ----------
+const DEVICE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)) ? 'phone' : 'computer';
+const ALLOW_HOW = DEVICE === 'phone' ? 'in your phone settings' : 'in the browser: click the lock or settings icon left of the address, then set Notifications to Allow';
 // A free Cloudflare Worker (push/push-worker.js) sends them. This device stores its push address in
 // shops/{id}/push/{uid} ({ name, subs: [{ endpoint, p256dh, auth, at, dev }] }); the Worker reads it.
 const PUSH_URL = window.__fbMock?.pushUrl || 'https://ops-push.bannedtominorss.workers.dev'; // the Worker's address, filled in once it is set up (empty: push is hidden)
@@ -758,7 +760,7 @@ async function act(a, arg) {
     // iPhone: only an app opened from the Home Screen may ask (and the ask must come straight from this tap)
     if (IS_IOS && !STANDALONE) throw new Error('On iPhone, first add this app to your Home Screen: tap Share, then "Add to Home Screen". Open it from there and turn notifications on.');
     const perm = await Notification.requestPermission();
-    if (perm !== 'granted') throw new Error(perm === 'denied' ? 'Notifications are blocked. Allow them for Ops Checklist in your phone settings, then try again.' : 'Notifications were not turned on.');
+    if (perm !== 'granted') throw new Error(perm === 'denied' ? `Notifications are blocked. Allow them for Ops Checklist ${ALLOW_HOW}, then try again.` : 'Notifications were not turned on.');
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64dec(VAPID_PUBLIC) });
     await savePushSub(sub);
@@ -774,7 +776,7 @@ async function act(a, arg) {
     const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
     if (sub) { await dropPushSub(sub.endpoint); await sub.unsubscribe().catch(() => {}); }
     SY.pushOn = false; O.refresh();
-    O.toast('Notifications are off on this phone');
+    O.toast(`Notifications are off on this ${DEVICE}`);
   });
   if (a === 'share') {
     const text = `Join our Ops Checklist team.\n1. Open ${APP_URL}\n2. Tap "Account & sync" and sign in with your own email\n3. Under "Join a team", enter this invite code: ${showCode(SY.code)}`;
@@ -900,16 +902,16 @@ function teamsBlock() { // switch between this account's teams
       ${t.id === SY.shop ? '<span class="hint">Open now</span>' : `<button class="ghost" data-sync="switch" data-uid="${esc(t.id)}" ${busy}>Switch</button>`}</li>`).join('')}</ul>
     <p class="hint">Each team has its own orders, missions and crew. This device shows one team at a time.</p>`;
 }
-function pushBlock() { // "Notifications on this phone" in Account & sync
+function pushBlock() { // "Notifications on this phone/computer" in Account & sync
   const busy = SY.busy ? 'disabled' : '', st = pushState();
   const text = {
     ios: 'On iPhone, notifications work only when the app is on your Home Screen. Tap Share, then "Add to Home Screen", and open the app from there.',
-    unsupported: "This browser can't show notifications. Use Chrome on Android, or the Home Screen app on iPhone.",
-    denied: 'Blocked. To get them, allow notifications for Ops Checklist in your phone settings.',
+    unsupported: DEVICE === 'phone' ? "This browser can't show notifications. Use Chrome on Android, or the Home Screen app on iPhone." : "This browser can't show notifications. Use Edge or Chrome on this computer.",
+    denied: `Blocked. To get them, allow notifications for Ops Checklist ${ALLOW_HOW}.`,
     on: "On. You'll hear about new missions, and each morning about what's due.",
     ask: "Get a notification when you get a new mission, and each morning about what's due, even when the app is closed.",
   }[st];
-  return `<h4 class="acc-h">Notifications on this phone</h4><p class="hint" style="margin-top:0">${text}</p>
+  return `<h4 class="acc-h">Notifications on this ${DEVICE}</h4><p class="hint" style="margin-top:0">${text}</p>
     ${st === 'ask' ? `<div class="acc-row"><button class="primary" data-sync="pushon" ${busy}>Turn on notifications</button></div>` : ''}
     ${st === 'on' ? `<div class="acc-row"><button data-sync="pushtest" ${busy}>Send a test</button><button class="ghost" data-sync="pushoff" ${busy}>Turn off</button></div>` : ''}`;
 }

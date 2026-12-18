@@ -1368,6 +1368,7 @@ function fillDatalists() {
 
 // ---- phone: list screen and order screen ----
 const isPhone = () => matchMedia('(max-width: 760px)').matches;
+const DEVICE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)) ? 'phone' : 'computer'; // what to call this device in the notification texts
 function showMain() {
   if (isPhone() && !$('.app').classList.contains('on-main')) { $('.app').classList.add('on-main'); history.pushState({ ops: 'main' }, ''); }
   window.scrollTo(0, 0); $('#main').scrollTop = 0; $('.pane').scrollTop = 0; renderTabbar();
@@ -1469,7 +1470,7 @@ function pushNudge() {
   const st = window.syncPushState?.() || '';
   if (!['ask', 'ios'].includes(st) || Date.now() - (+localStorage.getItem(PUSH_LATER) || 0) < 7 * 864e5) return '';
   return `<div class="push-nudge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
-    <div><b>Get notified on this phone</b><span>${st === 'ios' ? 'On iPhone: tap Share, then "Add to Home Screen", and open the app from there to turn notifications on.' : "When you get a mission, a message from the boss or a comment on your order, and each morning about what's due."}</span></div>
+    <div><b>Get notified on this ${DEVICE}</b><span>${st === 'ios' ? 'On iPhone: tap Share, then "Add to Home Screen", and open the app from there to turn notifications on.' : "When you get a mission, a message from the boss or a comment on your order, and each morning about what's due."}</span></div>
     <div class="push-nudge-b">${st === 'ask' ? '<button type="button" class="primary" data-pushon>Turn on</button>' : ''}<button type="button" class="ghost" data-pushlater>Not now</button></div></div>`;
 }
 function taskRows() { // every leaf task of every live order, with its main task's title
@@ -3219,7 +3220,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=40').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=41').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
