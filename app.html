@@ -707,7 +707,19 @@
   .ann-h { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
   .ann-h span { color: var(--muted); }
   .ann-msg p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .ann-btn { justify-self: start; }
+  .ann-btn { justify-self: start; color: var(--accent); font-weight: 600; }
+  .ann-replies { margin-top: 10px; display: grid; gap: 8px; }
+  .ann-r { padding: 8px 10px; border-radius: 10px; background: var(--panel); font-size: 13.5px; margin-top: 8px; }
+  .ann-replies .ann-r { margin-top: 0; }
+  .ann-r b { margin-right: 8px; }
+  .ann-r span { color: var(--muted); font-size: 12px; }
+  .ann-r p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ann-none { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  .ann-reply { margin-top: 10px; color: var(--accent); font-weight: 600; }
+  .ann-l { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+  .ann-to { margin-bottom: 10px; }
+  .ann-text { width: 100%; box-sizing: border-box; resize: vertical; min-height: 70px; font: inherit; font-size: 16px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
+  .ann-text:focus { outline: none; border-color: var(--accent); }
   .push-nudge { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 14px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 12px; background: var(--panel-2); }
   .push-nudge > svg { flex: none; width: 24px; height: 24px; color: var(--accent); }
   .push-nudge > div:nth-child(2) { flex: 1 1 200px; display: grid; gap: 2px; font-size: 14px; }
@@ -1358,19 +1370,52 @@ const PUSH_LATER = 'opsChecklist.pushLater';
 function annCard() {
   const S = window.SYNC, a = S?.shop && S.ann, boss = !!window.syncPushState?.() && canMoney();
   const fresh = a && a.text && Date.now() - Date.parse(a.at || 0) < 864e5;
-  if (!fresh && !boss) return '';
-  return `<div class="ann">${fresh ? `<div class="ann-msg"><div class="ann-h"><b>Message from ${esc(a.by || 'the boss')}</b><span>${cmtTime(a.at)}</span></div><p>${esc(a.text)}</p></div>` : ''}${boss ? '<button type="button" class="ghost ann-btn" data-announce>Message the team</button>' : ''}</div>`;
+  const forMe = fresh && (!a.to || canMoney() || a.to.some(n => same(n, myName()))); // a message to some people: only they (and owners) see it
+  if (!forMe && !boss) return '';
+  const head = a?.to && canMoney() ? `Message to ${esc(a.to.join(', '))}` : `Message from ${esc(a?.by || 'the boss')}`;
+  let extra = '';
+  if (forMe && canMoney()) { // owners: the replies (only owners can read them)
+    const rs = (S.replies || []).filter(r => r.ann === a.at).sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    extra = rs.length ? `<div class="ann-replies">${rs.map(r => `<div class="ann-r"><b>${esc(r.name || 'Crew')}</b><span>${cmtTime(r.at)}</span><p>${esc(r.text)}</p></div>`).join('')}</div>` : '<p class="ann-none">No replies yet. Only you see the replies.</p>';
+  } else if (forMe) { // crew: what I replied, and a Reply button
+    const mine = window.syncMyReplies?.(a.at) || [];
+    extra = `${mine.map(t => `<div class="ann-r me"><b>You</b><p>${esc(t)}</p></div>`).join('')}<button type="button" class="ghost ann-reply" data-annreply>Reply to ${esc(a.by || 'the boss')}</button>`;
+  }
+  return `<div class="ann">${forMe ? `<div class="ann-msg"><div class="ann-h"><b>${head}</b><span>${cmtTime(a.at)}</span></div><p>${esc(a.text)}</p>${extra}</div>` : ''}${boss ? '<button type="button" class="ghost ann-btn" data-announce>Message the team</button>' : ''}</div>`;
+}
+async function replyAnn() {
+  const a = window.SYNC?.ann; if (!a) return;
+  const text = await askText(`Reply to ${a.by || 'the boss'}`, `Only ${a.by || 'the boss'} sees your reply.`, '', 'Send', 'Type a reply');
+  if (text) window.syncReply?.(text.slice(0, 500));
 }
 async function announceTeam() {
   if (!canMoney()) return;
-  const text = await askText('Message the team', 'Everyone in the team gets a notification, and sees it on Today for a day.', '', 'Send', 'Type a message');
-  if (text) window.syncAnnounce?.(text.slice(0, 300));
+  const people = teamNames().filter(n => n && !same(n, myName()));
+  const ok = askConfirm('Message the team', `<p class="ann-l">Send to</p>
+    <div class="ta-chips ann-to"><button type="button" class="ta-chip on" data-annto="*">Everyone</button>${people.map(p => `<button type="button" class="ta-chip" data-annto="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+    <textarea id="annText" class="ann-text" rows="3" maxlength="300" placeholder="Type your message" aria-label="Message"></textarea>
+    <p class="hint" style="margin:6px 0 0">They get a notification, and see it on Today for a day.</p>`, 'Send');
+  const chips = () => [...document.querySelectorAll('#cBody [data-annto]')];
+  $('#cBody').onclick = e => {
+    const c = e.target.closest('[data-annto]'); if (!c) return;
+    if (c.dataset.annto === '*') chips().forEach(x => x.classList.toggle('on', x === c));
+    else { c.classList.toggle('on'); chips()[0].classList.toggle('on', !chips().some(x => x.dataset.annto !== '*' && x.classList.contains('on'))); }
+  };
+  $('#annText').focus();
+  const go = await ok; $('#cBody').onclick = null;
+  if (!go) return;
+  const text = ($('#annText')?.value || '').trim();
+  if (!text) return toast('Type a message first');
+  const picked = chips().filter(x => x.dataset.annto !== '*' && x.classList.contains('on')).map(x => x.dataset.annto);
+  window.syncAnnounce?.(text.slice(0, 300), picked.length ? picked : null);
 }
+// The notices at the top of Today and My tasks: the boss's message, then the ask to turn notifications on.
+const notices = () => annCard() + pushNudge();
 function pushNudge() {
   const st = window.syncPushState?.() || '';
   if (!['ask', 'ios'].includes(st) || Date.now() - (+localStorage.getItem(PUSH_LATER) || 0) < 7 * 864e5) return '';
   return `<div class="push-nudge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
-    <div><b>Get notified about new missions</b><span>${st === 'ios' ? 'On iPhone: tap Share, then "Add to Home Screen", and open the app from there to turn notifications on.' : "A notification when you get a mission, and each morning about what's due."}</span></div>
+    <div><b>Get notified on this phone</b><span>${st === 'ios' ? 'On iPhone: tap Share, then "Add to Home Screen", and open the app from there to turn notifications on.' : "When you get a mission, a message from the boss or a comment on your order, and each morning about what's due."}</span></div>
     <div class="push-nudge-b">${st === 'ask' ? '<button type="button" class="primary" data-pushon>Turn on</button>' : ''}<button type="button" class="ghost" data-pushlater>Not now</button></div></div>`;
 }
 function taskRows() { // every leaf task of every live order, with its main task's title
@@ -1503,7 +1548,7 @@ function renderToday() {
     <div class="dlist">${list.length ? list.map(dueRow).join('') : `<p class="dash-empty">${empty}</p>`}</div>`;
   $('#main').innerHTML = `<div class="wrap dash">
     <div class="head"><div><h2>Today</h2><div class="sub"><span>${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span></div></div></div>
-    ${annCard()}
+    ${notices()}
     <div class="dash-stats">
       <div class="stat ${late.length ? 'hot' : ''}"><b>${late.length}</b><span>Overdue</span></div>
       <div class="stat"><b>${now.length}</b><span>Due today</span></div>
@@ -1593,7 +1638,7 @@ function renderMine() {
       ${rk ? `<div class="rank"><span class="rank-name">${rk.name}</span><span class="rank-bar"><i style="width:${rk.pct}%"></i></span><span class="rank-n">${rk.n} mission${rk.n === 1 ? '' : 's'}${rk.next ? `, ${rk.next.at - rk.n} to ${rk.next.name}` : ''}</span></div>` : ''}
       ${people.length > 1 ? `<div class="who-pick"><span>Show tasks for</span><div class="ta-chips"><button type="button" class="ta-chip ${ALL ? 'on' : ''}" data-mwho="*">Everyone</button>${people.map(p => `<button type="button" class="ta-chip ${!ALL && same(p, mineWho) ? 'on' : ''}" data-mwho="${esc(p)}">${esc(p)}</button>`).join('')}${crewBtn}</div></div>` : crewBtn ? `<div class="who-pick"><div class="ta-chips">${crewBtn}</div></div>` : ''}
     </div>
-    ${annCard()}${pushNudge()}
+    ${notices()}
     ${mineWho && !ALL ? `<div class="mission-print"><label>Missions for <input type="date" id="mpDay" value="${addDays(today(), 1)}" aria-label="Day of the mission list"></label>
       <button id="btnMissions" class="btn-mission" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Print missions</button></div>` : ''}
     <button id="btnNewMission" class="ta-new ${missionFormOpen ? 'open' : ''}" type="button" aria-expanded="${missionFormOpen}">${missionFormOpen ? 'Close' : '+ New mission'}</button></div>
@@ -1658,6 +1703,7 @@ $('#main').addEventListener('click', e => {
   if (e.target.closest('[data-crew]')) { window.openCrew?.(); return; }
   if (e.target.closest('[data-pushon]')) { window.syncPushOn?.(); return; }
   if (e.target.closest('[data-announce]')) { announceTeam(); return; }
+  if (e.target.closest('[data-annreply]')) { replyAnn(); return; }
   if (e.target.closest('[data-pushlater]')) { localStorage.setItem(PUSH_LATER, String(Date.now())); renderMain(); return; }
   const mw = e.target.closest('[data-mwho]');
   if (mw) { mineWho = mw.dataset.mwho; return renderMain(); }
@@ -3047,7 +3093,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=36').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=37').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];

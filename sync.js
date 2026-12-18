@@ -32,7 +32,8 @@ const SY = window.SYNC = { authMode: localStorage.getItem('opsChecklist.hadAccou
 
 let fb = null;            // { A: auth module, F: firestore module, auth, db }
 let base = new Map();     // record id -> hash, as last agreed with the server
-let unsubItems = null, unsubShop = null, unsubMoney = null, unsubPay = null;
+let unsubItems = null, unsubShop = null, unsubMoney = null, unsubPay = null, unsubReplies = null;
+let repliesTidied = false; // old replies removed once per connect (owners)
 let srv = { items: null, money: null, pay: null }; // latest server records per collection
 const payOwner = new Map(); // payment record id -> order id, to tell a removed payment from an archived order
 let gen = 0;               // bumps on every connect, so late events from a previous team are ignored
@@ -235,8 +236,20 @@ function watchMoney(shop, live) {
 function setRole(boss, shop, live) {
   const was = SY.boss;
   SY.boss = boss;
-  unsubMoney?.(); unsubPay?.(); unsubMoney = unsubPay = null; srv.money = srv.pay = null;
-  if (boss) watchMoney(shop, live);
+  unsubMoney?.(); unsubPay?.(); unsubReplies?.(); unsubMoney = unsubPay = unsubReplies = null; srv.money = srv.pay = null; SY.replies = []; repliesTidied = false;
+  if (boss) {
+    watchMoney(shop, live);
+    const { F, db } = fb; // replies to "Message the team": owners only (rules)
+    unsubReplies = F.onSnapshot(F.collection(db, 'shops', shop, 'replies'), snap => {
+      if (!live()) return;
+      SY.replies = []; snap.forEach(d => SY.replies.push({ id: d.id, ...d.data() }));
+      if (!snap.metadata?.fromCache && !repliesTidied) { // once per connect: replies older than a week are removed, so the list never grows
+        repliesTidied = true;
+        SY.replies.filter(r => !(Date.now() - Date.parse(r.at) < 7 * 864e5)).forEach(r => F.deleteDoc(F.doc(db, 'shops', shop, 'replies', r.id)).catch(console.warn));
+      }
+      O.refresh();
+    }, e => console.warn('replies', e.message));
+  }
   else if (was) { // no longer an owner: remove the money from this device
     const { orders, templates } = O.get();
     O.apply(orders.map(stripMoney), templates);
@@ -329,7 +342,7 @@ function connect(shop) {
     setStatus(m.hasPendingWrites ? 'saving' : m.fromCache ? 'offline' : 'synced');
   }, err => { console.error(err); setStatus('error', err.code === 'permission-denied' ? errMsg(err) : 'Sync stopped. Reopen the app to try again.'); });
 }
-function disconnect() { gen++; [unsubItems, unsubShop, unsubMoney, unsubPay].forEach(u => u?.()); unsubItems = unsubShop = unsubMoney = unsubPay = null; }
+function disconnect() { gen++; [unsubItems, unsubShop, unsubMoney, unsubPay, unsubReplies].forEach(u => u?.()); unsubItems = unsubShop = unsubMoney = unsubPay = unsubReplies = null; SY.replies = []; }
 
 // The starter T-shirt template exists on every new device with its own id. When a device joins,
 // drop its copies of templates the team already has (same name and tasks), so they don't double up.
@@ -453,13 +466,14 @@ async function refreshPush() { // on opening: is this phone subscribed? keep its
   renderCard(); O.refresh();
   askPushSoon();
 }
-// Right after joining, and on opening while notifications are off: ask to turn them on (at most once a day unless just joined).
+// Ask once to turn notifications on: the first time on this device, and again right after joining a team.
+// After that, the small card on Today and My tasks reminds them ("Not now" hides it for a week).
 const PUSH_ASKED = 'opsChecklist.pushAsked';
 let pushAskTimer = 0;
 function askPushSoon(force) {
   const st = pushState();
   if (!PUSH_URL || !SY.shop || (st !== 'ask' && st !== 'ios')) return;
-  if (!force && Date.now() - (+localStorage.getItem(PUSH_ASKED) || 0) < 864e5) return;
+  if (!force && localStorage.getItem(PUSH_ASKED)) return;
   clearTimeout(pushAskTimer);
   let tries = 0;
   const go = async () => { // wait until no other window (welcome, name, banners) is open
@@ -467,10 +481,10 @@ function askPushSoon(force) {
     if (pushState() !== st || SY.pushOn) return;
     localStorage.setItem(PUSH_ASKED, String(Date.now()));
     if (st === 'ios') {
-      await O.askConfirm('Get notified about new missions', '<p style="margin:0 0 8px">On iPhone, notifications work only when the app is on your Home Screen:</p><ol style="margin:0;padding-left:20px"><li>Tap <b>Share</b> (the square with an arrow)</li><li>Tap <b>Add to Home Screen</b></li><li>Open the app from your Home Screen and tap <b>Turn on</b></li></ol>', 'Got it');
+      await O.askConfirm('Get notified on this phone', '<p style="margin:0 0 8px">On iPhone, notifications work only when the app is on your Home Screen:</p><ol style="margin:0;padding-left:20px"><li>Tap <b>Share</b> (the square with an arrow)</li><li>Tap <b>Add to Home Screen</b></li><li>Open the app from your Home Screen and tap <b>Turn on</b></li></ol>', 'Got it');
       return;
     }
-    if (await O.askConfirm('Turn on notifications?', "<p style=\"margin:0\">Get a notification when you get a new mission or a comment on your order, and each morning about what's due, even when the app is closed.</p>", 'Turn on')) act('pushon');
+    if (await O.askConfirm('Turn on notifications?', "<p style=\"margin:0\">Get a notification when you get a new mission, a message from the boss or a comment on your order, and each morning about what's due, even when the app is closed.</p>", 'Turn on')) act('pushon');
   };
   pushAskTimer = setTimeout(go, force ? 1500 : 3000);
 }
@@ -493,16 +507,31 @@ window.syncNotifyComment = (order, cid, all) => {
   lastCommit.then(() => pushCall('/comment', { shop, order, cid, all: !!all })).catch(e => console.warn('comment notify', e.message));
 };
 // "Message the team" (owners): kept on the team record for a day (only the team's creator may write it there), and sent to every phone.
-window.syncAnnounce = async text => {
+window.syncAnnounce = async (text, to) => { // to: names, or none for everyone
   if (!SY.shop || !SY.user || !SY.boss || !text) return;
-  const shop = SY.shop, ann = { text: text.slice(0, 300), by: SY.myName || defaultName(SY.user), at: new Date().toISOString() };
+  const shop = SY.shop, ann = { text: text.slice(0, 300), by: SY.myName || defaultName(SY.user), at: new Date().toISOString(), ...(to?.length ? { to: to.slice(0, 50) } : {}) };
   try {
     if (SY.owner === SY.user.uid) await fb.F.updateDoc(fb.F.doc(fb.db, 'shops', shop), { ann });
     else { SY.ann = ann; O.refresh(); }
     if (!PUSH_URL) return O.toast('Message posted');
-    const r = await pushCall('/announce', { shop, text: ann.text });
+    const r = await pushCall('/announce', { shop, text: ann.text, ...(ann.to ? { to: ann.to } : {}) });
     O.toast(r?.people ? `Message sent to ${r.people} ${r.people === 1 ? 'person' : 'people'}` : 'Message posted. Nobody in the team has notifications on yet.');
   } catch (e) { console.warn('announce', e); O.toast('Could not send the message. Check your internet and try again.'); }
+};
+// A crew member's reply to the owner's message: saved where only owners can read it, and the owners get a notification.
+const MY_REPLIES = 'opsChecklist.myReplies';
+window.syncMyReplies = at => { try { return (JSON.parse(localStorage.getItem(MY_REPLIES)) || {})[SY.user?.uid + '|' + at] || []; } catch (e) { return []; } }; // per account: a shared PC never shows one person's reply to another
+window.syncReply = async text => {
+  if (!SY.shop || !SY.user || !SY.ann || !text) return;
+  const { F, db } = fb, shop = SY.shop, at = SY.ann.at, t = text.slice(0, 500);
+  try {
+    await F.setDoc(F.doc(F.collection(db, 'shops', shop, 'replies')), { by: SY.user.uid, name: SY.myName || defaultName(SY.user), text: t, ann: at, at: new Date().toISOString() });
+    let all = {}; try { all = JSON.parse(localStorage.getItem(MY_REPLIES)) || {}; } catch (e) {}
+    Object.keys(all).forEach(k => { if (!(Date.now() - Date.parse(k.split('|').pop()) < 2 * 864e5)) delete all[k]; }); // keep only recent ones
+    (all[SY.user.uid + '|' + at] ||= []).push(t); localStorage.setItem(MY_REPLIES, JSON.stringify(all));
+    O.refresh(); O.toast('Reply sent');
+    if (PUSH_URL) pushCall('/reply', { shop, text: t }).catch(e => console.warn('reply notify', e.message));
+  } catch (e) { console.warn('reply', e); O.toast('Could not send the reply. Check your internet and try again.'); }
 };
 window.syncPushOn = () => act('pushon');
 window.syncPushState = () => SY.shop && PUSH_URL && SY.user ? pushState() : '';

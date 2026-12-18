@@ -110,6 +110,15 @@ service cloud.firestore {
         allow create: if isShopOwner(shop)
           || (isShopMember(shop) && request.resource.data.by == request.auth.uid);
       }
+
+      // Replies to the owner's "Message the team", one doc each. Only owners read them;
+      // any member can add one in their own name (so the crew can't read each other's).
+      match /replies/{reply} {
+        allow read, update, delete: if isShopOwner(shop);
+        allow create: if isShopOwner(shop)
+          || (isShopMember(shop) && request.resource.data.by == request.auth.uid
+              && request.resource.data.text is string && request.resource.data.text.size() <= 500);
+      }
     }
 
     // Team invite codes: look one up by its exact code (no listing), made by members.
