@@ -217,7 +217,7 @@
   #btnBack[hidden] { display: none; }
   #btnBack[hidden] + #mbarTitle { color: var(--text); font-family: var(--font-display); font-size: 16px; padding-left: 6px; }
   main { overflow-y: auto; min-height: 0; }
-  .views { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .views button { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; padding: 8px 11px; }
   .views button.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
   .vcount { font-family: var(--font-display); font-size: 12.5px; color: var(--muted); font-weight: 600; }
@@ -766,6 +766,21 @@
   .drow.rep-row:hover { background: none; }
   .dgroup .jo { margin-left: 8px; font-weight: 500; opacity: .8; }
   .dlg-foot .m-del { margin-right: auto; color: var(--danger); }
+  /* My tasks: one toolbar under the header (print on the left, new mission on the right) */
+  .mine-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 4px; }
+  .mine-tools .ta-new { margin: 0 0 0 auto; }
+  /* Today: on a wide screen, orders on the left and people and money on the right */
+  .dash-col > h3:first-child { margin-top: 26px; }
+  @media (min-width: 1200px) {
+    .wrap.today-dash { max-width: 1180px; }
+    .dash-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 28px; align-items: start; }
+  }
+  .crew-row .ms-bar { height: 5px; margin-top: 6px; background: var(--panel-2); border-radius: 5px; overflow: hidden; max-width: 220px; }
+  .crew-row .ms-bar i { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
+  [data-theme="neon"] .crew-row .ms-bar i { background: var(--sunset); }
+  .crew-row .wait { color: var(--accent); font-weight: 600; }
+  .crew-row .late { color: var(--danger); font-weight: 600; }
+  .crew-row .when { font-weight: 700; color: var(--text); }
   @media (max-width: 760px) {
     :root { --tabbar-h: calc(58px + env(safe-area-inset-bottom)); }
     body { padding-bottom: var(--tabbar-h); }
@@ -1601,7 +1616,8 @@ function renderToday() {
   active.forEach(o => { const s = toRelease(o) ? 'Ready to release' : stageOf(o) || 'Not started'; if (!stages.has(s)) stages.set(s, []); stages.get(s).push(o); });
   const section = (title, list, empty) => `<h3>${title} <small>${list.length || ''}</small></h3>
     <div class="dlist">${list.length ? list.map(dueRow).join('') : `<p class="dash-empty">${empty}</p>`}</div>`;
-  $('#main').innerHTML = `<div class="wrap dash">
+  const crew = canMoney() && window.SYNC?.shop ? crewToday() : [];
+  $('#main').innerHTML = `<div class="wrap dash today-dash">
     <div class="head"><div><h2>Today</h2><div class="sub"><span>${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span></div></div></div>
     ${notices()}
     <div class="dash-stats">
@@ -1610,6 +1626,7 @@ function renderToday() {
       <div class="stat"><b>${soon.length}</b><span>Due in the next 7 days</span></div>
       <div class="stat"><b>${active.length}</b><span>Orders in progress</span></div>
     </div>
+    <div class="dash-cols"><div class="dash-col">
     ${ready.length ? `<h3>Ready to release <small>${ready.length}</small></h3>
     <div class="dlist">${ready.map(o => `<div class="drow" data-open="${o.id}"><div><div class="t">${esc(o.client)}</div>
       <div class="m">${jo(o)}, every task done${o.addr ? ', for delivery' : ', for pickup'}</div></div>
@@ -1617,6 +1634,12 @@ function renderToday() {
     ${late.length ? section('Overdue', late, '') : ''}
     ${section('Due today', now, 'Nothing is due today.')}
     ${section('Next 7 days', soon, 'Nothing is due this week. Add due dates to orders and tasks to see them here.')}
+    </div><div class="dash-col">
+    ${crew.length ? `<h3>Crew today <small>missions</small></h3>
+    <div class="dlist">${crew.map(c => `<div class="drow crew-row" data-cwho="${esc(c.who)}"><div><div class="t">${esc(c.who)}</div>
+      <div class="m">${c.n ? `${c.done} of ${c.n} done${c.wait ? `, <span class="wait">${c.wait} waiting for your OK</span>` : ''}${c.late ? `, <span class="late">${c.late} late</span>` : ''}` : 'No mission today'}</div>
+      ${c.n ? `<div class="ms-bar" aria-hidden="true"><i style="width:${c.pct}%"></i></div>` : ''}</div>
+      <div class="when">${c.n ? `${c.pct}%` : ''}</div></div>`).join('')}</div>` : ''}
     ${waiting.length ? `<h3>Waiting on the client <small>${waiting.length}</small></h3>
     <div class="dlist">${waiting.map(o => `<div class="drow" data-open="${o.id}"><div><div class="t">${esc(o.client)}</div>
       <div class="m">${STATUS[o.status]}${o.statusAt ? ` since ${fmtDate(o.statusAt)}` : ''}</div></div>
@@ -1629,7 +1652,16 @@ function renderToday() {
     <div class="dlist">${active.length ? [...stages].map(([s, os]) => `<div class="stage"><div class="sn">${esc(s)}<small>${os.length}</small></div>
       <div class="chips">${os.map(o => `<span class="chip ${o.due && o.due < t ? 'late' : ''}" data-open="${o.id}">${esc(o.client)}</span>`).join('')}</div></div>`).join('')
       : '<p class="dash-empty">No orders in progress. Click "+ New order" to add one.</p>'}</div>
+    </div></div>
   </div>`;
+}
+function crewToday() { // each person's missions for today: how many, how many done, waiting for the OK, late
+  const t = today(), people = [...new Set([...teamNames(), ...state.todos.map(d => d.who)].map(x => (x || '').trim()).filter(Boolean))];
+  return people.filter(p => !same(p, myName())).map(who => {
+    const ls = state.todos.filter(d => same(d.who, who) && (d.done ? d.doneAt && new Date(d.doneAt).toLocaleDateString('en-CA') === t : !d.date || d.date <= t));
+    const done = ls.filter(d => d.done).length, n = ls.length;
+    return { who, n, done, wait: ls.filter(d => d.ask && !d.done).length, late: ls.filter(d => !d.done && d.date && d.date < t).length, pct: n ? Math.round(done / n * 100) : 0 };
+  }).sort((a, b) => (b.n > 0) - (a.n > 0) || a.pct - b.pct || a.who.localeCompare(b.who));
 }
 let calMonth = today().slice(0, 7), calDay = today();
 function allDue() { // every unfinished task and unfinished order that has a due date
@@ -1693,9 +1725,9 @@ function renderMine() {
       <div class="sub"><span>${nTodo} to do</span>${nWait ? `<span class="wait">${nWait} for ${esc(bossName() || "the boss")}'s approval</span>` : ''}${done ? `<span>${done} done</span>` : ''}</div>
       ${rk ? `<div class="rank"><span class="rank-name">${rk.name}</span><span class="rank-bar"><i style="width:${rk.pct}%"></i></span><span class="rank-n">${rk.n} mission${rk.n === 1 ? '' : 's'}${rk.next ? `, ${rk.next.at - rk.n} to ${rk.next.name}` : ''}</span></div>` : ''}
       ${people.length > 1 ? `<div class="who-pick"><span>Show tasks for</span><div class="ta-chips"><button type="button" class="ta-chip ${ALL ? 'on' : ''}" data-mwho="*">Everyone</button>${people.map(p => `<button type="button" class="ta-chip ${!ALL && same(p, mineWho) ? 'on' : ''}" data-mwho="${esc(p)}">${esc(p)}</button>`).join('')}${crewBtn}</div></div>` : crewBtn ? `<div class="who-pick"><div class="ta-chips">${crewBtn}</div></div>` : ''}
-    </div>
+    </div></div>
     ${notices()}
-    ${mineWho && !ALL ? `<div class="mission-print"><label>Missions for <input type="date" id="mpDay" value="${addDays(today(), 1)}" aria-label="Day of the mission list"></label>
+    <div class="mine-tools">${mineWho && !ALL ? `<div class="mission-print"><label>Missions for <input type="date" id="mpDay" value="${addDays(today(), 1)}" aria-label="Day of the mission list"></label>
       <button id="btnMissions" class="btn-mission" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Print missions</button></div>` : ''}
     <button id="btnNewMission" class="ta-new ${missionFormOpen ? 'open' : ''}" type="button" aria-expanded="${missionFormOpen}">${missionFormOpen ? 'Close' : '+ New mission'}</button></div>
     ${board.length ? `<div class="board"><div class="board-h"><span class="ta-tag">Top crew</span><span>Missions done in the last 7 days</span></div>
@@ -1813,6 +1845,7 @@ $('#main').addEventListener('click', e => {
   const cd = e.target.closest('[data-calday]'); if (cd) { calDay = cd.dataset.calday; return renderCal(); }
   const cn = e.target.closest('[data-calnav]');
   if (cn) { const [y, m] = calMonth.split('-').map(Number), d = new Date(y, m - 1 + +cn.dataset.calnav, 1); calMonth = cn.dataset.calnav === '0' ? today().slice(0, 7) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; if (cn.dataset.calnav === '0') calDay = today(); return renderCal(); }
+  const cw = e.target.closest('[data-cwho]'); if (cw) { mineWho = cw.dataset.cwho; return openView('mine'); }
   const el = e.target.closest('[data-open]');
   if (el) openOrder(el.dataset.open, el.dataset.item);
 });
@@ -2011,7 +2044,7 @@ function renderList() {
   const t = today(), seen = cmtSeen();
   // total shirts of the orders shown (follows the In progress / Completed / All tab and the search)
   const total = list.reduce((a, o) => a + orderPcs(o), 0);
-  $('#listSum').innerHTML = list.length ? `<b>${total.toLocaleString()}</b> pcs total <span>in ${list.length} order${list.length === 1 ? '' : 's'}</span>` : '';
+  $('#listSum').innerHTML = list.length ? `<b>${list.length}</b> order${list.length === 1 ? '' : 's'}${total ? `<span>, ${total.toLocaleString()} pcs</span>` : ''}` : '';
   $('#orderList').innerHTML = list.length ? list.map(o => {
     const s = stats(o), pcs = orderPcs(o), nx = s.complete ? null : nextTask(o);
     const late = !isDone(o) && o.due && o.due < t;
@@ -3220,7 +3253,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=41').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=42').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
