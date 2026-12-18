@@ -560,14 +560,11 @@ window.syncChatSend = (to, text) => { // to: a member's uid for a private chat, 
   const { F, db } = fb, shop = SY.shop, me = SY.user.uid, name = SY.myName || defaultName(SY.user);
   const t = text.slice(0, 1000), at = new Date().toISOString();
   const data = to ? { users: [me, to], by: me, name, to, text: t, at } : { by: me, name, text: t, at };
-  F.setDoc(F.doc(F.collection(db, 'shops', shop, to ? 'dm' : 'chat')), data)
+  const kind = to ? 'dm' : 'chat', ref = F.doc(F.collection(db, 'shops', shop, kind));
+  F.setDoc(ref, data)
+    .then(() => { if (PUSH_URL) return pushCall('/chat', { shop, kind, id: ref.id }).catch(e => console.warn('chat notify', e.message)); }) // the other person (or the whole team) gets a notification
     .catch(e => { console.warn('chat send', e); O.toast(e.code === 'permission-denied' ? 'Messages are not set up for this team yet.' : 'Could not send. Check your internet and try again.'); });
   if (!to && SY.owner === me) F.updateDoc(F.doc(db, 'shops', shop), { ann: { text: t.slice(0, 300), by: name, at } }).catch(console.warn); // older app versions show it on Today
-  if (!PUSH_URL) return;
-  const isBoss = uid => uid === SY.owner || SY.admins.includes(uid);
-  const call = SY.boss ? pushCall('/announce', { shop, text: t.slice(0, 300), ...(to ? { to: [SY.names[to] || ''] } : {}) }) // the boss: to everyone, or to that person
-    : !to || isBoss(to) ? pushCall('/reply', { shop, text: t.slice(0, 500) }) : null; // crew: the owners hear about it; chats between crew have no notification yet
-  call?.catch(e => console.warn('chat notify', e.message));
 };
 window.syncChatDelete = (kind, id) => {
   if (!SY.shop || !id) return;
