@@ -877,6 +877,7 @@
   .dadd { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1.5px solid var(--accent); border-radius: 3px; background: transparent; color: var(--accent);
     font: inherit; font-family: var(--font-display); font-weight: 700; font-size: 12.5px; letter-spacing: .03em; transform: skewX(-10deg); cursor: pointer; transition: background-color .15s, color .15s; }
   .dadd > * { transform: skewX(10deg); }
+  .ib-add { display: flex; gap: 10px; padding: 8px 14px 0; }
   .dadd span::before { content: '+ '; }
   .dadd svg { width: 14px; height: 14px; flex: none; }
   .dadd:hover, .dadd:focus-visible { background: var(--accent); color: #fff; }
@@ -1733,6 +1734,7 @@ function renderInbox() {
     panel = `<section class="ib-conv"><header class="ib-ch">${back}${ibAv(c.name, c.team)}<div><b>${esc(c.name)}</b><span>${sub}</span></div></header>
       ${S.chatOff ? '<p class="ib-off">Messages are not switched on for this team yet. The team owner needs to update the database rules.</p>' : ''}
       <div class="ib-msgs" id="ibMsgs">${msgs || `<p class="ib-empty">${c.team ? 'Nothing here yet. A message here goes to everyone in the team.' : `Start a private chat with ${esc(c.name)}. Only the two of you can read it.`}</p>`}</div>
+      ${S.chatOff ? '' : `<div class="ib-add"><button type="button" class="dadd" data-ibadd="link">${LINK_ICON}<span>Link</span></button><button type="button" class="dadd" data-ibadd="file">${FOLDER_ICON}<span>File</span></button>${driveBtn('data-ibadd="drive"')}</div>`}
       <form class="ib-send" id="ibSend" autocomplete="off"><textarea id="ibText" rows="1" maxlength="1000" placeholder="Message ${esc(c.team ? 'the team' : c.name)}" aria-label="Message">${esc(ibDraft[c.key] || '')}</textarea><button class="primary" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg><span>Send</span></button></form></section>`;
   }
   const focused = document.activeElement?.id === 'ibText', oldBox = $('#ibMsgs'), stick = !oldBox || oldBox.scrollHeight - oldBox.scrollTop - oldBox.clientHeight < 60;
@@ -1892,6 +1894,7 @@ function calEntries() {
     if (d.done) { const day = localDay(d.doneAt); if (day) out.push({ kind: 'done', d, title: d.title, day, who: d.who }); }
     else out.push({ kind: 'mission', d, title: d.title, day: d.date || t, who: d.who }); // "any day" missions sit on today
   });
+  if (!seeAll()) return out.filter(e => e.kind === 'order' || same(e.who, myName())); // crew: orders and their own work only
   return out.filter(e => e.kind === 'order' || !calWho || same(e.who, calWho));
 }
 const calRank = e => ['order', 'task', 'mission', 'done'].indexOf(e.kind);
@@ -1910,7 +1913,7 @@ function renderCal() {
   const byDay = new Map(); calEntries().forEach(e => { if (!byDay.has(e.day)) byDay.set(e.day, []); byDay.get(e.day).push(e); });
   byDay.forEach(l => l.sort((a, b) => calRank(a) - calRank(b) || calLabel(a).localeCompare(calLabel(b))));
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const people = [...new Set([...teamNames(), ...state.todos.map(d => d.who), ...taskRows().map(r => r.it.assignee)].map(x => (x || '').trim()).filter(Boolean))];
+  const people = seeAll() ? [...new Set([...teamNames(), ...state.todos.map(d => d.who), ...taskRows().map(r => r.it.assignee)].map(x => (x || '').trim()).filter(Boolean))] : [];
   if (calWho && !people.some(p => same(p, calWho))) calWho = '';
   let cells = '';
   for (let i = 0; i < 42; i++) {
@@ -1940,9 +1943,11 @@ function renderCal() {
 }
 // Daily tasks: jobs that belong to no order ("Clean the heat press"), for one person on one day
 const todoDate = d => d.date || '9999';
+const seeAll = () => canMoney() || !window.SYNC?.shop; // owners (and one-device use) see everyone's missions; crew see only their own
 function renderMine() {
   const rows = taskRows(), todos = state.todos;
-  const people = [...new Set([myName(), ...teamNames(), ...rows.map(r => r.it.assignee), ...todos.map(d => d.who)].map(x => (x || '').trim()).filter(Boolean))];
+  let people = [...new Set([myName(), ...teamNames(), ...rows.map(r => r.it.assignee), ...todos.map(d => d.who)].map(x => (x || '').trim()).filter(Boolean))];
+  if (!seeAll()) { mineWho = myName(); people = mineWho ? [mineWho] : []; } // crew see only their own missions, like players in a game
   if (mineWho !== '*' && (!mineWho || !people.some(p => same(p, mineWho)))) mineWho = people.find(p => same(p, myName())) || people[0] || '';
   const ALL = mineWho === '*', isFor = x => ALL ? !!(x || '').trim() : !!mineWho && same(x, mineWho);
   const mine = rows.filter(r => isFor(r.it.assignee));
@@ -2090,6 +2095,8 @@ $('#main').addEventListener('click', e => {
     return;
   }
   const cd = e.target.closest('[data-calday]'); if (cd) { calDay = cd.dataset.calday; return renderCal(); }
+  const ia = e.target.closest('[data-ibadd]'); // chat: a link or a computer path goes into the message box, ready to send
+  if (ia) { askRef(ia.dataset.ibadd).then(v => { const t = $('#ibText'); if (!v || !t) return; t.value = (t.value.trim() ? t.value.trimEnd() + '\n' : '') + v + '\n'; ibDraft[ibConv] = t.value; ibGrow(t); t.focus(); }); return; }
   const cp = e.target.closest('[data-calpick]'); if (cp) { calWho = cp.dataset.calpick; return renderCal(); }
   const cmw = e.target.closest('[data-calwho]'); if (cmw) { if (cmw.dataset.calwho) mineWho = cmw.dataset.calwho; return openView('mine'); }
   const cn = e.target.closest('[data-calnav]');
@@ -2129,23 +2136,59 @@ const dLines = d => String(d.files || '').split(/\r?\n/).map(l => l.trim()).filt
 function dFilesBlock(d, can) {
   const ls = dLines(d), add = can && !d.done;
   if (!ls.length && !add) return '';
-  return `<div class="dfiles">${ls.map((l, i) => `<span class="dref">${refChips(l).replace(/^<div class="refs">|<\/div>$/g, '') || `<span class="dtxt">${esc(l)}</span>`}${can ? `<button type="button" class="dref-x" data-dfrm="${d.id}|${i}" aria-label="Remove ${esc(l)}" title="Remove">×</button>` : ''}</span>`).join('')}${add ? `<button type="button" class="dadd" data-dadd="link|${d.id}">${LINK_ICON}<span>Link</span></button><button type="button" class="dadd" data-dadd="file|${d.id}">${FOLDER_ICON}<span>File</span></button>` : ''}</div>`;
+  return `<div class="dfiles">${ls.map((l, i) => `<span class="dref">${refChips(l).replace(/^<div class="refs">|<\/div>$/g, '') || `<span class="dtxt">${esc(l)}</span>`}${can ? `<button type="button" class="dref-x" data-dfrm="${d.id}|${i}" aria-label="Remove ${esc(l)}" title="Remove">×</button>` : ''}</span>`).join('')}${add ? `<button type="button" class="dadd" data-dadd="link|${d.id}">${LINK_ICON}<span>Link</span></button><button type="button" class="dadd" data-dadd="file|${d.id}">${FOLDER_ICON}<span>File</span></button>${driveBtn(`data-dadd="drive|${d.id}"`)}` : ''}</div>`;
 }
 async function addMissionRef(d, kind) {
+  const v = await askRef(kind); if (!v) return;
+  const ls = dLines(d);
+  if (ls.length >= 12) return toast('Up to 12 links and files');
+  if (!ls.includes(v)) ls.push(v);
+  d.files = ls.join('\n').slice(0, 1000); save(); renderMain(); toast(kind === 'file' ? 'File added' : 'Link added');
+}
+// Google Drive Picker: pick a file from your own Drive (or one shared with you); its link goes in.
+// Hidden until GDRIVE.clientId is set. Scope drive.file: the app only gets the files people pick, never the whole Drive.
+const GDRIVE = { clientId: '498110849359-45g3q5gmp2bp7oear8kpm5s8jj1oaie1.apps.googleusercontent.com',apiKey: 'AIzaSyCsxsTGoowkTCYXSBE-kHviy4hoT2_rolY', appId: '498110849359' };
+const DRIVE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M8.5 3.5h7l6 10.5-3.5 6h-12L2.5 14z"/><path d="M8.5 3.5L15 14.5h6.5M15.5 3.5L9 14.5 5.5 20M2.5 14h12.5"/></svg>';
+const gd = { ready: null, client: null, token: '', at: 0 };
+const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.async = true; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s); });
+function gdPrep() { // load Google's scripts ahead, so the sign-in popup opens straight from the tap (browsers block late popups)
+  if (!GDRIVE.clientId) return null;
+  return gd.ready ??= Promise.all([loadScript('https://apis.google.com/js/api.js'), loadScript('https://accounts.google.com/gsi/client')])
+    .then(() => new Promise((res, rej) => gapi.load('picker', { callback: res, onerror: rej })))
+    .then(() => { gd.client = google.accounts.oauth2.initTokenClient({ client_id: GDRIVE.clientId, scope: 'https://www.googleapis.com/auth/drive.file', callback: () => {} }); })
+    .catch(e => { gd.ready = null; throw e; });
+}
+function pickDrive() {
+  return new Promise(resolve => {
+    const fail = e => { console.warn('Drive', e); toast('Google Drive did not open. Try again, or paste the link with + Link.'); resolve(''); };
+    if (!gd.client) { toast('Opening Google Drive... tap Drive again in a moment'); gdPrep()?.catch(fail); return resolve(''); }
+    const show = () => {
+      const P = google.picker, view = own => new P.DocsView().setIncludeFolders(true).setSelectFolderEnabled(true).setOwnedByMe(own);
+      new P.PickerBuilder().setTitle('Pick a file to send').setOAuthToken(gd.token).setDeveloperKey(GDRIVE.apiKey).setAppId(GDRIVE.appId)
+        .addView(view(true).setLabel('My Drive')).addView(view(false).setLabel('Shared with me'))
+        .setCallback(r => { const a = r[P.Response.ACTION]; if (a === P.Action.PICKED) resolve(r[P.Response.DOCUMENTS][0][P.Document.URL] || ''); else if (a === P.Action.CANCEL) resolve(''); })
+        .build().setVisible(true);
+    };
+    if (gd.token && Date.now() - gd.at < 50 * 60e3) return show(); // a Google sign-in lasts an hour
+    gd.client.callback = r => { if (r.error) return fail(r.error); gd.token = r.access_token; gd.at = Date.now(); try { show(); } catch (e) { fail(e); } };
+    gd.client.error_callback = r => r?.type === 'popup_closed' ? resolve('') : fail(r);
+    try { gd.client.requestAccessToken({ prompt: '' }); } catch (e) { fail(e); }
+  });
+}
+const driveBtn = attr => !GDRIVE.clientId ? '' : (setTimeout(() => gdPrep()?.catch(() => {}), 0), `<button type="button" class="dadd" ${attr}>${DRIVE_ICON}<span>Drive</span></button>`);
+async function askRef(kind) { // asks for one link or one computer path; returns it cleaned up, or '' if cancelled or wrong
+  if (kind === 'drive') return pickDrive();
   const link = kind === 'link';
   const p = askConfirm(link ? 'Add a link' : 'Add where the file is', `<p style="margin:0 0 8px">${link ? 'Paste the Google Drive link (or any link).' : 'Paste where it\'s saved on this computer. In File Explorer: click the file, press Ctrl + Shift + C (Copy as path), then paste here.'}</p>
     <input id="drIn" type="text" maxlength="400" autocomplete="off" style="width:100%;box-sizing:border-box" placeholder="${link ? 'https://drive.google.com/...' : 'C:\\Users\\Shop\\Designs\\Order 12'}" aria-label="${link ? 'Link' : 'File location'}">`, 'Add');
   const inp = $('#drIn'); inp?.focus();
   if (inp) inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#cOk').click(); } };
-  if (!await p) return;
+  if (!await p) return '';
   let v = (inp?.value || '').trim().replace(/^"(.*)"$/, '$1').trim(); // "Copy as path" puts quotes around it
-  if (!v) return;
-  if (link) { if (!/^https?:\/\//i.test(v)) v = 'https://' + v; if (!/^https?:\/\/[^\s/]+\.[^\s]+/i.test(v)) return toast('That doesn\'t look like a link'); }
-  else if (!/^(?:[A-Za-z]:\\|\\\\[^\\\s])/.test(v)) return toast('Paste a computer path, like C:\\Users\\...');
-  const ls = dLines(d);
-  if (ls.length >= 12) return toast('Up to 12 links and files');
-  if (!ls.includes(v)) ls.push(v);
-  d.files = ls.join('\n').slice(0, 1000); save(); renderMain(); toast(link ? 'Link added' : 'File added');
+  if (!v) return '';
+  if (link) { if (!/^https?:\/\//i.test(v)) v = 'https://' + v; if (!/^https?:\/\/[^\s/]+\.[^\s]+/i.test(v)) { toast('That doesn\'t look like a link'); return ''; } }
+  else if (!/^(?:[A-Za-z]:\\|\\\\[^\\\s])/.test(v)) { toast('Paste a computer path, like C:\\Users\\...'); return ''; }
+  return v;
 }
 function editMission(d) { // change a mission's name and objectives, even after it's done
   const sibs = d.grp ? state.todos.filter(x => x !== d && x.grp === d.grp) : [];
@@ -3642,7 +3685,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=49').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=50').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
