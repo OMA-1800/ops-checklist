@@ -638,11 +638,31 @@ function canLeaveTeam() {
   if (SY.status === 'saving' || SY.status === 'connecting') throw new Error('Still saving. Wait a moment, then try again.');
 }
 
+// A tapped notification opens app.html?team=<shop>: open that team if I'm in it.
+async function askedTeam() {
+  const want = new URLSearchParams(location.search).get('team');
+  if (!want) return null;
+  history.replaceState(null, '', location.pathname + location.search.replace(/[?&]team=[^&]*/, '').replace(/^&/, '?') + location.hash);
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(want)) return null;
+  const { F, db } = fb, d = await F.getDoc(F.doc(db, 'shops', want)).catch(() => null);
+  return d?.exists() && (d.data().members || []).includes(SY.user.uid) ? want : null;
+}
+// The app is already open: the service worker passes the tapped notification's address.
+navigator.serviceWorker?.addEventListener('message', e => {
+  const want = e.data?.open && new URL(e.data.open, location.href).searchParams.get('team');
+  if (!want || !SY.user || want === SY.shop) return;
+  const t = SY.teams.find(x => x.id === want);
+  if (!t) return;
+  try { canLeaveTeam(); } catch (err) { O.toast(err.message); return; }
+  switchTo(t.id);
+  O.toast(`Switched to ${teamLabel(t)}`);
+});
 async function afterSignIn() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(SYNC_KEY)); } catch (e) {}
   try {
-    const shop = saved?.uid === SY.user.uid && saved.shop ? saved.shop : await findOrCreateShop();
+    const asked = await askedTeam();
+    const shop = asked || (saved?.uid === SY.user.uid && saved.shop ? saved.shop : await findOrCreateShop());
     connect(shop);
     loadTeams().catch(console.error);
   } catch (e) {

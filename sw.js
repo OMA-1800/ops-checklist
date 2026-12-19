@@ -1,5 +1,5 @@
 // Network-first so the app is always up to date; cache fallback so it opens offline.
-const CACHE = 'ops-checklist-v44';
+const CACHE = 'ops-checklist-v45';
 const ASSETS = ['./', './index.html', './app.html', './sync.js', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 // The Firebase code for sync (versioned URLs, so they never change): cache-first.
 const FIREBASE = 'https://www.gstatic.com/firebasejs/';
@@ -28,7 +28,9 @@ self.addEventListener('notificationclick', e => {
   const url = new URL(e.notification.data?.url || './app.html', self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
     const w = ws.find(c => c.url.startsWith(self.registration.scope));
-    return w ? w.focus() : self.clients.openWindow(url);
+    if (!w) return self.clients.openWindow(url);
+    w.postMessage({ open: url }); // the open app switches to the notification's team
+    return w.focus();
   }));
 });
 
