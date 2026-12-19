@@ -967,15 +967,41 @@
   .cday .dn { font-family: var(--font-display); font-size: 13px; font-weight: 600; }
   .cday.today .dn { color: var(--accent-ink); background: var(--accent); border-radius: 6px; padding: 0 6px; align-self: flex-start; }
   .cday.sel { box-shadow: inset 0 0 0 2px var(--accent); }
-  .cchip { font-size: 11.5px; padding: 1px 6px; border-radius: 5px; background: var(--accent-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cchip.late { background: var(--danger-soft); color: var(--danger); }
+  /* calendar kinds: orders due are loud (filled), the rest are tinted with a colored edge */
+  .dash { --ck-task: #F5A524; --ck-mission: #4DA3FF; --ck-done: var(--ok); }
+  .cchip { font-size: 11.5px; padding: 1px 6px; border-radius: 5px; background: var(--accent-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
+  .cchip.ck-order { background: linear-gradient(100deg, #FF2E88, #FF7A59); color: #fff; font-weight: 700; }
+  .cchip.ck-task { background: color-mix(in srgb, var(--ck-task) 16%, transparent); box-shadow: inset 3px 0 var(--ck-task); padding-left: 8px; }
+  .cchip.ck-mission { background: color-mix(in srgb, var(--ck-mission) 16%, transparent); box-shadow: inset 3px 0 var(--ck-mission); padding-left: 8px; }
+  .cchip.ck-done { background: none; color: var(--ck-done); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ck-done) 60%, transparent); }
+  .cchip.late:not(.ck-order) { background: var(--danger-soft); color: var(--danger); box-shadow: inset 3px 0 var(--danger); }
+  .cchip.ck-order.late { background: var(--danger); }
   .cmore { font-size: 11px; color: var(--muted); }
   .cdots { display: none; }
+  .cal-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; font-size: 12.5px; color: var(--muted); }
+  .cal-key span { display: inline-flex; align-items: center; gap: 6px; }
+  .cal-key i, .cdots i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .ck-order i, .cdots i.ck-order { background: linear-gradient(100deg, #FF2E88, #FF7A59); }
+  .ck-task i, .cdots i.ck-task { background: var(--ck-task); }
+  .ck-mission i, .cdots i.ck-mission { background: var(--ck-mission); }
+  .ck-done i, .cdots i.ck-done { background: var(--ck-done); }
+  .ck-late i { background: var(--danger); }
+  .cal-sec { display: flex; align-items: baseline; gap: 8px; padding: 9px 16px 7px; border-top: 1px solid var(--line); font-size: 12.5px; font-weight: 700; background: var(--panel-2); }
+  .cal-sec:first-child { border-top: none; }
+  .cal-sec::before { content: ''; width: 10px; height: 10px; border-radius: 3px; align-self: center; }
+  .cal-sec.ck-order::before { background: linear-gradient(100deg, #FF2E88, #FF7A59); }
+  .cal-sec.ck-task::before { background: var(--ck-task); }
+  .cal-sec.ck-mission::before { background: var(--ck-mission); }
+  .cal-sec.ck-done::before { background: var(--ck-done); }
+  .cal-sec small { color: var(--muted); font-weight: 600; }
+  .drow.ck-order { box-shadow: inset 3px 0 #FF2E88; }
+  .drow.ck-order .t { font-weight: 700; }
+  .drow.ck-done .t { text-decoration: line-through; color: var(--muted); }
   @media (max-width: 760px) {
     .cday { min-height: 52px; padding: 4px; align-items: center; }
     .cday .cchip, .cday .cmore { display: none; }
-    .cdots { display: block; font-size: 11px; font-weight: 700; color: var(--accent); }
-    .cdots.late { color: var(--danger); }
+    .cdots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin-top: 2px; }
+    .cdots i { width: 7px; height: 7px; border-radius: 2px; }
     .head .actions { width: 100%; }
   }
   /* receipt */
@@ -1855,30 +1881,61 @@ function allDue() { // every unfinished task and unfinished order that has a due
   state.orders.forEach(o => { if (!o.deletedAt && o.due && !isDone(o)) out.push({ o, title: 'Whole order due', due: o.due }); });
   return out;
 }
+// Calendar: four kinds, each with its own color. Orders due stand out most (they come first);
+// order tasks due; missions on their day (late ones in red); missions done on the day they were finished.
+let calWho = ''; // '' = everyone, or one person's name (orders always show)
+const CAL_KINDS = { order: 'Order due', task: 'Order task', mission: 'Mission', done: 'Mission done' };
+const localDay = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? '' : new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+function calEntries() {
+  const t = today(), out = allDue().map(e => ({ ...e, kind: e.it ? 'task' : 'order', day: e.due, who: e.it?.assignee || '' }));
+  state.todos.forEach(d => {
+    if (d.done) { const day = localDay(d.doneAt); if (day) out.push({ kind: 'done', d, title: d.title, day, who: d.who }); }
+    else out.push({ kind: 'mission', d, title: d.title, day: d.date || t, who: d.who }); // "any day" missions sit on today
+  });
+  return out.filter(e => e.kind === 'order' || !calWho || same(e.who, calWho));
+}
+const calRank = e => ['order', 'task', 'mission', 'done'].indexOf(e.kind);
+const calLabel = e => e.kind === 'order' ? e.o.client : e.kind === 'task' ? `${e.o.client}: ${e.title}` : `${e.who ? e.who + ': ' : ''}${e.title}`;
+const calLate = e => (e.kind === 'task' || e.kind === 'order' || e.kind === 'mission') && e.day < today();
+function calRow(e) {
+  if (e.kind === 'order' || e.kind === 'task') return dueRow(e).replace('class="drow"', `class="drow ck-${e.kind}"`);
+  const d = e.d, st = e.kind === 'done' ? doneText(d) + (d.doneAt ? `, ${fmtShort(d.doneAt)}` : '') : d.ask ? `Waiting for ${esc(bossName() || 'the boss')}'s approval` : calLate(e) ? 'Late' : 'To do';
+  return `<div class="drow ck-${e.kind}" data-calwho="${esc(d.who || '')}">
+    <div><div class="t">${esc(d.title)}${objCount(d)}</div><div class="m">${d.who ? `<span class="who-tag">${esc(d.who)}</span>` : ''}${st}</div></div>
+    <div class="when ${calLate(e) ? 'late' : ''}">${e.kind === 'done' ? 'Done' : d.date ? whenLabel(d.date) : 'Any day'}</div></div>`;
+}
 function renderCal() {
   const [y, m] = calMonth.split('-').map(Number), first = new Date(y, m - 1, 1), t = today();
   const start = new Date(first); start.setDate(1 - first.getDay());
-  const byDay = new Map(); allDue().forEach(e => { if (!byDay.has(e.due)) byDay.set(e.due, []); byDay.get(e.due).push(e); });
+  const byDay = new Map(); calEntries().forEach(e => { if (!byDay.has(e.day)) byDay.set(e.day, []); byDay.get(e.day).push(e); });
+  byDay.forEach(l => l.sort((a, b) => calRank(a) - calRank(b) || calLabel(a).localeCompare(calLabel(b))));
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const people = [...new Set([...teamNames(), ...state.todos.map(d => d.who), ...taskRows().map(r => r.it.assignee)].map(x => (x || '').trim()).filter(Boolean))];
+  if (calWho && !people.some(p => same(p, calWho))) calWho = '';
   let cells = '';
   for (let i = 0; i < 42; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i); const k = iso(d), list = byDay.get(k) || [];
     if (i === 35 && d.getMonth() !== m - 1) break; // five rows are enough this month
-    const orders = list.filter(e => !e.it), late = k < t;
+    const kinds = Object.keys(CAL_KINDS).filter(kd => list.some(e => e.kind === kd));
     cells += `<button class="cday ${d.getMonth() !== m - 1 ? 'out' : ''} ${k === t ? 'today' : ''} ${k === calDay ? 'sel' : ''}" data-calday="${k}">
       <span class="dn">${d.getDate()}</span>
-      ${orders.slice(0, 2).map(e => `<span class="cchip ${late ? 'late' : ''}">${esc(e.o.client)}</span>`).join('')}
-      ${list.length > Math.min(orders.length, 2) ? `<span class="cmore">${orders.length > 2 ? `+${orders.length - 2} orders, ` : ''}${list.length - orders.length} task${list.length - orders.length === 1 ? '' : 's'}</span>` : ''}
-      ${list.length ? `<span class="cdots ${late ? 'late' : ''}">${list.length}</span>` : ''}</button>`;
+      ${list.slice(0, 3).map(e => `<span class="cchip ck-${e.kind} ${calLate(e) ? 'late' : ''}" title="${esc(CAL_KINDS[e.kind])}: ${esc(calLabel(e))}">${e.kind === 'done' ? '✓ ' : ''}${esc(calLabel(e))}</span>`).join('')}
+      ${list.length > 3 ? `<span class="cmore">+${list.length - 3} more</span>` : ''}
+      ${kinds.length ? `<span class="cdots">${kinds.map(kd => `<i class="ck-${kd}"></i>`).join('')}</span>` : ''}</button>`;
   }
-  const dayList = (byDay.get(calDay) || []).sort((a, b) => !!a.it - !!b.it || a.o.client.localeCompare(b.o.client));
+  const dayList = byDay.get(calDay) || [];
+  const sections = Object.entries({ order: 'Orders due', task: 'Order tasks due', mission: 'Missions', done: 'Missions done' })
+    .map(([kd, h]) => { const l = dayList.filter(e => e.kind === kd); return l.length ? `<div class="cal-sec ck-${kd}">${h} <small>${l.length}</small></div>` + l.map(calRow).join('') : ''; }).join('');
   $('#main').innerHTML = `<div class="wrap dash">
-    <div class="head"><div><h2>Calendar</h2><div class="sub"><span>Due dates of every order and task that isn't done yet</span></div></div></div>
+    <div class="head"><div><h2>Calendar</h2><div class="sub"><span>Orders and tasks due, your crew's missions, and what got done each day</span></div>
+      ${people.length > 1 ? `<div class="who-pick"><span>Show</span><div class="ta-chips"><button type="button" class="ta-chip ${!calWho ? 'on' : ''}" data-calpick="">Everyone</button>${people.map(p => `<button type="button" class="ta-chip ${same(p, calWho) ? 'on' : ''}" data-calpick="${esc(p)}">${esc(p)}</button>`).join('')}</div></div>` : ''}
+    </div></div>
     <div class="cal-head"><b>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</b>
       <button data-calnav="-1" aria-label="Previous month">‹</button><button data-calnav="0">Today</button><button data-calnav="1" aria-label="Next month">›</button></div>
+    <div class="cal-key">${Object.entries(CAL_KINDS).map(([kd, l]) => `<span class="ck-${kd}"><i></i>${l}</span>`).join('')}<span class="ck-late"><i></i>Late</span></div>
     <div class="cal">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(w => `<div class="wd">${w}</div>`).join('')}${cells}</div>
     <h3>${new Date(calDay + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} <small>${dayList.length || ''}</small></h3>
-    <div class="dlist">${dayList.length ? dayList.map(dueRow).join('') : '<p class="dash-empty">Nothing is due on this day.</p>'}</div>
+    <div class="dlist">${sections || '<p class="dash-empty">Nothing on this day.</p>'}</div>
   </div>`;
 }
 // Daily tasks: jobs that belong to no order ("Clean the heat press"), for one person on one day
@@ -2033,6 +2090,8 @@ $('#main').addEventListener('click', e => {
     return;
   }
   const cd = e.target.closest('[data-calday]'); if (cd) { calDay = cd.dataset.calday; return renderCal(); }
+  const cp = e.target.closest('[data-calpick]'); if (cp) { calWho = cp.dataset.calpick; return renderCal(); }
+  const cmw = e.target.closest('[data-calwho]'); if (cmw) { if (cmw.dataset.calwho) mineWho = cmw.dataset.calwho; return openView('mine'); }
   const cn = e.target.closest('[data-calnav]');
   if (cn) { const [y, m] = calMonth.split('-').map(Number), d = new Date(y, m - 1 + +cn.dataset.calnav, 1); calMonth = cn.dataset.calnav === '0' ? today().slice(0, 7) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; if (cn.dataset.calnav === '0') calDay = today(); return renderCal(); }
   const cw = e.target.closest('[data-cwho]'); if (cw) { mineWho = cw.dataset.cwho; return openView('mine'); }
@@ -3583,7 +3642,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=48').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=49').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
