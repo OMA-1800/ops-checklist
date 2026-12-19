@@ -348,7 +348,7 @@ function connect(shop) {
     setStatus(m.hasPendingWrites ? 'saving' : m.fromCache ? 'offline' : 'synced');
   }, err => { console.error(err); setStatus('error', err.code === 'permission-denied' ? errMsg(err) : 'Sync stopped. Reopen the app to try again.'); });
 }
-function disconnect() { gen++; [unsubItems, unsubShop, unsubMoney, unsubPay, unsubReplies, unsubChat, unsubDm, unsubCrew].forEach(u => u?.()); unsubItems = unsubShop = unsubMoney = unsubPay = unsubReplies = unsubChat = unsubDm = unsubCrew = null; SY.replies = []; SY.chat = []; SY.dm = []; SY.chatOff = false; SY.crew = {}; }
+function disconnect() { gen++; [unsubItems, unsubShop, unsubMoney, unsubPay, unsubReplies, unsubChat, unsubDm, unsubCrew, unsubFaces].forEach(u => u?.()); unsubItems = unsubShop = unsubMoney = unsubPay = unsubReplies = unsubChat = unsubDm = unsubCrew = unsubFaces = null; SY.replies = []; SY.chat = []; SY.dm = []; SY.chatOff = false; SY.crew = {}; SY.faces = {}; }
 
 // The starter T-shirt template exists on every new device with its own id. When a device joins,
 // drop its copies of templates the team already has (same name and tasks), so they don't double up.
@@ -554,7 +554,21 @@ function watchInbox(shop, live) {
   const off = e => { if (!live()) return; console.warn('inbox', e.code || e.message); if (e.code === 'permission-denied') { SY.chatOff = true; O.refresh(); } };
   unsubChat = F.onSnapshot(F.collection(db, 'shops', shop, 'chat'), take('chat', 'chat'), off);
   unsubDm = F.onSnapshot(F.query(F.collection(db, 'shops', shop, 'dm'), F.where('users', 'array-contains', me)), take('dm', 'dm'), off);
+  unsubFaces = F.onSnapshot(F.collection(db, 'shops', shop, 'faces'), snap => { // profile pictures: shops/{shop}/faces/{uid} = {img, at}
+    if (!live()) return;
+    const f = {}; snap.forEach(d => { const x = d.data(); if (typeof x.img === 'string' && x.img.startsWith('data:image/')) f[d.id] = x.img; });
+    SY.faces = f; O.refresh();
+  }, e => { if (live()) console.warn('faces', e.code || e.message); });
 }
+let unsubFaces = null;
+SY.faces = {};
+window.syncSetFace = img => { // img: a small data:image/jpeg URL, or '' to remove
+  if (!SY.shop || !SY.user) return Promise.reject(new Error('Sign in to a team first.'));
+  const { F, db } = fb, ref = F.doc(db, 'shops', SY.shop, 'faces', SY.user.uid);
+  SY.faces = { ...SY.faces }; if (img) SY.faces[SY.user.uid] = img; else delete SY.faces[SY.user.uid];
+  O.refresh(); renderCard();
+  return img ? F.setDoc(ref, { img, at: new Date().toISOString() }) : F.deleteDoc(ref);
+};
 window.syncChatSend = (to, text) => { // to: a member's uid for a private chat, or nothing for the team
   if (!SY.shop || !SY.user || !text) return;
   const { F, db } = fb, shop = SY.shop, me = SY.user.uid, name = SY.myName || defaultName(SY.user);
@@ -696,6 +710,8 @@ async function act(a, arg) {
   // Read the fields now: the card is redrawn (and emptied) while working.
   const val = id => document.getElementById(id)?.value || '';
   const email = val('syEmail').trim(), pass = val('syPass'), code = val('syCode'), name = val('syName').trim(), team = val('syTeam').trim();
+  if (a === 'face') return O.pickFace(); // the file picker must open straight from the tap
+  if (a === 'faceoff') return window.syncSetFace('').then(() => O.toast('Profile picture removed'), e => O.toast(e.message));
   if (a === 'mode-new' || a === 'mode-in') { SY.draftEmail = email; SY.authMode = a === 'mode-new' ? 'new' : 'in'; renderCard(); setTimeout(() => document.getElementById(email ? 'syPass' : 'syEmail')?.focus(), 0); return; }
   if (a === 'signin' || a === 'signup') return run(async () => {
     SY.draftEmail = email;
@@ -933,6 +949,8 @@ function card() {
   return `
     <p style="margin:0 0 4px">Signed in as <b>${esc(SY.user.email)}</b></p>
     <p class="hint" style="margin-top:0">${status}</p>
+    ${SY.shop ? `<div class="acc-face">${O.face(SY.myName, 'lg', SY.user.uid)}<div><b>Profile picture</b><span class="hint">Your team sees it on your tasks and messages.</span>
+      <div class="acc-row"><button type="button" data-sync="face">${SY.faces[SY.user.uid] ? 'Change' : 'Add picture'}</button>${SY.faces[SY.user.uid] ? '<button type="button" class="ghost" data-sync="faceoff">Remove</button>' : ''}</div></div></div>` : ''}
     <form class="acc-inline" id="syNameForm">
       <label class="field" style="margin:0;flex:1"><span>Your name (shows on tasks you tick)</span><input type="text" id="syName" maxlength="40" value="${esc(SY.names[SY.user.uid] || '')}" placeholder="${esc(defaultName(SY.user))}"></label>
       <button ${busy}>Save</button>
