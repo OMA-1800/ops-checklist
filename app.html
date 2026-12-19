@@ -1366,7 +1366,7 @@ window.ops = {
   toast: (...a) => toast(...a), esc: s => esc(s), askConfirm: (...a) => askConfirm(...a), askText: (...a) => askText(...a),
   refresh: () => { fillDatalists(); renderList(); if (!order()) renderMain(); renderTeamName(); },
   starterTemplates: () => [TSHIRT_TEMPLATE()], // a brand-new team starts with the T-shirt checklist
-  teamChanged: () => { selectedId = null; mineWho = ''; missionFormOpen = false; render(); }, // another team is shown: start from its order list
+  teamChanged: () => { selectedId = null; mineWho = ''; missionFormOpen = false; ibConv = null; Object.keys(ibDraft).forEach(k => delete ibDraft[k]); render(); }, // another team is shown: start from its order list
   welcome: title => { document.getElementById('dlgAccount')?.close(); missionBanner('welcome', title); }, // dialogs sit above everything, so close it first
   roleChanged: () => render(),
   dpState: o => num(o.price) && downOf(o) ? (needsDown(o) ? 'due' : 'paid') : '',
@@ -1637,10 +1637,12 @@ function convs() { // the team chat, then one private chat per teammate
     msgs: [...(S.dm || []).filter(m => (m.users || []).includes(u)), ...legacy.filter(r => r.by === u).map(r => ({ ...r, legacy: true }))].sort(byAt) }));
   return out;
 }
-const unreadIn = (c, seen) => c.msgs.filter(m => m.by !== meUid() && String(m.at) > (seen[meUid() + '|' + c.key] || '')).length;
+const seenKey = c => meUid() + '|' + (window.SYNC?.shop || '') + '|' + c.key; // per team: two teams each have a team chat, and the same person can be in both
+const seenAt = (c, seen) => seen[seenKey(c)] || seen[meUid() + '|' + c.key] || ''; // older versions kept one key for all teams
+const unreadIn = (c, seen) => c.msgs.filter(m => m.by !== meUid() && String(m.at) > seenAt(c, seen)).length;
 const chatUnread = () => { if (!window.SYNC?.shop) return 0; const s = chatSeen(); return convs().reduce((n, c) => n + unreadIn(c, s), 0); };
 function markConvSeen(c) {
-  const last = c.msgs.reduce((m, x) => String(x.at) > m ? String(x.at) : m, ''), s = chatSeen(), k = meUid() + '|' + c.key;
+  const last = c.msgs.reduce((m, x) => String(x.at) > m ? String(x.at) : m, ''), s = chatSeen(), k = seenKey(c);
   if (!last || last <= (s[k] || '')) return false;
   s[k] = last; localStorage.setItem(CHAT_SEEN, JSON.stringify(s)); return true;
 }
@@ -3499,7 +3501,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=45').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=46').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
