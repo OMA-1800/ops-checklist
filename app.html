@@ -1417,6 +1417,7 @@ window.ops = {
   toast: (...a) => toast(...a), esc: s => esc(s), askConfirm: (...a) => askConfirm(...a), askText: (...a) => askText(...a),
   refresh: () => { fillDatalists(); renderList(); if (!order()) renderMain(); renderTeamName(); },
   starterTemplates: () => [TSHIRT_TEMPLATE()], // a brand-new team starts with the T-shirt checklist
+  signedOut: () => setTimeout(() => location.replace(location.pathname), 700), // a fresh start: the sign-in card, nothing of the team in memory
   teamChanged: () => { selectedId = null; mineWho = ''; missionFormOpen = false; ibConv = null; Object.keys(ibDraft).forEach(k => delete ibDraft[k]); render(); }, // another team is shown: start from its order list
   welcome: title => { document.getElementById('dlgAccount')?.close(); missionBanner('welcome', title); }, // dialogs sit above everything, so close it first
   roleChanged: () => render(),
@@ -3685,7 +3686,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=50').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=51').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];

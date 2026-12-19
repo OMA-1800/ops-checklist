@@ -856,14 +856,23 @@ async function act(a, arg) {
     return;
   }
   if (a === 'signout') {
-    const ok = await O.askConfirm('Sign out on this device?',
-      '<p style="margin:0">The orders stay on this device, but changes made here won\'t reach your team until you sign in again.</p>', 'Sign out');
+    const team = !!SY.shop;
+    if (team) try { canLeaveTeam(); } catch (e) { return O.toast(e.message); } // unsaved changes would be lost
+    const ok = await O.askConfirm('Sign out on this device?', team
+      ? '<p style="margin:0">Your team\'s orders, missions and chats are removed from this device. They stay safe on your team\'s account and come back when you sign in again.</p>'
+      : '<p style="margin:0">The orders stay on this device, but changes made here won\'t reach your team until you sign in again.</p>', 'Sign out');
     if (!ok) return;
     disconnect();
     localStorage.removeItem(SYNC_KEY);
     SY.shop = SY.code = null; SY.names = {}; SY.myName = ''; SY.admins = []; SY.boss = null; SY.title = ''; SY.teams = [];
+    if (team) { // nothing of the team is left behind for the next person on this device
+      localStorage.removeItem(BASE_KEY); O.takeLocalArchive();
+      O.apply([], O.starterTemplates(), []); O.teamChanged?.();
+      try { indexedDB.deleteDatabase('opsChecklistFiles'); } catch (e) {} // picture previews
+    }
     await fb?.A.signOut(fb.auth);
     setStatus('off'); O.refresh(); O.toast('Signed out');
+    if (team) O.signedOut?.();
   }
 }
 
