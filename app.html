@@ -855,7 +855,18 @@
   /* ---- phone extras: bottom tab bar, short task rows, size grid ---- */
   .tabbar { display: none; }
   /* a task shows only what's filled in; "+ Due, For, note, file" opens the rest (phone and PC) */
-  .item:not(.open) .unset { display: none; }
+  .item:not(.open) .note.unset, .item.done:not(.open) .unset { display: none; } /* PC: Due, For, Picture, Link always show on open tasks */
+  @media (max-width: 760px) { .item:not(.open) .unset { display: none; } }
+  /* links and computer paths found in notes, chats and mission files: Open / Copy path chips */
+  .refs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .ref { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .ref:hover { border-color: var(--accent); }
+  .ref svg { width: 14px; height: 14px; flex: none; color: var(--accent); }
+  .ref span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ref small { color: var(--muted); font-weight: 500; }
+  .dfiles { margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .dfiles .refs { margin-top: 0; }
+  .dfiles-btn { border: none; background: none; padding: 2px 0; color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
   .item .more { display: inline-flex; border: none; background: none; padding: 4px 0; color: var(--accent); font-size: 12.5px; font-weight: 600; cursor: pointer; }
   .item .meta:not(:has(> :not(.unset))) { margin-top: 0; }
   /* filled-in fields read like text: the box shows on hover and while typing */
@@ -1613,7 +1624,7 @@ function cmtRow(c, o, onPage, seen) {
   const mine = same(c.by, myName()), canDel = mine || canMoney();
   return `<div class="cmt ${mine ? 'mine' : ''} ${isNewCmt(c, o, seen) ? 'new' : ''}" ${onPage ? `data-cmt="${o.id}" tabindex="0"` : ''}>
     <div class="cmt-h"><b>${esc(c.by || 'Someone')}</b>${onPage ? `<span class="cmt-o">on ${esc(o.client)}</span>` : ''}<span class="cmt-t">${cmtTime(c.at)}</span>${!onPage && canDel ? `<button class="dx" data-cdel="${esc(c.id)}" aria-label="Delete comment">×</button>` : ''}</div>
-    <div class="cmt-x">${esc(c.text)}</div></div>`;
+    <div class="cmt-x">${esc(c.text)}</div>${refChips(c.text)}</div>`;
 }
 function commentsBlock(o) {
   const list = (o.comments || []).slice().sort((a, b) => a.at.localeCompare(b.at)), seen = cmtSeen();
@@ -1677,7 +1688,7 @@ function renderInbox() {
       const mine = m.by === me, d = ibDay(m.at), newDay = d !== day, first = newDay || m.by !== lastBy; day = d; lastBy = m.by;
       const del = m.legacy ? `<button type="button" class="ib-x" data-repdel="${esc(m.id)}" aria-label="Delete message">×</button>`
         : mine || (c.team && canMoney()) ? `<button type="button" class="ib-x" data-mdel="${c.team ? 'chat' : 'dm'}:${esc(m.id)}" aria-label="Delete message">×</button>` : '';
-      return `${newDay ? `<div class="ib-day"><span>${d}</span></div>` : ''}<div class="ib-m ${mine ? 'me' : ''} ${first ? 'first' : ''}">${c.team && !mine && first ? `<b class="ib-who" style="--h:${ibHue(m.name)}">${esc(m.name || 'Someone')}</b>` : ''}${m.legacy ? '<i class="ib-tag">Reply to your team message</i>' : ''}<p>${esc(m.text)}</p><span class="ib-mt"><time>${ibTime(m.at)}</time>${del}</span></div>`;
+      return `${newDay ? `<div class="ib-day"><span>${d}</span></div>` : ''}<div class="ib-m ${mine ? 'me' : ''} ${first ? 'first' : ''}">${c.team && !mine && first ? `<b class="ib-who" style="--h:${ibHue(m.name)}">${esc(m.name || 'Someone')}</b>` : ''}${m.legacy ? '<i class="ib-tag">Reply to your team message</i>' : ''}<p>${esc(m.text)}</p>${refChips(m.text)}<span class="ib-mt"><time>${ibTime(m.at)}</time>${del}</span></div>`;
     }).join('');
     const sub = c.team ? `${Object.keys(S.names || {}).filter(u => !/^ops bot$/i.test((S.names[u] || '').trim())).length} people${canMoney() ? ', and they get a notification' : ''}` : 'Only you two can see this chat';
     panel = `<section class="ib-conv"><header class="ib-ch">${back}${ibAv(c.name, c.team)}<div><b>${esc(c.name)}</b><span>${sub}</span></div></header>
@@ -1871,11 +1882,12 @@ function renderMine() {
   const done = mine.length - todo.length + dl.length - dTodo.length;
   const byOrder = new Map(); todo.forEach(r => { if (!byOrder.has(r.o)) byOrder.set(r.o, []); byOrder.get(r.o).push(r); });
   const canDel = d => canMoney() || same(d.by, myName());
+  const canFiles = d => canDel(d) || same(d.who, myName()); // the boss, the giver and the person doing it can add where the files are
   const okList = window.SYNC?.shop && canMoney() ? asks() : [];
   const reps = canMoney() ? state.repeats.filter(r => ALL || r.rep.who.some(w => same(w, mineWho))) : [];
   const dRow = d => `<div class="drow mine daily ${d.done ? 'isdone' : ''}">
       <input type="checkbox" class="${d.ask && !d.done ? 'asking' : ''}" data-dtoggle="${d.id}" ${d.done || d.ask ? 'checked' : ''} aria-label="Mark ${esc(d.title)} done">
-      <div><div class="t">${esc(d.title)}${objCount(d)}</div>${objList(d)}<div class="m">${ALL ? `<span class="who-tag">${esc(d.who)}</span>` : ''}${repTag(d)}${d.done ? doneText(d) : d.ask ? askChip(d) : d.by && !same(d.by, mineWho) ? `From ${esc(d.by)}` : ''}</div></div>
+      <div><div class="t">${esc(d.title)}${objCount(d)}</div>${objList(d)}<div class="m">${ALL ? `<span class="who-tag">${esc(d.who)}</span>` : ''}${repTag(d)}${d.done ? doneText(d) : d.ask ? askChip(d) : d.by && !same(d.by, mineWho) ? `From ${esc(d.by)}` : ''}</div>${d.files || (canFiles(d) && !d.done) ? `<div class="dfiles">${refChips(d.files)}${plainLines(d.files) ? `<span class="m">${esc(plainLines(d.files))}</span>` : ''}${canFiles(d) ? `<button type="button" class="dfiles-btn" data-dfiles="${d.id}">${d.files ? 'Edit files' : '+ Files / links'}</button>` : ''}</div>` : ''}</div>
       <div class="when ${!d.done && d.date && d.date < today() ? 'late' : ''}">${d.date ? (d.done && d.date < today() ? fmtDate(d.date).replace(/, \d{4}$/, '') : whenLabel(d.date)) : 'Any day'}${canDel(d) ? `<button class="dedit" data-dedit="${d.id}" aria-label="Edit ${esc(d.title)}" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>` : ''}</div></div>`;
   const nWait = todo.filter(r => r.it.ask).length + dTodo.filter(d => d.ask).length, nTodo = todo.length + dTodo.length - nWait;
   const rk = !ALL && mineWho ? rankOf(mineWho) : null, board = ALL ? leaderboard(people) : [];
@@ -1931,7 +1943,7 @@ function renderMine() {
     <div class="dlist">${todo.length ? [...byOrder].map(([o, rs]) => `<div class="dgroup" data-open="${o.id}">${esc(o.client)}${o.no ? `<span class="jo">${esc(jo(o))}</span>` : ''}</div>` + rs.map(r => `
       <div class="drow mine" data-open="${o.id}" data-item="${r.it.id}">
         <input type="checkbox" class="${r.it.ask ? 'asking' : ''}" data-mtoggle="${o.id}|${r.it.id}" ${r.it.ask ? 'checked' : ''} aria-label="Mark ${esc(r.label)} done">
-        <div><div class="t">${esc(r.label)}</div>${ALL || r.it.ask || r.it.note ? `<div class="m">${ALL ? `<span class="who-tag">${esc(r.it.assignee)}</span>` : ''}${askChip(r.it)}${r.it.ask && r.it.note ? ' ' : ''}${esc(r.it.note || '')}</div>` : ''}</div>
+        <div><div class="t">${esc(r.label)}</div>${ALL || r.it.ask || r.it.note ? `<div class="m">${ALL ? `<span class="who-tag">${esc(r.it.assignee)}</span>` : ''}${askChip(r.it)}${r.it.ask && r.it.note ? ' ' : ''}${esc(r.it.note || '')}</div>` : ''}${r.it.note ? refChips(r.it.note) : ''}</div>
         <div class="when ${r.it.due && r.it.due < today() ? 'late' : ''}">${r.it.due ? whenLabel(r.it.due) : ''}</div></div>`).join('')).join('')
       : `<p class="dash-empty">${!rows.some(r => r.it.assignee) ? 'No order tasks are assigned yet. Open an order and type a name in the "For" box of a task to assign it.' : 'All done. Nothing left on this list.'}</p>`}</div>
   </div>`;
@@ -1992,6 +2004,8 @@ $('#main').addEventListener('click', e => {
   const ot = e.target.closest('[data-objt]');
   if (ot) { const [id, i] = ot.dataset.objt.split('|'), d = state.todos.find(x => x.id === id), ls = objLines(d?.obj), l = ls[+i];
     if (d && l && !d.done) { const s = new Set(d.objDone || []); ot.checked ? s.add(l) : s.delete(l); d.objDone = ls.filter(x => s.has(x)); if (!d.objDone.length) delete d.objDone; save(); renderMain(); } return; }
+  const fb = e.target.closest('[data-dfiles]');
+  if (fb) { const d = state.todos.find(x => x.id === fb.dataset.dfiles); if (d) missionFiles(d); return; }
   const de = e.target.closest('[data-dedit]');
   if (de) { const d = state.todos.find(x => x.id === de.dataset.dedit); if (d) editMission(d); return; }
   const dd = e.target.closest('[data-ddel]');
@@ -2034,6 +2048,14 @@ function tick(it, checked) {
   if (it.ask && !it.done) { const who = it.ask.by; delete it.ask; return canMoney() && !same(who, myName()) ? `Sent back to ${who}: ${it.title}` : `Approval request cancelled: ${it.title}`; }
   if (it.done && !canMoney()) return null; // staff can't undo a done task
   setDone(it, false); return `Not done: ${it.title}`;
+}
+async function missionFiles(d) { // where the work is saved: Google Drive links and folders on the computer, one per line
+  const ok = await askConfirm('Files and links', `<p style="margin:0 0 8px">One per line: a Google Drive link, or where it's saved on the computer (e.g. C:\\Users\\Shop\\Designs\\Order 12).</p>
+    <textarea id="dfText" rows="4" maxlength="1000" style="width:100%;font:inherit;box-sizing:border-box" aria-label="Files and links">${esc(d.files || '')}</textarea>`, 'Save');
+  const v = ($('#dfText')?.value || '').trim().slice(0, 1000);
+  if (!ok || v === (d.files || '')) return;
+  if (v) d.files = v; else delete d.files;
+  save(); renderMain(); toast(v ? 'Files saved' : 'Files removed');
 }
 function editMission(d) { // change a mission's name and objectives, even after it's done
   const sibs = d.grp ? state.todos.filter(x => x !== d && x.grp === d.grp) : [];
@@ -2343,7 +2365,12 @@ function renderMain() {
         ${it.sizeLabels?.length ? renderVariants(it) : ''}
         ${!group && it.files?.length ? filesBlock(it) : ''}
         <textarea class="note ${it.note ? '' : 'unset'}" data-act="note" rows="1" placeholder="Add a note">${esc(it.note)}</textarea>
-        ${!it.due || !it.note || !group ? `<button class="more" data-act="more">${openItems.has(it.id) ? 'Hide' : `+ ${[!it.due && 'Due', !it.assignee && 'For', !it.note && 'note', !group && 'file'].filter(Boolean).join(', ')}`}</button>` : ''}
+        ${it.note ? refChips(it.note) : ''}
+        ${(() => { // on a PC an open task already shows Due, For, Picture and Link, so only the note is behind the button
+          const miss = WIDE.matches && !done ? [!it.note && 'note'] : [!it.due && 'Due', !it.assignee && 'For', !it.note && 'note', !group && 'file'];
+          const m = miss.filter(Boolean);
+          return openItems.has(it.id) || m.length ? `<button class="more" data-act="more">${openItems.has(it.id) ? 'Hide' : `+ ${m.join(', ')}`}</button>` : '';
+        })()}
       </div>
       <div class="tools">
         <button class="ghost" data-act="up" title="Move up" aria-label="Move up">↑</button>
@@ -2560,7 +2587,31 @@ $('#main').addEventListener('change', e => {
 // the link points (Google Drive, Dropbox...), ready to send to suppliers.
 const LINK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>';
 const hostOf = l => { try { return new URL(l).hostname.replace(/^www\./, ''); } catch { return 'link'; } };
-const linkName = l => /drive\.google|docs\.google/.test(l) ? 'Google Drive file' : /dropbox/.test(l) ? 'Dropbox file' : /canva/.test(l) ? 'Canva design' : hostOf(l);
+// Links and computer paths written in a note, chat or mission files become chips: Open (a new tab) or Copy path
+// (a web page can't open a folder on the PC; the copied path goes in File Explorer's address bar)
+const WIDE = matchMedia('(min-width: 761px)'); WIDE.addEventListener?.('change', () => render());
+const FOLDER_ICON ='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+function fileRefs(s) {
+  const t = String(s || '');
+  const links = [...new Set((t.match(/\bhttps?:\/\/[^\s<>"']+/gi) || []).map(u => u.replace(/[.,;:!?)\]]+$/, '')))].slice(0, 8);
+  const paths = [...new Set((t.match(/(?:\b[A-Za-z]:\\|\\\\[^\\\s])[^\r\n<>"|?*]*/g) || []).map(p => p.trim().replace(/[.,;:)]+$/, '')))].filter(p => p.length > 3).slice(0, 8);
+  return { links, paths };
+}
+const plainLines = s => String(s || '').split(/\r?\n/).map(l => l.trim()).filter(l => l && !/https?:\/\//i.test(l) && !/(?:\b[A-Za-z]:\\|\\\\)/.test(l)).join(', '); // words that aren't a link or a path
+function refChips(s) {
+  const { links, paths } = fileRefs(s);
+  if (!links.length && !paths.length) return '';
+  return `<div class="refs">${links.map(u => `<a class="ref" href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="${esc(u)}">${LINK_ICON}<span>${esc(linkName(u))}</span><small>Open</small></a>`).join('')}${paths.map(p => `<button type="button" class="ref" data-copypath="${esc(p)}" title="${esc(p)}">${FOLDER_ICON}<span>${esc(p.split('\\').filter(Boolean).pop() || p)}</span><small>Copy path</small></button>`).join('')}</div>`;
+}
+document.addEventListener('click', e => { // runs before the page's own handlers, so a chip never opens the row it sits in
+  const r = e.target.closest('.ref'); if (!r) return;
+  e.stopPropagation();
+  const p = r.dataset.copypath; if (p == null) return; // a link opens by itself
+  e.preventDefault();
+  const ok = () => toast('Path copied. Paste it in the File Explorer address bar.');
+  navigator.clipboard?.writeText(p).then(ok, () => { window.prompt('Copy this path:', p); });
+}, true);
+const linkName = l =>/drive\.google|docs\.google/.test(l) ? 'Google Drive file' : /dropbox/.test(l) ? 'Dropbox file' : /canva/.test(l) ? 'Canva design' : hostOf(l);
 function filesBlock(it) {
   return `<div class="files">${it.files.map(f => f.img
     ? `<button class="thumb checker" data-act="fview" data-fid="${f.id}" title="${esc(f.name)}"><img alt="${esc(f.name)}">${f.link ? '<span class="lk">LINK</span>' : ''}</button>`
@@ -3501,7 +3552,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=46').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=47').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
