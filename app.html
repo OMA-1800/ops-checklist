@@ -361,16 +361,6 @@
   .oe-add { border: 1px dashed var(--line); background: none; color: var(--muted); padding: 7px 14px; border-radius: 10px; font-weight: 600; font-size: 13px; cursor: pointer; }
   .oe-add:hover { color: var(--accent); border-color: var(--accent); }
   .ta-other { border-style: dashed; color: var(--muted); }
-  .mt-row { display: grid; gap: 6px; margin: 2px 0 10px; } .mt-row .ta-lab { width: auto; }
-  .mt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .mt-chip { padding: 5px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font-size: 12.5px; font-weight: 600; cursor: pointer; transform: skewX(-8deg); }
-  .mt-chip:hover { border-color: var(--accent); color: var(--accent); }
-  .mt-chip.own { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
-  .mt-chip.save { background: transparent; border-style: dashed; color: var(--muted); }
-  .mt-own { display: inline-flex; align-items: center; }
-  .mt-x { margin-left: -4px; width: 22px; height: 22px; border: 0; background: none; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; }
-  .mt-x:hover { color: var(--danger); }
-  @media (max-width: 760px) { .mt-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; } .mt-chip { flex: none; } }
   .ta-lab { width: 34px; font-family: var(--font-display); font-weight: 700; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
   .ta-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 0; }
   .ta-chip { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font-weight: 600; font-size: 13.5px; cursor: pointer; }
@@ -2026,16 +2016,6 @@ function renderCal() {
 // Daily tasks: jobs that belong to no order ("Clean the heat press"), for one person on one day
 const todoDate = d => d.date || '9999';
 const seeAll = () => canMoney() || !window.SYNC?.shop; // owners (and one-device use) see everyone's missions; crew see only their own
-// Mission templates: tap one to fill the mission's name and objectives (still editable). Owners can save their own for the team.
-const MISSION_TPL = [ // shop work only: client jobs are orders, with their production steps as the order's tasks
-  { name: 'Shop clean-up', title: 'Clean the shop', obj: ['Heat press and platen', 'Printer head cleaning', 'Sweep and take out the trash'] },
-  { name: 'Inventory', title: 'Inventory check', obj: ['Count blank shirts by size and color', 'Check ink, film and powder', 'List what to buy'] },
-  { name: 'Buy supplies', title: 'Buy supplies', obj: ['Get the list and the budget', 'Buy the items', 'Keep the receipts', 'Put everything in its place'] },
-  { name: 'Collect payments', title: 'Collect balances', obj: ['List who still owes', 'Message each client', 'Log the GCash and cash payments'] },
-  { name: 'Sort the rack', title: 'Sort the order rack', obj: ['Group finished orders by client', 'Label each bag', 'Move released orders out'] },
-  { name: 'Machine care', title: 'Machine maintenance', obj: ['Clean the printer heads', 'Check the heat press temperature', 'Oil and wipe the machines'] },
-  { name: 'Shop post', title: 'Post for the shop page', obj: ['Take photos of finished work', 'Write the caption', 'Post and reply to comments'] },
-];
 // Objectives in the mission form: one row each (the hidden #tdObj keeps the lines for templates and submit)
 const objRows = text => { const ls = String(text || '').split('\n').map(s => s.trim()).filter(Boolean);
   return (ls.length ? ls : ['']).map(l => `<div class="oe-row"><span class="oe-dot" aria-hidden="true"></span><input class="oe-in" type="text" maxlength="120" value="${esc(l)}" placeholder="e.g. Print 20 shirts" aria-label="Objective"><button type="button" class="oe-x" data-oex aria-label="Remove this objective" title="Remove">×</button></div>`).join(''); };
@@ -2047,30 +2027,6 @@ function addObjRow(after) {
 }
 function showOther(on) { const w = $('#tdWho'), b = document.querySelector('[data-tdother]'); if (!w || !b) return; w.hidden = !on; b.hidden = on; if (on) w.focus(); }
 let mtDraft = null; // what was typed in the mission form, kept while saving or removing a template redraws it
-function mtplRow() {
-  const mine = (state.mtpls || []).map(r => `<span class="mt-own"><button type="button" class="mt-chip own" data-mtuse="${esc(r.id)}">${esc(r.mt.name)}</button>${canMoney() ? `<button type="button" class="mt-x" data-mtdel="${esc(r.id)}" aria-label="Remove template ${esc(r.mt.name)}" title="Remove template">×</button>` : ''}</span>`).join('');
-  return `<div class="mt-row"><span class="ta-lab">Templates</span><div class="mt-chips">${mine}${MISSION_TPL.map((t, i) => `<button type="button" class="mt-chip" data-mtuse="b${i}">${esc(t.name)}</button>`).join('')}${canMoney() ? '<button type="button" class="mt-chip save" data-mtsave>+ Save as template</button>' : ''}</div></div>`;
-}
-function useMissionTpl(key) {
-  const own = (state.mtpls || []).find(r => r.id === key)?.mt, t = own || MISSION_TPL[+String(key).slice(1)];
-  if (!t) return;
-  const ti = $('#tdTitle'), ob = $('#tdObj');
-  ti.value = t.title; ob.value = (Array.isArray(t.obj) ? t.obj.join('\n') : t.obj || '');
-  $('#tdObjEd').innerHTML = objRows(ob.value);
-  ti.dispatchEvent(new Event('input', { bubbles: true }));
-  ti.focus(); ti.setSelectionRange(ti.value.length, ti.value.length); // a title ending in "for " waits for the client's name
-}
-async function saveMissionTpl() {
-  const title = $('#tdTitle')?.value.trim(), obj = ($('#tdObj')?.value || '').split('\n').map(s => s.trim()).filter(Boolean);
-  if (!title) { toast('Type the mission first, then save it as a template.'); return; }
-  const name = await askText('Save as template', 'Template name (the whole team can use it)', title.slice(0, 30), 'Save template');
-  if (!name?.trim()) return;
-  if ((state.mtpls || []).length >= 30) { toast('You have 30 templates. Remove one first.'); return; }
-  state.mtpls = [...(state.mtpls || []), { id: 'mt-' + uid(), mt: { name: name.trim().slice(0, 30), title: title.slice(0, 120), obj: obj.slice(0, 20) }, done: true, doneAt: '9999-12-31T00:00:00.000Z' }];
-  mtDraft = { t: $('#tdTitle').value, o: $('#tdObj').value }; // the form is redrawn: keep what was typed
-  save(); renderMain();
-  toast(`Template saved: ${name.trim()}`);
-}
 // The crew picker on My tasks: one card per person with their face, rank and how busy they are today.
 function roster(people, ALL, rows, todos) {
   const t = today(), crew = !!window.SYNC?.shop;
@@ -2134,7 +2090,6 @@ function renderMine() {
       ${board.map((b, i) => `<div class="board-row"><span class="board-no">${i + 1}</span><span class="board-who">${esc(b.who)}</span><span class="board-bar"><i style="width:${Math.max(4, Math.round(b.n / board[0].n * 100))}%"></i></span><b>${b.n}</b></div>`).join('')}</div>` : ''}
     ${missionFormOpen ? `<form class="todo-add" id="todoAdd" autocomplete="off">
       <div class="ta-top"><span class="ta-tag">New mission</span><span class="ta-hint">Give someone a job for the day</span></div>
-      ${mtplRow()}
       <label class="ta-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
         <input id="tdTitle" type="text" maxlength="120" placeholder="What needs doing?" aria-label="Task" value="${esc(mtDraft?.t || '')}"></label>
       ${canMoney() ? '<div class="ta-best" id="tdBest" hidden></div>' : ''}
@@ -2220,17 +2175,10 @@ $('#main').addEventListener('click', e => {
   if (e.target.closest('[data-pushlater]')) { localStorage.setItem(PUSH_LATER, String(Date.now())); renderMain(); return; }
   const mw = e.target.closest('[data-mwho]');
   if (mw) { mineWho = mw.dataset.mwho; return renderMain(); }
-  const mtu = e.target.closest('[data-mtuse]'); if (mtu) { useMissionTpl(mtu.dataset.mtuse); return; }
   if (e.target.closest('[data-oeadd]')) { addObjRow(); return; }
   const oex = e.target.closest('[data-oex]');
   if (oex) { const row = oex.closest('.oe-row'); if (document.querySelectorAll('#tdObjEd .oe-row').length > 1) row.remove(); else row.querySelector('input').value = ''; syncObj(); return; }
   if (e.target.closest('[data-tdother]')) { showOther(true); return; }
-  if (e.target.closest('[data-mtsave]')) { saveMissionTpl(); return; }
-  const mtd = e.target.closest('[data-mtdel]');
-  if (mtd) { const r = state.mtpls.find(x => x.id === mtd.dataset.mtdel); if (!r) return;
-    askConfirm('Remove this template?', `<p style="margin:0"><b>${esc(r.mt.name)}</b> is removed for the whole team. Missions made from it stay.</p>`, 'Remove')
-      .then(ok => { if (!ok) return; mtDraft = { t: $('#tdTitle')?.value || '', o: $('#tdObj')?.value || '' }; state.mtpls = state.mtpls.filter(x => x !== r); save(); renderMain(); toast(`Template removed: ${r.mt.name}`); });
-    return; }
   const tdd = e.target.closest('[data-tdday]');
   if (tdd) { $('#tdDate').value = addDays(today(), +tdd.dataset.tdday); document.querySelectorAll('#todoAdd [data-tdday]').forEach(b => b.classList.toggle('on', b === tdd)); syncRepForm(); return; }
   const trp = e.target.closest('[data-tdrep]');
@@ -3002,13 +2950,22 @@ async function shrinkFace(file) {
     throw new Error('That picture is too big. Try another one.');
   } finally { URL.revokeObjectURL(url); }
 }
+// iPhone Safari never reports the chosen photo for a file box that isn't on the page (and the open Account
+// dialog makes the rest of the page inert), so the box goes inside the open dialog until the photo comes back.
 function pickFace() {
-  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
-  inp.onchange = async () => {
-    const f = inp.files?.[0]; if (!f) return;
+  document.getElementById('facePick')?.remove();
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.id = 'facePick';
+  inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
+  (document.querySelector('dialog[open]') || document.body).append(inp);
+  let busy = false;
+  const got = async () => {
+    const f = inp.files?.[0]; if (!f || busy) return; busy = true;
+    toast('Saving your picture...');
     try { await window.syncSetFace(await shrinkFace(f)); toast('Profile picture saved'); }
     catch (e) { toast(e.message || 'Could not save the picture. Try again.'); }
+    finally { inp.remove(); }
   };
+  inp.addEventListener('change', got); inp.addEventListener('input', got);
   inp.click();
 }
 // A person's face by name: their picture if they set one, else initials on their own color.
@@ -3901,7 +3858,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=55').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=56').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
