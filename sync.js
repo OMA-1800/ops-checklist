@@ -348,7 +348,7 @@ function connect(shop) {
     setStatus(m.hasPendingWrites ? 'saving' : m.fromCache ? 'offline' : 'synced');
   }, err => { console.error(err); setStatus('error', err.code === 'permission-denied' ? errMsg(err) : 'Sync stopped. Reopen the app to try again.'); });
 }
-function disconnect() { gen++; [unsubItems, unsubShop, unsubMoney, unsubPay, unsubReplies, unsubChat, unsubDm, unsubCrew, unsubFaces].forEach(u => u?.()); unsubItems = unsubShop = unsubMoney = unsubPay = unsubReplies = unsubChat = unsubDm = unsubCrew = unsubFaces = null; SY.replies = []; SY.chat = []; SY.dm = []; SY.chatOff = false; SY.crew = {}; SY.faces = {}; }
+function disconnect() { gen++; [unsubItems, unsubShop, unsubMoney, unsubPay, unsubReplies, unsubChat, unsubDm, unsubCrew, unsubFaces, unsubStock].forEach(u => u?.()); unsubItems = unsubShop = unsubMoney = unsubPay = unsubReplies = unsubChat = unsubDm = unsubCrew = unsubFaces = unsubStock = null; SY.stock = {}; SY.replies = []; SY.chat = []; SY.dm = []; SY.chatOff = false; SY.crew = {}; SY.faces = {}; }
 
 // The starter T-shirt template exists on every new device with its own id. When a device joins,
 // drop its copies of templates the team already has (same name and tasks), so they don't double up.
@@ -559,9 +559,20 @@ function watchInbox(shop, live) {
     const f = {}; snap.forEach(d => { const x = d.data(); if (typeof x.img === 'string' && x.img.startsWith('data:image/')) f[d.id] = x.img; });
     SY.faces = f; O.refresh();
   }, e => { if (live()) console.warn('faces', e.code || e.message); });
+  unsubStock = F.onSnapshot(F.collection(db, 'shops', shop, 'stock'), snap => { // stock items: every member reads, owners write
+    if (!live()) return;
+    const st = {}; snap.forEach(d => { st[d.id] = d.data(); }); SY.stock = st; O.refresh();
+  }, e => { if (live()) console.warn('stock', e.code || e.message); });
 }
-let unsubFaces = null;
-SY.faces = {};
+let unsubFaces = null, unsubStock = null;
+SY.faces = {}; SY.stock = {};
+window.syncSaveStock = (id, data) => { // data: the whole item, or null to delete it (owners only, by the rules)
+  if (!SY.shop || !SY.user) return Promise.reject(new Error('Sign in to a team first.'));
+  const { F, db } = fb, ref = F.doc(db, 'shops', SY.shop, 'stock', id);
+  SY.stock = { ...SY.stock }; if (data) SY.stock[id] = data; else delete SY.stock[id];
+  O.refresh();
+  return (data ? F.setDoc(ref, data) : F.deleteDoc(ref)).catch(e => { O.toast(e.code === 'permission-denied' ? 'Only the owner can change the stock.' : "Couldn't save the stock. Try again."); throw e; });
+};
 window.syncSetFace = img => { // img: a small data:image/jpeg URL, or '' to remove
   if (!SY.shop || !SY.user) return Promise.reject(new Error('Sign in to a team first.'));
   const { F, db } = fb, ref = F.doc(db, 'shops', SY.shop, 'faces', SY.user.uid);

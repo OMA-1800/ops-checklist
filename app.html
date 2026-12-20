@@ -218,6 +218,43 @@
   #btnBack[hidden] + #mbarTitle { color: var(--text); font-family: var(--font-display); font-size: 16px; padding-left: 6px; }
   main { overflow-y: auto; min-height: 0; }
   .views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .views .v-wide { grid-column: 1 / -1; }
+  .day-seg { display: none; }
+  .fab { display: none; }
+  @media (max-width: 760px) {
+    .head:has(> .day-seg) { flex-wrap: nowrap; gap: 12px; }
+    .head:has(> .day-seg) > div:first-child { flex: 1; min-width: 0; }
+    .day-seg { flex: none; display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); align-self: flex-start; }
+    .day-seg button { border: 0; background: none; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-weight: 600; font-size: 13px; }
+    .day-seg button.on { background: var(--accent); color: #fff; }
+    .fab.show { display: inline-flex; align-items: center; gap: 6px; position: fixed; right: 16px; bottom: calc(var(--tabbar-h) + 16px); z-index: 21; padding: 13px 18px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 700; font-size: 14px; box-shadow: 0 6px 24px rgba(255, 62, 138, .45); }
+    .fab svg { width: 20px; height: 20px; }
+  }
+  .stk-card { margin-top: 16px; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+  .stk-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .dash .stk-top h3 { margin: 0; }
+  .stk-total { color: var(--muted); } .stk-total b { color: var(--text); font-size: 18px; }
+  .stk-scroll { overflow-x: auto; margin-top: 10px; }
+  .stk-t { border-collapse: collapse; width: 100%; min-width: max-content; }
+  .stk-t th, .stk-t td { padding: 7px 8px; text-align: center; border-bottom: 1px solid var(--line); }
+  .stk-t thead th { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .stk-t tbody th { text-align: left; font-weight: 600; white-space: nowrap; }
+  .stk-t tbody th .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1px solid var(--line); vertical-align: -1px; }
+  .stk-t td b { display: block; font-size: 15px; } .stk-t td small { display: block; font-size: 10.5px; color: var(--muted); }
+  .stk-t td.low b, .sav.low { color: #F5A524; } .stk-t td.out b, .sav.out { color: var(--danger); }
+  .stk-t td.none b { color: var(--muted); opacity: .5; font-weight: 400; }
+  .stk-t td.short { background: color-mix(in srgb, var(--danger) 18%, transparent); } .stk-t td.short b, .sav.short { color: var(--danger); }
+  .stk-t.in input { width: 58px; padding: 6px; text-align: center; }
+  .stk-held { margin-top: 10px; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .stk-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .stk-log { list-style: none; margin: 12px 0 0; padding: 0; font-size: 12.5px; color: var(--muted); display: grid; gap: 4px; }
+  .stk-log span { margin-left: 8px; opacity: .7; }
+  .stk-key { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; font-size: 12.5px; }
+  .stk-key .low { color: #F5A524; } .stk-key .out, .stk-key .short { color: var(--danger); }
+  .stk-form { display: grid; gap: 10px; } .stk-form label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+  .stk-form .stk-del { display: flex; gap: 8px; align-items: center; color: var(--danger); }
+  .vstock { grid-column: 1 / -1; width: 100%; font-weight: 600; }
+  .size .sav { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
   .views button { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; padding: 8px 11px; }
   .views button.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
   .vcount { font-family: var(--font-display); font-size: 12.5px; color: var(--muted); font-weight: 600; }
@@ -905,8 +942,11 @@
   /* ---- phone extras: bottom tab bar, short task rows, size grid ---- */
   .tabbar { display: none; }
   /* a task shows only what's filled in; "+ Due, For, note, file" opens the rest (phone and PC) */
-  .item:not(.open) .note.unset, .item.done:not(.open) .unset { display: none; } /* PC: Due, For, Picture, Link always show on open tasks */
-  @media (max-width: 760px) { .item:not(.open) .unset { display: none; } }
+  .item:not(.open) .unset { display: none; } /* empty Due, For, note, picture and link wait behind the task name */
+  .item .title[data-act="more"] { cursor: pointer; display: flex; align-items: center; gap: 6px; }
+  .item .title[data-act="more"]::after { content: ''; flex: none; width: 7px; height: 7px; margin-left: 2px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); opacity: .6; transition: transform .15s; }
+  .item.open .title[data-act="more"]::after { transform: rotate(45deg); opacity: 1; border-color: var(--accent); }
+  .item .title[data-act="more"]:hover { color: var(--accent); }
   /* links and computer paths found in notes, chats and mission files: Open / Copy path chips */
   .refs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .ref { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; text-decoration: none; cursor: pointer; }
@@ -971,11 +1011,11 @@
   @media (max-width: 760px) {
     :root { --tabbar-h: calc(58px + env(safe-area-inset-bottom)); }
     body { padding-bottom: var(--tabbar-h); }
-    .tabbar { display: grid; grid-template-columns: repeat(6, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
       height: var(--tabbar-h); padding-bottom: env(safe-area-inset-bottom);
       background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); }
-    .tabbar button { position: relative; border: none; background: none; border-radius: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 0 4px; color: var(--muted); font-size: 11px; font-weight: 600; }
-    .tabbar button svg { width: 23px; height: 23px; }
+    .tabbar button { position: relative; border: none; background: none; border-radius: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 0 4px; color: var(--muted); font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+    .tabbar button svg { width: 22px; height: 22px; }
     .tabbar button.on { color: var(--accent); }
     .tabbar .tab-new svg { width: 30px; height: 30px; padding: 4px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); }
     .tabbar .tab-new { color: var(--text); }
@@ -1164,6 +1204,7 @@
         <button data-view="mine"><span>My tasks</span><span class="vcount" id="cntMine"></span></button>
         <button data-view="cal"><span>Calendar</span></button>
         <button data-view="cmts"><span>Inbox</span><span class="vcount hot" id="cntCmts"></span></button>
+        <button data-view="stock" class="v-wide"><span>Stocks</span><span class="vcount" id="cntStock"></span></button>
       </div>
       <input type="text" id="search" placeholder="Search client, JO no. or phone" aria-label="Search orders">
       <div class="seg" id="tabs" role="tablist">
@@ -1343,13 +1384,13 @@
   </div>
 </dialog>
 
+<button class="fab" id="fabNew" type="button" aria-label="New order"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New order</span></button>
 <nav class="tabbar" id="tabbar" aria-label="Main">
   <button data-tab="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Orders</span></button>
   <button data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Today</span><i class="badge" id="tabBadgeToday"></i></button>
   <button data-tab="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span>My tasks</span><i class="badge mute" id="tabBadgeMine"></i></button>
-  <button data-tab="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg><span>Calendar</span></button>
   <button data-tab="cmts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span>Inbox</span><i class="badge" id="tabBadgeCmts"></i></button>
-  <button data-tab="new" class="tab-new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New order</span></button>
+  <button data-tab="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8 12 4l8.5 4v8L12 20l-8.5-4z"/><path d="M3.5 8 12 12l8.5-4M12 12v8"/></svg><span>Stocks</span><i class="badge" id="tabBadgeStock"></i></button>
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="printSheet"></div>
@@ -1639,13 +1680,16 @@ $('#tabbar').addEventListener('click', e => {
   openView(tab);
 });
 function renderTabbar() {
-  const onMain = $('.app').classList.contains('on-main'), cur = !onMain || order() ? 'orders' : view;
+  const onMain = $('.app').classList.contains('on-main'), cur = !onMain || order() ? 'orders' : view === 'cal' ? 'today' : view;
+  $('#fabNew').classList.toggle('show', !onMain && !document.body.classList.contains('signed-out'));
   [...$('#tabbar').children].forEach(b => b.classList.toggle('on', b.dataset.tab === cur));
   const c = counts();
   $('#tabBadgeToday').textContent = c.late || '';
   $('#tabBadgeMine').textContent = c.mine || '';
   $('#tabBadgeCmts').textContent = c.cmts || '';
+  $('#tabBadgeStock').textContent = stockAlerts().filter(a => a.lv !== 'low').length || '';
 }
+$('#fabNew').addEventListener('click', () => $('#btnAddOrder').click());
 $('#views').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) openView(b.dataset.view); });
 
 // ---- Today and My tasks ----
@@ -1872,6 +1916,7 @@ function renderViewsNav() {
   $('#cntToday').classList.toggle('hot', c.late > 0);
   $('#cntMine').textContent = c.mine || '';
   $('#cntCmts').textContent = c.cmts || '';
+  const sa = stockAlerts().filter(a => a.lv !== 'low').length; $('#cntStock').textContent = sa || ''; $('#cntStock').classList.toggle('hot', sa > 0);
   renderTeamName();
   [...$('#views').children].forEach(b => b.classList.toggle('on', noOrder && b.dataset.view === view));
   renderTabbar();
@@ -1890,6 +1935,131 @@ function stageOf(o) { // the first main task that isn't finished yet
   const b = blocks(o.items).find(bl => { const leaves = bl.length > 1 ? bl.slice(1) : bl; return leaves.some(x => !x.done); });
   return b ? b[0].title : null;
 }
+// ---- Stocks: blank shirts and supplies, counted by color and size ----
+// One record per item: {name, colors: [..], sizes: [..], rows: {color: {size: n}}, low, countedAt, log: [{at, by, t}]}.
+// rows = what was on the shelf at countedAt. Orders take from it on their own: an open order holds its pieces,
+// a released order has used them. A recount sets rows and countedAt again. In a team: shops/{id}/stock (owners write).
+const STOCK_KEY = 'opsChecklist.stock';
+const stockAll = () => { if (window.SYNC?.shop) return window.SYNC.stock || {}; try { return JSON.parse(localStorage.getItem(STOCK_KEY) || '{}'); } catch (e) { return {}; } };
+const stockList = () => Object.entries(stockAll()).sort((a, b) => (a[1].name || '').localeCompare(b[1].name || ''));
+function saveStock(id, data) {
+  if (window.SYNC?.shop) return window.syncSaveStock(id, data);
+  const all = stockAll(); if (data) all[id] = data; else delete all[id];
+  localStorage.setItem(STOCK_KEY, JSON.stringify(all)); render(); return Promise.resolve();
+}
+const stockLog = (sd, t) => [...(sd.log || []), { at: new Date().toISOString(), by: myName() || '', t }].slice(-20);
+// what the orders take from one item: {color: {size: {used, held, orders: Set}}}
+function stockUse(id, sd) {
+  const out = {}, since = sd.countedAt || '';
+  state.orders.forEach(o => {
+    if (o.deletedAt) return;
+    const rel = o.released?.at; if (rel && rel <= since) return; // used before the last count: already off the shelf
+    o.items.forEach(it => (it.variants || []).forEach(v => {
+      if (v.stock !== id) return;
+      v.sizes.forEach(q => { const n = parseInt(q.n, 10) || 0; if (!n) return;
+        const c = (out[v.sc] ||= {}), x = (c[q.label] ||= { used: 0, held: 0, orders: new Set() });
+        if (rel) x.used += n; else { x.held += n; x.orders.add(o); } });
+    }));
+  });
+  return out;
+}
+// a cell never counted and never asked for is a color/size the shop doesn't carry: no warning for it
+const stockCell = (sd, use, color, size) => { const u = use[color]?.[size] || { used: 0, held: 0 }, raw = sd.rows?.[color]?.[size];
+  const shelf = (parseInt(raw, 10) || 0) - u.used; return { shelf, held: u.held, free: shelf - u.held, carried: raw !== undefined && raw !== null || u.used > 0 || u.held > 0 }; };
+const stockLevel = (sd, free, carried = true) => free < 0 ? 'short' : !carried ? 'none' : free === 0 ? 'out' : free <= (sd.low ?? 5) ? 'low' : '';
+function stockAlerts() { // cells that are low, out or promised past what's on the shelf
+  const out = [];
+  stockList().forEach(([id, sd]) => { const use = stockUse(id, sd);
+    (sd.colors || []).forEach(c => (sd.sizes || []).forEach(z => { const x = stockCell(sd, use, c, z), f = x.free, lv = stockLevel(sd, f, x.carried); if (lv && lv !== 'none') out.push({ sd, c, z, f, lv }); })); });
+  return out.sort((a, b) => a.f - b.f);
+}
+// Owners fold what released orders used more than 7 days ago into the count, so archiving old orders never changes the stock.
+function foldStock() {
+  if (!canMoney()) return;
+  const cut = new Date(Date.now() - 7 * DAY).toISOString();
+  stockList().forEach(([id, sd]) => {
+    const since = sd.countedAt || ''; if (since >= cut) return;
+    const rows = clone(sd.rows || {}); let n = 0;
+    state.orders.forEach(o => { const rel = o.released?.at; if (o.deletedAt || !rel || rel <= since || rel > cut) return;
+      o.items.forEach(it => (it.variants || []).forEach(v => { if (v.stock !== id) return;
+        v.sizes.forEach(q => { const k = parseInt(q.n, 10) || 0; if (!k) return; (rows[v.sc] ||= {}); rows[v.sc][q.label] = (parseInt(rows[v.sc][q.label], 10) || 0) - k; n += k; }); })); });
+    if (n) saveStock(id, { ...sd, rows, countedAt: cut });
+  });
+}
+function renderStock() {
+  const items = stockList(), boss = canMoney();
+  $('#main').innerHTML = `<div class="wrap dash stock-dash">
+    <div class="head"><div><h2>Stocks</h2><div class="sub"><span>Left = on the shelf minus what open orders need</span></div></div>
+      ${boss ? '<button class="primary" data-stk="new">+ New item</button>' : ''}</div>
+    ${items.length ? items.map(([id, sd]) => stockCard(id, sd, boss)).join('') : `<p class="dash-empty">${boss ? 'No stock items yet. Tap "+ New item" to add one, e.g. Regular fit t-shirt, with its colors and sizes.' : 'No stock items yet. The owner adds them.'}</p>`}
+    <div class="stk-key"><span class="low">Low</span><span class="out">Out</span><span class="short">Short: orders need more than the shelf has</span></div>
+  </div>`;
+}
+function stockCard(id, sd, boss) {
+  const use = stockUse(id, sd), sizes = sd.sizes || [], colors = sd.colors || [];
+  let total = 0; const holders = new Set();
+  colors.forEach(c => sizes.forEach(z => { total += Math.max(0, stockCell(sd, use, c, z).free); use[c]?.[z]?.orders.forEach(o => holders.add(o)); }));
+  const last = (sd.log || []).slice(-3).reverse();
+  return `<section class="stk-card">
+    <div class="stk-top"><h3>${esc(sd.name)}</h3><span class="stk-total"><b>${total}</b> pcs left</span></div>
+    <div class="stk-scroll"><table class="stk-t"><thead><tr><th></th>${sizes.map(z => `<th>${esc(z)}</th>`).join('')}</tr></thead>
+      <tbody>${colors.map(c => `<tr><th><span class="dot" style="${isColor(c) ? `background:${esc(c.replace(/\s+/g, ''))}` : ''}"></span>${esc(c)}</th>${sizes.map(z => { const x = stockCell(sd, use, c, z);
+        const lv = stockLevel(sd, x.free, x.carried);
+        return `<td class="${lv}" title="${lv === 'none' ? 'Not counted yet' : `On the shelf ${x.shelf}${x.held ? `, ${x.held} for open orders` : ''}`}"><b>${lv === 'none' ? '–' : x.free}</b>${x.held ? `<small>${x.held} held</small>` : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+    ${holders.size ? `<div class="stk-held">For open orders: ${[...holders].map(o => `<span class="chip" data-open="${o.id}">${esc(o.client)}</span>`).join('')}</div>` : ''}
+    ${boss ? `<div class="stk-acts"><button class="primary" data-stk="add" data-sid="${esc(id)}">+ Add stock</button><button data-stk="count" data-sid="${esc(id)}">Recount</button><button data-stk="edit" data-sid="${esc(id)}">Edit</button></div>` : ''}
+    ${last.length ? `<ul class="stk-log">${last.map(l => `<li>${esc(l.t)}<span>${l.by ? `${esc(l.by)}, ` : ''}${fmtShort(l.at)}</span></li>`).join('')}</ul>` : ''}
+  </section>`;
+}
+const splitList = v => [...new Set(String(v || '').split(',').map(x => x.trim()).filter(Boolean))];
+async function editStockItem(id) {
+  const sd = id ? stockAll()[id] : null;
+  const ok = await askConfirm(sd ? `Edit ${sd.name}` : 'New stock item', `<div class="stk-form">
+    <label>Item name<input id="skName" maxlength="60" value="${esc(sd?.name || '')}" placeholder="e.g. Regular fit t-shirt"></label>
+    <label>Colors, separated by commas<input id="skColors" maxlength="300" value="${esc((sd?.colors || []).join(', '))}" placeholder="White, Black, Navy"></label>
+    <label>Sizes, separated by commas<input id="skSizes" maxlength="200" value="${esc((sd?.sizes || SIZES).join(', '))}"></label>
+    <label>Warn me when this many or fewer are left<input id="skLow" type="number" min="0" inputmode="numeric" value="${sd?.low ?? 5}"></label>
+    ${sd ? '<label class="stk-del"><input type="checkbox" id="skDel"> Delete this item (orders keep their sizes)</label>' : ''}</div>`, sd ? 'Save' : 'Add item');
+  if (!ok) return;
+  if (sd && $('#skDel')?.checked) { await saveStock(id, null); return toast(`Deleted: ${sd.name}`); }
+  const name = $('#skName').value.trim(), colors = splitList($('#skColors').value), sizes = splitList($('#skSizes').value);
+  if (!name || !colors.length || !sizes.length) return toast('Enter the name, at least one color and one size.');
+  const low = Math.max(0, parseInt($('#skLow').value, 10) || 0);
+  const data = { ...(sd || { rows: {}, countedAt: new Date().toISOString() }), name: name.slice(0, 60), colors: colors.slice(0, 30), sizes: sizes.slice(0, 15), low };
+  data.log = stockLog(data, sd ? 'Edited the item' : 'Added the item');
+  await saveStock(id || 'k_' + uid(), data); toast(sd ? 'Saved' : `Added: ${data.name}. Now tap Recount or + Add stock.`);
+}
+const stockGrid = (sd, colors, val) => `<div class="stk-scroll"><table class="stk-t in"><thead><tr><th></th>${sd.sizes.map(z => `<th>${esc(z)}</th>`).join('')}</tr></thead>
+  <tbody>${colors.map(c => `<tr><th>${esc(c)}</th>${sd.sizes.map(z => `<td><input type="number" min="0" inputmode="numeric" data-skc="${esc(c)}" data-skz="${esc(z)}" value="${val(c, z)}" placeholder="0" aria-label="${esc(c)} ${esc(z)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const gridVals = () => [...$('#cBody').querySelectorAll('[data-skc]')].map(i => ({ c: i.dataset.skc, z: i.dataset.skz, n: i.value.trim() === '' ? null : Math.max(0, parseInt(i.value, 10) || 0) }));
+async function addStock(id) {
+  const sd = stockAll()[id]; if (!sd) return;
+  const ok = await askConfirm(`Add stock: ${sd.name}`, `<p style="margin:0 0 10px">Type how many you bought or received.</p>${stockGrid(sd, sd.colors, () => '')}`, 'Add to stock');
+  if (!ok) return;
+  const got = gridVals().filter(x => x.n > 0); if (!got.length) return toast('Nothing added.');
+  const rows = clone(sd.rows || {}); got.forEach(x => { (rows[x.c] ||= {}); rows[x.c][x.z] = (parseInt(rows[x.c][x.z], 10) || 0) + x.n; });
+  const n = got.reduce((a, x) => a + x.n, 0), data = { ...sd, rows };
+  data.log = stockLog(data, `Added ${n} pcs: ${got.map(x => `${x.c} ${x.z} ${x.n}`).join(', ')}`.slice(0, 200));
+  await saveStock(id, data); toast(`Added ${n} pcs to ${sd.name}`);
+}
+async function recountStock(id) {
+  const sd = stockAll()[id]; if (!sd) return; const use = stockUse(id, sd);
+  const ok = await askConfirm(`Recount: ${sd.name}`, `<p style="margin:0 0 10px">Count what is on the shelf now, including pieces for open orders that aren't printed yet. Leave a box empty for a size you don't carry.</p>${stockGrid(sd, sd.colors, (c, z) => { const x = stockCell(sd, use, c, z); return x.carried ? x.shelf : ''; })}`, 'Save count');
+  if (!ok) return;
+  const vals = gridVals().filter(x => x.n !== null), rows = {}; vals.forEach(x => { (rows[x.c] ||= {}); rows[x.c][x.z] = x.n; });
+  const data = { ...sd, rows, countedAt: new Date().toISOString() };
+  data.log = stockLog(data, `Recounted: ${vals.reduce((a, x) => a + x.n, 0)} pcs on the shelf`);
+  await saveStock(id, data); toast(`Count saved for ${sd.name}`);
+}
+// In an order: pick which stock a variation takes from, and see how many are left per size
+const stockOptions = v => { const items = stockList(); if (!items.length) return '';
+  return `<select class="vstock" data-act="vstock" aria-label="Shirt from stock"><option value="">Pick a shirt from stock</option>${items.map(([id, sd]) => (sd.colors || []).map(c => `<option value="${esc(id)}|${esc(c)}" ${v.stock === id && v.sc === c ? 'selected' : ''}>${esc(sd.name)} · ${esc(c)}</option>`).join('')).join('')}</select>`; };
+function sizeHint(v, label) {
+  const sd = v.stock && stockAll()[v.stock]; if (!sd || !(sd.sizes || []).includes(label)) return '';
+  const x = stockCell(sd, stockUse(v.stock, sd), v.sc, label), f = x.free;
+  if (!x.carried) return '<small class="sav">none in stock</small>';
+  return f < 0 ? `<small class="sav short">short ${-f}</small>` : `<small class="sav ${stockLevel(sd, f)}">${f} left</small>`;
+}
 function renderToday() {
   const t = today(), entries = dueEntries();
   const late = entries.filter(e => e.due < t), now = entries.filter(e => e.due === t), soon = entries.filter(e => e.due > t);
@@ -1903,7 +2073,7 @@ function renderToday() {
     <div class="dlist">${list.length ? list.map(dueRow).join('') : `<p class="dash-empty">${empty}</p>`}</div>`;
   const crew = canMoney() && window.SYNC?.shop ? crewToday() : [];
   $('#main').innerHTML = `<div class="wrap dash today-dash">
-    <div class="head"><div><h2>Today</h2><div class="sub"><span>${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span></div></div></div>
+    <div class="head"><div><h2>Today</h2><div class="sub"><span>${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span></div></div><div class="day-seg" role="tablist"><button data-goview="today" class="on">Today</button><button data-goview="cal" class="">Calendar</button></div></div>
     ${notices()}
     <div class="dash-stats">
       <div class="stat ${late.length ? 'hot' : ''}"><b>${late.length}</b><span>Overdue</span></div>
@@ -2004,7 +2174,7 @@ function renderCal() {
   $('#main').innerHTML = `<div class="wrap dash">
     <div class="head"><div><h2>Calendar</h2><div class="sub"><span>Orders and tasks due, your crew's missions, and what got done each day</span></div>
       ${people.length > 1 ? `<div class="who-pick"><span>Show</span><div class="ta-chips"><button type="button" class="ta-chip ${!calWho ? 'on' : ''}" data-calpick="">Everyone</button>${people.map(p => `<button type="button" class="ta-chip ${same(p, calWho) ? 'on' : ''}" data-calpick="${esc(p)}">${esc(p)}</button>`).join('')}</div></div>` : ''}
-    </div></div>
+    </div><div class="day-seg" role="tablist"><button data-goview="today" class="">Today</button><button data-goview="cal" class="on">Calendar</button></div></div>
     <div class="cal-head"><b>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</b>
       <button data-calnav="-1" aria-label="Previous month">‹</button><button data-calnav="0">Today</button><button data-calnav="1" aria-label="Next month">›</button></div>
     <div class="cal-key">${Object.entries(CAL_KINDS).map(([kd, l]) => `<span class="ck-${kd}"><i></i>${l}</span>`).join('')}<span class="ck-late"><i></i>Late</span></div>
@@ -2175,6 +2345,9 @@ $('#main').addEventListener('click', e => {
   if (e.target.closest('[data-pushlater]')) { localStorage.setItem(PUSH_LATER, String(Date.now())); renderMain(); return; }
   const mw = e.target.closest('[data-mwho]');
   if (mw) { mineWho = mw.dataset.mwho; return renderMain(); }
+  const gv = e.target.closest('[data-goview]'); if (gv) { openView(gv.dataset.goview); return; }
+  const sk = e.target.closest('[data-stk]');
+  if (sk) { const a = sk.dataset.stk, id = sk.dataset.sid; if (a === 'new') editStockItem(); else if (a === 'edit') editStockItem(id); else if (a === 'add') addStock(id); else if (a === 'count') recountStock(id); return; }
   if (e.target.closest('[data-oeadd]')) { addObjRow(); return; }
   const oex = e.target.closest('[data-oex]');
   if (oex) { const row = oex.closest('.oe-row'); if (document.querySelectorAll('#tdObjEd .oe-row').length > 1) row.remove(); else row.querySelector('input').value = ''; syncObj(); return; }
@@ -2596,9 +2769,9 @@ function renderList() {
 
 function renderMain() {
   const o = order();
-  $('#mbarTitle').textContent = o ? o.client : { mine: 'My tasks', cal: 'Calendar', cmts: 'Inbox' }[view] || 'Today';
+  $('#mbarTitle').textContent = o ? o.client : { mine: 'My tasks', cal: 'Calendar', cmts: 'Inbox', stock: 'Stocks' }[view] || 'Today';
   $('#btnBack').hidden = !o; // Today and My tasks are reached from the tab bar
-  if (!o) return view === 'mine' ? renderMine() : view === 'cal' ? renderCal() : view === 'cmts' ? renderInbox() : renderToday();
+  if (!o) return view === 'mine' ? renderMine() : view === 'cal' ? renderCal() : view === 'cmts' ? renderInbox() : view === 'stock' ? renderStock() : renderToday();
   const s = stats(o), t = today(), items = o.items;
   const rows = items.map((it, i) => {
     const group = isGroup(items, i);
@@ -2612,7 +2785,7 @@ function renderMain() {
     return `<div class="item ${done ? 'done' : ''} ${it.level ? 'sub' : ''} ${group ? 'group' : ''} ${openItems.has(it.id) ? 'open' : ''}" data-id="${it.id}">
       <input type="checkbox" class="check ${!group && it.ask && !done ? 'asking' : ''}" data-act="toggle" aria-label="${esc(it.title)}" ${done || (!group && it.ask) ? 'checked' : ''} ${group ? 'disabled title="Checks itself when every sub-task is done"' : ''}>
       <div>
-        <div class="title">${esc(it.title)}</div>
+        <div class="title" data-act="more" role="button" tabindex="0" aria-expanded="${openItems.has(it.id)}" title="${openItems.has(it.id) ? 'Hide the details' : 'Due date, who, note, picture or link'}">${esc(it.title)}</div>
         <div class="meta">
           ${extra}
           ${!group && it.done ? `<span class="doneat">Done ${fmtShort(it.doneAt)}${it.doneBy ? ` by ${esc(it.doneBy)}` : ''}${it.okBy ? `, approved by ${esc(it.okBy)}` : ''}</span>` : ''}
@@ -2626,11 +2799,6 @@ function renderMain() {
         ${!group && it.files?.length ? filesBlock(it) : ''}
         <textarea class="note ${it.note ? '' : 'unset'}" data-act="note" rows="1" placeholder="Add a note">${esc(it.note)}</textarea>
         ${it.note ? refChips(it.note) : ''}
-        ${(() => { // on a PC an open task already shows Due, For, Picture and Link, so only the note is behind the button
-          const miss = WIDE.matches && !done ? [!it.note && 'note'] : [!it.due && 'Due', !it.assignee && 'For', !it.note && 'note', !group && 'file'];
-          const m = miss.filter(Boolean);
-          return openItems.has(it.id) || m.length ? `<button class="more" data-act="more">${openItems.has(it.id) ? 'Hide' : `+ ${m.join(', ')}`}</button>` : '';
-        })()}
       </div>
       <div class="tools">
         <button class="ghost" data-act="up" title="Move up" aria-label="Move up">↑</button>
@@ -3066,6 +3234,7 @@ function renderVariants(it) {
   return `<div class="variants">
     ${vs.map((v, vi) => `<div class="variant" data-vi="${vi}">
       <div class="vhead">
+        ${stockOptions(v)}
         <input type="text" class="vname" list="dlVariants" data-act="vname" value="${esc(v.name)}" placeholder="Variation, e.g. Regular fit shirt" aria-label="Variation">
         <div class="color-wrap"><span class="dot" style="${isColor(v.color) ? `background:${esc(v.color.replace(/\s+/g, ''))}` : ''}"></span>
           <input type="text" list="dlColors" data-act="vcolor" value="${esc(v.color)}" placeholder="Shirt color" aria-label="Shirt color"></div>
@@ -3073,7 +3242,7 @@ function renderVariants(it) {
         <button class="ghost del" data-act="vdel" title="Remove variation" aria-label="Remove variation">✕</button>
       </div>
       <div class="sizes">
-        ${v.sizes.map((q, qi) => `<label class="size"><b>${esc(q.label)}</b><input type="number" min="0" step="1" inputmode="numeric" data-act="qty" data-qi="${qi}" value="${esc(q.n)}" placeholder="0" aria-label="${esc(q.label)} quantity"></label>`).join('')}
+        ${v.sizes.map((q, qi) => `<label class="size"><b>${esc(q.label)}</b><input type="number" min="0" step="1" inputmode="numeric" data-act="qty" data-qi="${qi}" value="${esc(q.n)}" placeholder="0" aria-label="${esc(q.label)} quantity">${sizeHint(v, q.label)}</label>`).join('')}
       </div>
     </div>`).join('')}
     <div class="vfoot">
@@ -3303,6 +3472,7 @@ function housekeep() {
   const nTodos = state.todos.length;
   state.todos = state.todos.filter(d => !(d.done && (d.doneAt || '') < foldDay)); // done more than two weeks ago (already counted)
   const made = spawnRepeats();
+  foldStock();
   if (state.orders.length !== before || archived || state.todos.length !== nTodos || folded || made.changed) { save(); render(); }
 }
 function renderTrash() {
@@ -3592,6 +3762,12 @@ function move(o, idx, dir) {
 }
 $('#main').addEventListener('change', e => {
   const o = order(), row = e.target.closest('.item'); if (!o || !row) return;
+  if (e.target.dataset.act === 'vstock') {
+    const it = o.items.find(i => i.id === row.dataset.id), v = it.variants[+e.target.closest('.variant').dataset.vi];
+    const [sid, ...cs] = e.target.value.split('|'), c = cs.join('|'), sd = stockAll()[sid];
+    if (sd) { v.stock = sid; v.sc = c; v.name = sd.name; v.color = c; } else { delete v.stock; delete v.sc; }
+    save(); render(); return;
+  }
   if (e.target.dataset.act === 'due') { o.items.find(i => i.id === row.dataset.id).due = e.target.value; save(); render(); }
   if (e.target.dataset.act === 'who') {
     const it = o.items.find(i => i.id === row.dataset.id), v = e.target.value.trim().slice(0, 40), i = o.items.indexOf(it);
@@ -3613,6 +3789,7 @@ $('#main').addEventListener('input', e => {
     if (act === 'qty') {
       v.sizes[+e.target.dataset.qi].n = e.target.value;
       vEl.querySelector('.vtotal b').textContent = varTotal(v);
+      if (v.stock) vEl.querySelectorAll('.size').forEach((l, i) => { l.querySelector('.sav')?.remove(); l.insertAdjacentHTML('beforeend', sizeHint(v, v.sizes[i].label)); });
       const g = row.querySelector('.grand b'); if (g) g.textContent = qtyTotal(it);
       if ($('#sumPcs')) $('#sumPcs').textContent = orderPcs(o);
       if (autoPrice(o) && $('#main .cp')) $('#main .cp').outerHTML = clientCard(o);
@@ -3858,7 +4035,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=56').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=57').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
