@@ -252,7 +252,18 @@
   .stk-key { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; font-size: 12.5px; }
   .stk-key .low { color: #F5A524; } .stk-key .out, .stk-key .short { color: var(--danger); }
   .stk-form { display: grid; gap: 10px; } .stk-form label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
-  .stk-form .stk-del { display: flex; gap: 8px; align-items: center; color: var(--danger); }
+  .stk-form .sk-l { font-size: 13px; color: var(--muted); margin-top: 4px; } .stk-form .sk-l span { opacity: .7; font-size: 12px; margin-left: 4px; }
+  .sk-chips { display: flex; flex-wrap: wrap; gap: 6px; } .sk-pick { margin-top: -2px; } .sk-none { font-size: 13px; color: var(--muted); }
+  .sk-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+  .sk-chip.on { border-style: solid; border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 600; cursor: default; padding-right: 4px; }
+  .sk-chip.on button { border: 0; background: none; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; cursor: pointer; }
+  .sk-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); flex: none; } .sk-dot.none { background: conic-gradient(#e44, #fc3, #3c6, #39f, #c3f, #e44); }
+  .sk-sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+  .sk-size { padding: 9px 0; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+  .sk-size.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .sk-other { display: flex; gap: 6px; } .sk-other input { flex: 1; min-width: 0; }
+  .sk-step { display: flex; gap: 6px; align-items: stretch; width: 170px; } .sk-step input { text-align: center; flex: 1; min-width: 0; } .sk-step button { width: 44px; font-size: 18px; padding: 0; }
+  .sk-delbtn { justify-self: start; margin-top: 6px; border: 0; background: none; color: var(--danger); font: inherit; font-size: 14px; padding: 6px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
   .vstock { grid-column: 1 / -1; width: 100%; font-weight: 600; }
   .size .sav { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
   .views button { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; padding: 8px 11px; }
@@ -2012,20 +2023,55 @@ function stockCard(id, sd, boss) {
   </section>`;
 }
 const splitList = v => [...new Set(String(v || '').split(',').map(x => x.trim()).filter(Boolean))];
+// Stock item form: colors and sizes are chips you tap, no typing lists
+const STK_COLORS = { Black: '#111', White: '#FFF', Navy: '#1F2A5A', Gray: '#8A8F98', Red: '#D3302F', 'Royal blue': '#2B5BD7', Maroon: '#7A1F2B', Yellow: '#F2C230', Green: '#2E8B57', Pink: '#F08CB0' };
+const STK_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'];
+const colorHex = c => { const k = Object.keys(STK_COLORS).find(x => same(x, c)); return k ? STK_COLORS[k] : ''; };
+const colorDot = c => { const h = colorHex(c); return `<i class="sk-dot${h ? '' : ' none'}"${h ? ` style="background:${h}"` : ''}></i>`; };
 async function editStockItem(id) {
   const sd = id ? stockAll()[id] : null;
-  const ok = await askConfirm(sd ? `Edit ${sd.name}` : 'New stock item', `<div class="stk-form">
-    <label>Item name<input id="skName" maxlength="60" value="${esc(sd?.name || '')}" placeholder="e.g. Regular fit t-shirt"></label>
-    <label>Colors, separated by commas<input id="skColors" maxlength="300" value="${esc((sd?.colors || []).join(', '))}" placeholder="White, Black, Navy"></label>
-    <label>Sizes, separated by commas<input id="skSizes" maxlength="200" value="${esc((sd?.sizes || SIZES).join(', '))}"></label>
-    <label>Warn me when this many or fewer are left<input id="skLow" type="number" min="0" inputmode="numeric" value="${sd?.low ?? 5}"></label>
-    ${sd ? '<label class="stk-del"><input type="checkbox" id="skDel"> Delete this item (orders keep their sizes)</label>' : ''}</div>`, sd ? 'Save' : 'Add item');
-  if (!ok) return;
-  if (sd && $('#skDel')?.checked) { await saveStock(id, null); return toast(`Deleted: ${sd.name}`); }
-  const name = $('#skName').value.trim(), colors = splitList($('#skColors').value), sizes = splitList($('#skSizes').value);
+  const colors = [...(sd?.colors || [])], sizes = [...(sd?.sizes || SIZES)];
+  let low = sd?.low ?? 5, del = false;
+  const sizeList = () => [...STK_SIZES, ...sizes.filter(z => !STK_SIZES.some(x => same(x, z)))];
+  const colHtml = () => `${colors.length ? colors.map((c, i) => `<span class="sk-chip on">${colorDot(c)}${esc(c)}<button type="button" data-skrm="${i}" aria-label="Remove ${esc(c)}">×</button></span>`).join('') : '<span class="sk-none">No colors yet. Tap one below.</span>'}</div>
+    <div class="sk-chips sk-pick">${Object.keys(STK_COLORS).filter(c => !colors.some(x => same(x, c))).map(c => `<button type="button" class="sk-chip" data-skcol="${esc(c)}">${colorDot(c)}${esc(c)}</button>`).join('')}`;
+  const sizeHtml = () => sizeList().map(z => `<button type="button" class="sk-size${sizes.some(x => same(x, z)) ? ' on' : ''}" data-sksz="${esc(z)}" aria-pressed="${sizes.some(x => same(x, z))}">${esc(z)}</button>`).join('');
+  const ok = askConfirm(sd ? `Edit ${sd.name}` : 'New stock item', `<div class="stk-form">
+    <label>Item name<input id="skName" type="text" maxlength="60" value="${esc(sd?.name || '')}" placeholder="e.g. Regular fit t-shirt"></label>
+    <div class="sk-l">Colors</div><div class="sk-chips" id="skCol">${colHtml()}</div>
+    <div class="sk-other"><input id="skColNew" type="text" maxlength="30" placeholder="Other color, e.g. Ash gray" aria-label="Other color"><button type="button" class="ghost" data-skadd="col">Add</button></div>
+    <div class="sk-l">Sizes <span>Tap to turn on or off</span></div><div class="sk-sizes" id="skSz">${sizeHtml()}</div>
+    <div class="sk-other"><input id="skSzNew" type="text" maxlength="10" placeholder="Other size, e.g. Kids 8" aria-label="Other size"><button type="button" class="ghost" data-skadd="sz">Add</button></div>
+    <div class="sk-l">Warn me when this many or fewer are left</div>
+    <div class="sk-step"><button type="button" class="ghost" data-sklow="-1" aria-label="Less">−</button><input id="skLow" type="number" min="0" inputmode="numeric" value="${low}" aria-label="Warn at"><button type="button" class="ghost" data-sklow="1" aria-label="More">+</button></div>
+    ${sd ? '<button type="button" class="sk-delbtn" data-skdel>Delete item</button>' : ''}</div>`, sd ? 'Save' : 'Add item');
+  const redraw = () => { $('#skCol').innerHTML = colHtml(); $('#skSz').innerHTML = sizeHtml(); };
+  const addOther = k => {
+    const inp = $(k === 'col' ? '#skColNew' : '#skSzNew'), v = inp.value.trim(), list = k === 'col' ? colors : sizes;
+    if (v && !list.some(x => same(x, v)) && list.length < (k === 'col' ? 30 : 15)) list.push(v);
+    inp.value = ''; inp.focus(); redraw();
+  };
+  $('#cBody').onclick = e => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.skcol) { if (colors.length < 30) colors.push(t.dataset.skcol); redraw(); }
+    else if (t.dataset.skrm) { colors.splice(+t.dataset.skrm, 1); redraw(); }
+    else if (t.dataset.sksz) { const i = sizes.findIndex(x => same(x, t.dataset.sksz)); if (i >= 0) sizes.splice(i, 1); else if (sizes.length < 15) sizes.push(t.dataset.sksz); redraw(); }
+    else if (t.dataset.skadd) addOther(t.dataset.skadd);
+    else if (t.dataset.sklow) { const i = $('#skLow'); i.value = Math.max(0, (parseInt(i.value, 10) || 0) + +t.dataset.sklow); }
+    else if ('skdel' in t.dataset) { del = true; $('#cOk').click(); }
+  };
+  $('#cBody').onkeydown = e => { if (e.key === 'Enter' && (e.target.id === 'skColNew' || e.target.id === 'skSzNew')) { e.preventDefault(); addOther(e.target.id === 'skColNew' ? 'col' : 'sz'); } };
+  const go = await ok, name = ($('#skName')?.value || '').trim(); low = Math.max(0, parseInt($('#skLow')?.value, 10) || 0);
+  $('#cBody').onclick = $('#cBody').onkeydown = null;
+  if (!go) return;
+  if (sd && del) {
+    if (!await askConfirm(`Delete ${sd.name}?`, '<p style="margin:0">The stock counts for this item are removed. Orders keep their sizes.</p>', 'Delete')) return;
+    await saveStock(id, null); return toast(`Deleted: ${sd.name}`);
+  }
   if (!name || !colors.length || !sizes.length) return toast('Enter the name, at least one color and one size.');
-  const low = Math.max(0, parseInt($('#skLow').value, 10) || 0);
-  const data = { ...(sd || { rows: {}, countedAt: new Date().toISOString() }), name: name.slice(0, 60), colors: colors.slice(0, 30), sizes: sizes.slice(0, 15), low };
+  const order = z => { const i = STK_SIZES.findIndex(x => same(x, z)); return i < 0 ? 99 : i; };
+  const sorted = sizes.map((z, i) => [z, i]).sort((x, y) => order(x[0]) - order(y[0]) || x[1] - y[1]).map(x => x[0]);
+  const data = { ...(sd || { rows: {}, countedAt: new Date().toISOString() }), name: name.slice(0, 60), colors: colors.slice(0, 30), sizes: sorted.slice(0, 15), low };
   data.log = stockLog(data, sd ? 'Edited the item' : 'Added the item');
   await saveStock(id || 'k_' + uid(), data); toast(sd ? 'Saved' : `Added: ${data.name}. Now tap Recount or + Add stock.`);
 }
@@ -4035,7 +4081,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=57').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=58').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
