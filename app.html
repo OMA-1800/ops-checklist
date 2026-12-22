@@ -1600,6 +1600,7 @@ function upgradeOrder(o) {
   });
 }
 function save() {
+  fixPrices();
   if (persistLocal()) window.syncPush?.(); // sync.js (hosted version) sends the change to Firebase
 }
 function persistLocal() {
@@ -1623,6 +1624,7 @@ window.ops = {
     orders.forEach(upgradeOrder);
     state.orders = orders; state.templates = templates;
     if (todos) { const sp = splitTodos(todos); state.todos = sp.todos; state.repeats = sp.repeats; state.respect = sp.respect; state.mtpls = sp.mtpls; }
+    if (fixPrices()) setTimeout(save, 0); // after sync.js has finished taking in this update
     sortState(); persistLocal(); fillDatalists(); scheduleRender(); renderTrash();
   },
   housekeep: () => housekeep(),
@@ -1730,6 +1732,14 @@ function autoPrice(o) { // with a price per piece, the order price = pieces x pr
   const p = String(Math.round((orderPcs(o) * num(o.unit) + bigPcs(o) * num(o.addon)) * 100) / 100);
   if (p === o.price) return false;
   o.price = p; return true;
+}
+// Staff type the sizes but never have the price per piece, so an owner's device works the price out again.
+// A released order keeps the price it was released with, unless it never got one.
+function fixPrices() {
+  if (!canMoney()) return false;
+  let any = false;
+  state.orders.forEach(o => { if (!o.deletedAt && (!o.released || !num(o.price)) && autoPrice(o)) any = true; });
+  return any;
 }
 const NO_KEY = 'opsChecklist.lastNo';
 const jo = o => o.no ? `JO-${String(o.no).padStart(4, '0')}` : '';
@@ -2284,7 +2294,7 @@ function renderRec() {
     ${recArch.state ? `<p class="pr-empty">${recArch.state === 'load' ? 'Loading archived orders...' : 'Archived orders could not load, so this may be incomplete. Check your internet and open Records again.'}</p>` : ''}
     <div class="rec-cols">${top.length ? `<div><h3>Top clients</h3><ul class="pr-made">${top.map(c => `<li><span><b>${esc(c.name)}</b> ${many(c.n, 'order')}, ${c.pcs} pcs</span><b>${c.sum ? peso(c.sum) : ''}</b></li>`).join('')}</ul></div>` : ''}
     <div><h3>Released orders <small>${list.length || ''}</small></h3>
-    <div class="dlist">${list.length ? list.map(o => `<div class="drow${ids.has(o.id) ? '' : ' rec-old'}"${ids.has(o.id) ? ` data-open="${o.id}"` : ''}><div><div class="t">${esc(o.client)}</div><div class="m">${[jo(o), `${orderPcs(o)} pcs`, fmtShort(outOn(o)), ids.has(o.id) ? '' : 'archived'].filter(Boolean).join(', ')}</div></div><div class="when ${owes(o) ? 'late' : ''}">${num(o.price) ? `${peso(num(o.price))}${owes(o) ? `<br>${peso(balanceOf(o))} to collect` : ''}` : 'No price'}</div></div>`).join('') : '<p class="dash-empty">No order was released in this month.</p>'}</div></div></div>
+    <div class="dlist">${list.length ? list.map(o => `<div class="drow${ids.has(o.id) ? '' : ' rec-old'}"${ids.has(o.id) ? ` data-open="${o.id}"` : ''}><div><div class="t">${esc(o.client)}</div><div class="m">${[jo(o), `${orderPcs(o)} pcs`, fmtShort(outOn(o)), ids.has(o.id) ? '' : 'archived'].filter(Boolean).join(', ')}</div></div><div class="when ${owes(o) ? 'late' : ''}">${num(o.price) ? `${peso(num(o.price))}${owes(o) ? `<br>${peso(balanceOf(o))} to collect` : ''}` : `${paidOf(o) ? `${peso(paidOf(o))} paid<br>` : ''}No price yet`}</div></div>`).join('') : '<p class="dash-empty">No order was released in this month.</p>'}</div></div></div>
   </div>`;
 }
 function renderProd() {
@@ -4770,7 +4780,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search) || (localStorage.getItem('opsChecklist.joinCode') && !localStorage.getItem('opsChecklist.solo'))) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); if (!window.JOIN_IOS) history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=67').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=68').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
