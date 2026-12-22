@@ -658,7 +658,7 @@
   .cp-grid.cp-4 { grid-template-columns: repeat(4, 1fr); margin-top: 12px; }
   .cp-c { display: grid; align-content: start; justify-items: start; gap: 2px; min-width: 0; text-align: left; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--text); font: inherit; } button.cp-c:hover { border-color: var(--accent); }
   .cp-c span, .cp-c small { font-size: 12.5px; color: var(--muted); } .cp-c b { font-size: 17px; line-height: 1.3; font-variant-numeric: tabular-nums; } .cp-c .add { color: var(--accent); } .cp-c .neg { color: var(--danger); }
-  .print-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; font-size: 13.5px; } .print-line b { font-variant-numeric: tabular-nums; }
+  .print-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; font-size: 13.5px; } .print-line b { font-variant-numeric: tabular-nums; } .print-line small { display: block; font-size: 12.5px; color: var(--muted); }
   .dp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 10px; padding: 8px 12px; border-radius: 10px; font-size: 13.5px; font-weight: 600; }
   .dp.ok { background: color-mix(in srgb, var(--ok) 12%, var(--panel)); color: var(--ok); }
   .dp.due { background: color-mix(in srgb, var(--danger) 10%, var(--panel)); color: var(--danger); }
@@ -2301,7 +2301,8 @@ function loadRecArch() {
 // Kept beside the prices in shops/{id}/money, which only owners can read (solo: on this device). Three kinds of records:
 // exp_<id> = { what, amt, date, by, at, fix }: anything paid for that is not the making of a shirt.
 // cost_<order> = { pp (per piece) or amt (the whole order), by, at }: what the shirts of that order cost, typed by hand.
-// print_<order> = { m, per, by, at }: meters of film and the price per meter, typed once the designs are laid out. m 0 = no print.
+// print_<order> = { m, per, fit, by, at }: length of one film sheet, price per meter, and how many pieces fit on it, typed once the designs are laid out.
+// 2 m x 120 = 240, 5 pieces fit: 48 per piece x the pieces of the order. No fit (v71) = m is the film of the whole order. m 0 = no print.
 const EXP_KEY = 'opsChecklist.exp', EXP_KINDS = ['Packaging', 'Delivery', 'Electricity', 'Water', 'Internet', 'Salary', 'Rent'];
 const expAll = () => { if (!canMoney()) return {}; if (window.SYNC?.shop) return window.SYNC.exp || {}; try { return JSON.parse(localStorage.getItem(EXP_KEY) || '{}'); } catch (e) { return {}; } };
 const expList = () => Object.entries(expAll()).filter(([k]) => k.startsWith('exp_')).map(([k, d]) => ({ ...d, id: k.slice(4), amt: num(d.amt) })).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.at).localeCompare(String(a.at)));
@@ -2356,20 +2357,21 @@ function printSpot(items) {
   return '';
 }
 function printCost(o) { // miss 1 = it has a design or print task and nobody typed the cost yet
-  const d = expAll()['print_' + o.id]; if (d) return { d, sum: r2(num(d.m) * num(d.per)), miss: 0 };
+  const d = expAll()['print_' + o.id], pcs = orderPcs(o);
+  if (d) { const all = r2(num(d.m) * num(d.per)), fit = num(d.fit), pp = fit ? r2(all / fit) : pcs ? all / pcs : 0; return { d, all, fit, pp, pcs, sum: fit ? r2(pp * pcs) : all, m: fit ? num(d.m) * pcs / fit : num(d.m), miss: 0 }; }
   return { sum: 0, miss: printSpot(o.items || []) ? 1 : 0 };
 }
-const printTxt = c => c.d ? num(c.d.m) ? `${num(c.d.m)} m × ${peso(num(c.d.per))}` : 'No print' : '';
+const printTxt = c => !c.d ? '' : !num(c.d.m) ? 'No print' : c.fit ? `${c.pcs} pcs × ${peso(c.pp)}` : `${num(c.d.m)} m × ${peso(num(c.d.per))}`;
 function orderCost(o, lots) { const shirt = shirtCost(o, lots), print = printCost(o); return { shirt, print, sum: r2(shirt.sum + print.sum), miss: shirt.miss || print.miss }; }
 function printLine(o) { // on the design task
-  const c = printCost(o), pcs = orderPcs(o); if (!c.d) return `<button type="button" class="pr-set" data-print="${esc(o.id)}">+ Print cost</button>`;
-  return `<span>Print cost${c.sum ? `: ${printTxt(c)} = <b>${peso(c.sum)}</b>${pcs ? `, ${peso(c.sum / pcs)} per piece` : ''}` : ': <b>no print</b>'}</span><button type="button" class="mini" data-print="${esc(o.id)}">Edit</button>`;
+  const c = printCost(o); if (!c.d) return `<button type="button" class="pr-set" data-print="${esc(o.id)}">+ Print cost</button>`;
+  return `<span>Print cost${num(c.d.m) ? `: ${printTxt(c)} = <b>${peso(c.sum)}</b>${c.fit ? `<small>${num(c.d.m)} m sheet for ${peso(c.all)}, ${c.fit} pcs fit</small>` : c.pcs ? `, ${peso(c.pp)} per piece` : ''}` : ': <b>no print</b>'}</span><button type="button" class="mini" data-print="${esc(o.id)}">Edit</button>`;
 }
 function costCells(o) { // in Client & payment, right under the price
   const c = orderCost(o), price = num(o.price), cell = (l, v, how, attr, cls = '') => `<${attr ? `button type="button" ${attr}="${esc(o.id)}"` : 'div'} class="cp-c"><span>${l}</span><b${cls ? ` class="${cls}"` : ''}>${v}</b><small>${esc(how)}</small></${attr ? 'button' : 'div'}>`;
   const left = r2(price - c.sum), s = c.shirt, p = c.print;
   return cell('Shirts cost', s.miss && !s.sum ? 'Add cost' : peso(s.sum), s.miss ? (s.sum ? `${s.miss} pcs have no cost yet` : s.why) : partsTxt(s).join(', ') || 'Typed by hand', 'data-cost', s.miss && !s.sum ? 'add' : '')
-    + cell('Print cost', p.miss ? 'Add cost' : peso(p.sum), p.miss ? 'Meters × price per meter' : printTxt(p) || 'No print', 'data-print', p.miss ? 'add' : '')
+    + cell('Print cost', p.miss ? 'Add cost' : peso(p.sum), p.miss ? 'Sheet price ÷ pieces that fit' : printTxt(p) || 'No print', 'data-print', p.miss ? 'add' : '')
     + cell('Cost per piece', c.miss || !s.pcs ? '–' : peso(c.sum / s.pcs), c.miss ? 'Add the missing cost first' : !s.pcs ? 'Add the sizes first' : `${peso(c.sum)} for ${s.pcs} pcs`)
     + cell('Left from the price', c.miss || !price ? '–' : signed(left), !price ? 'Add the price first' : c.miss ? 'Add the missing cost first' : left < 0 ? 'The price is lower than the cost' : `${Math.round(left / price * 100)}% of the price`, '', left < 0 && price && !c.miss ? 'neg' : '');
 }
@@ -2381,19 +2383,22 @@ async function editPrint(oid) {
   const o = state.orders.find(x => x.id === oid) || recArch.list.find(x => x.id === oid); if (!canMoney() || !o) return;
   const key = 'print_' + oid, cur = expAll()[key], pcs = orderPcs(o); let act = '';
   const last = Object.entries(expAll()).filter(([k, d]) => k.startsWith('print_') && k !== key && num(d.per)).map(([, d]) => d).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
-  const p = prodForm(`Print cost: ${o.client}`, `<div class="pr-two"><label>Meters of film<input id="piM" type="text" inputmode="decimal" autocomplete="off" value="${num(cur?.m) || ''}" placeholder="e.g. 2"></label>
-      <label>Price per meter (₱)<input id="piP" type="text" inputmode="decimal" autocomplete="off" value="${num(cur?.per) || num(last?.per) || ''}" placeholder="0"></label></div>
+  const m0 = cur ? num(cur.m) || 2 : num(last?.fit) ? num(last.m) : 2;
+  const p = prodForm(`Print cost: ${o.client}`, `<div class="pr-two"><label>Sheet length (m)<input id="piM" type="text" inputmode="decimal" autocomplete="off" value="${m0}"></label>
+      <label>Price per meter (₱)<input id="piP" type="text" inputmode="decimal" autocomplete="off" value="${num(cur?.per) || num(last?.per) || ''}" placeholder="e.g. 120"></label></div>
+    <label>How many pieces fit on the sheet?<input id="piF" type="text" inputmode="numeric" autocomplete="off" value="${num(cur?.fit) || ''}" placeholder="e.g. 5"></label>
     <p class="pr-here" id="piSum" hidden></p>
-    <p class="pr-empty" style="margin:0">Count the ink and powder in the price per meter. If orders share one sheet, type only the part of this order. Not laid out yet? Type your best guess and change it later.</p>
+    <p class="pr-empty" style="margin:0">One piece = all the prints of one shirt, front and back. Count the ink and powder in the price per meter. Not laid out yet? Type your best guess and change it later.</p>
     ${!cur || num(cur.m) ? '<button type="button" class="sk-delbtn" id="piNone">This order has no print</button>' : ''}${cur ? '<button type="button" class="sk-delbtn" id="piDel">Remove this print cost</button>' : ''}`, 'Save',
-    () => { if (act) return { act }; const m = r2(num($('#piM').value)), per = r2(num($('#piP').value)); return !m ? 'Enter the meters, e.g. 2' : !per ? 'Enter the price per meter.' : { m, per }; });
-  const draw = () => { const m = r2(num($('#piM').value)), per = r2(num($('#piP').value)), on = m && per; $('#piSum').hidden = !on; if (on) $('#piSum').textContent = `${m} m × ${peso(per)} = ${peso(m * per)}${pcs ? `, ${peso(m * per / pcs)} per piece` : ''}`; };
-  $('#piM').oninput = $('#piP').oninput = draw; draw(); $('#piM').focus();
+    () => { if (act) return { act }; const v = vals(); return !v.m ? 'Enter the length of the sheet, e.g. 2' : !v.per ? 'Enter the price per meter, e.g. 120' : !v.fit ? 'Enter how many pieces fit on the sheet, e.g. 5' : v; });
+  const vals = () => { const fit = Math.floor(num($('#piF').value)); return { m: r2(num($('#piM').value)), per: r2(num($('#piP').value)), fit }; };
+  const draw = () => { const v = vals(), all = r2(v.m * v.per), pp = v.fit ? r2(all / v.fit) : 0; $('#piSum').hidden = !all; $('#piSum').innerHTML = `${v.m} m × ${peso(v.per)} = ${peso(all)}${pp ? `, ÷ ${v.fit} pcs = <b>${peso(pp)} per piece</b>` : ''}${v.fit && pcs ? `<br>${pcs} pcs × ${peso(pp)} = <b>${peso(pp * pcs)} for this order</b>` : ''}`; };
+  $('#piM').oninput = $('#piP').oninput = $('#piF').oninput = draw; draw(); $(num(cur?.per) || num(last?.per) ? '#piF' : '#piP').focus();
   for (const [id, a] of [['#piNone', 'none'], ['#piDel', 'del']]) if ($(id)) $(id).onclick = () => { act = a; $('#cOk').click(); };
   const v = await p; if (!v) return;
   if (v.act === 'del') { saveExp(key, null); return toast('Print cost removed'); }
-  if (cur && !v.act && v.m === num(cur.m) && v.per === num(cur.per)) return;
-  saveExp(key, { m: v.act ? 0 : v.m, per: v.act ? 0 : v.per, by: myName() || '', at: new Date().toISOString() }); toast(v.act ? 'Saved: no print' : 'Print cost saved');
+  if (cur && !v.act && v.m === num(cur.m) && v.per === num(cur.per) && v.fit === num(cur.fit)) return;
+  saveExp(key, { m: v.act ? 0 : v.m, per: v.act ? 0 : v.per, ...(v.act ? {} : { fit: v.fit }), by: myName() || '', at: new Date().toISOString() }); toast(v.act ? 'Saved: no print' : 'Print cost saved');
 }
 async function editExpense(id) { // id '' = a new one
   const cur = id ? expAll()['exp_' + id] : null; if (!canMoney() || (id && !cur)) return;
@@ -2448,7 +2453,7 @@ function recPanel(k, x) {
     ${group('Other expenses', peso(other), box(exps.map(y => line(y.what, [fmtDate(y.date), y.by && `by ${y.by}`, y.fix && `edited by ${y.fix.by || 'an owner'}`], '', `<b>${peso(y.amt)}</b><button type="button" data-exp="${esc(y.id)}">Edit</button>`)), 'None in this month. Tap "+ Add expense" for delivery, electricity, rent or salaries.'))}</div>`);
   const no = k => list.filter(o => costs.get(o)[k].miss).length, noCost = list.filter(o => costs.get(o).miss).length, how = (k, t) => no(k) ? `${countOf(no(k), 'order')} with no cost yet` : t, sureOf = o => num(o.price) && !costs.get(o).miss, leftOf = o => r2(num(o.price) - costs.get(o).sum), tr = (n, how, v) => `<tr><th>${n}<small>${how}</small></th><td>${v}</td></tr>`;
   return show('Profit', `Sales in ${month} minus its expenses.`, `<div class="rec-cols">
-    ${group('How it is worked out', signed(profit), `<div class="dlist rec-calc"><table class="pr-cost"><tbody>${tr('Sales', countOf(list.length, 'released order'), peso(sales))}${tr('Shirts', how('shirt', `${add(list, orderPcs).toLocaleString()} pcs`), signed(-shirts))}${tr('Prints', how('print', `${r2(add(list, o => num(costs.get(o).print.d?.m)))} m of film`), signed(-prints))}${tr('Other expenses', exps.length ? `${exps.length} in this month` : 'None in this month', signed(-other))}${tr('Profit', noCost || list.some(o => !num(o.price)) ? 'Not final yet' : profit < 0 ? 'Expenses are higher than sales' : sales ? `${Math.round(profit / sales * 100)}% of sales` : 'No sales in this month', signed(profit))}</tbody></table></div>`)}
+    ${group('How it is worked out', signed(profit), `<div class="dlist rec-calc"><table class="pr-cost"><tbody>${tr('Sales', countOf(list.length, 'released order'), peso(sales))}${tr('Shirts', how('shirt', `${add(list, orderPcs).toLocaleString()} pcs`), signed(-shirts))}${tr('Prints', how('print', `${r2(add(list, o => costs.get(o).print.m || 0))} m of film`), signed(-prints))}${tr('Other expenses', exps.length ? `${exps.length} in this month` : 'None in this month', signed(-other))}${tr('Profit', noCost || list.some(o => !num(o.price)) ? 'Not final yet' : profit < 0 ? 'Expenses are higher than sales' : sales ? `${Math.round(profit / sales * 100)}% of sales` : 'No sales in this month', signed(profit))}</tbody></table></div>`)}
     ${group('Each order, after its shirts and print', signed(r2(add(list.filter(sureOf), leftOf))), box(list.map(o => { const c = costs.get(o), left = leftOf(o), sure = sureOf(o); return line(o.client, [jo(o), num(o.price) && `${peso(num(o.price))} price`, (c.shirt.sum || !c.shirt.miss) && `${peso(c.shirt.sum)} shirts`, c.print.sum && `${peso(c.print.sum)} print`], red([!num(o.price) && 'No price yet', c.shirt.miss && (c.shirt.sum ? 'Some shirts have no cost yet' : 'No shirt cost yet'), c.print.miss && 'No print cost yet'].filter(Boolean).join('. ')), `<b${left < 0 && sure ? ' class="neg"' : ''}>${sure ? signed(left) : '–'}</b>`, o); }), 'No order was released in this month.'))}</div>`);
 }
 async function recEdit(act, oid, pid) {
@@ -4994,7 +4999,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search) || (localStorage.getItem('opsChecklist.joinCode') && !localStorage.getItem('opsChecklist.solo'))) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); if (!window.JOIN_IOS) history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=71').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=72').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
