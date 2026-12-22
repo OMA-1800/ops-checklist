@@ -13,6 +13,22 @@
 <title>Ops Checklist</title>
 
 <script>
+  // Join QR or link (app.html?join=ABCD2345): remember the code; sync.js joins that team right after sign-in.
+  (function () {
+    try {
+      const m = /[?&]join=([A-Za-z0-9-]{8,9})(?=&|$)/.exec(location.search), code = m ? m[1].toUpperCase().replace(/-/g, '') : '';
+      if (code.length !== 8) return;
+      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+      const home = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+      // An iPhone home-screen app opens this same address every time: a code already used there is not asked again.
+      if (home && localStorage.getItem('opsChecklist.joinDone') === code) return;
+      localStorage.setItem('opsChecklist.joinCode', code);
+      localStorage.setItem('opsChecklist.intro', '1'); // they came to join: no landing page
+      localStorage.removeItem('opsChecklist.wantBoss');
+      // Safari and the home-screen app don't share data on iPhone. This manifest has no start address, so "Add to Home Screen" keeps the code.
+      if (ios && !home) { window.JOIN_IOS = true; document.querySelector('link[rel="manifest"]').href = 'manifest-join.webmanifest'; }
+    } catch (e) {}
+  })();
   // First time on this device (QR scan, home-screen icon, shared link)? Show the landing page once so they know what the app is for.
   (function () {
     try {
@@ -1971,18 +1987,40 @@ function tidyStock(sd) {
 const stockAll = () => { let all = {}; if (window.SYNC?.shop) all = window.SYNC.stock || {}; else try { all = JSON.parse(localStorage.getItem(STOCK_KEY) || '{}'); } catch (e) { /* unreadable: start empty */ }
   return Object.fromEntries(Object.entries(all).map(([id, sd]) => [id, tidyStock(sd)])); };
 const stockList = () => Object.entries(stockAll()).sort((a, b) => (a[1].name || '').localeCompare(b[1].name || ''));
-function saveStock(id, data) {
-  if (window.SYNC?.shop) return window.syncSaveStock(id, data);
-  const all = stockAll(); if (data) all[id] = data; else delete all[id];
-  localStorage.setItem(STOCK_KEY, JSON.stringify(all)); render(); return Promise.resolve();
+// Every change starts from the newest saved count, so two people changing the stock never undo each other.
+// fn(id, item or null) gives the new item, null to delete it, or undefined for no change. All ids are saved together or not at all.
+async function changeStock(ids, fn) {
+  const go = (id, sd) => fn(id, sd ? tidyStock(sd) : null);
+  if (window.SYNC?.shop) return window.syncChangeStock(ids, go);
+  const all = stockAll(), out = {};
+  ids.forEach(id => { const n = go(id, all[id]); if (n === undefined) return; out[id] = n; if (n) all[id] = n; else delete all[id]; });
+  localStorage.setItem(STOCK_KEY, JSON.stringify(all)); render(); return out;
+}
+// One order's pieces that come from stock: [{id, c, z, n}]
+const stockPieces = o => { const all = stockAll(), out = []; (o.items || []).forEach(it => (it.variants || []).forEach(v => { if (!all[v.stock]) return;
+  (v.sizes || []).forEach(q => { const n = parseInt(q.n, 10) || 0; if (n) out.push({ id: v.stock, c: v.sc, z: q.label, n, since: all[v.stock].countedAt || '' }); }); })); return out; };
+const usedPieces = o => o.released && !o.stockOff ? stockPieces(o).filter(p => o.released.at > p.since) : []; // released, but not yet taken off the saved count
+const offPieces = o => o.released ? stockPieces(o).filter(p => o.stockOff || o.released.at <= p.since) : []; // already off the saved count
+const movePieces = (list, dir) => changeStock([...new Set(list.map(p => p.id))], (id, sd) => { if (!sd) return;
+  const rows = clone(sd.rows); list.filter(p => p.id === id).forEach(p => { const r = (rows[stkName(sd.colors, p.c)] ||= {}), z = stkName(sd.sizes, p.z); r[z] = (parseInt(r[z], 10) || 0) + dir * p.n; });
+  return { ...sd, rows }; });
+// Before a released order leaves the lists: take its shirts off the saved count. False = it has to stay for now.
+let stockBusy = false;
+async function settleStock(o) {
+  const list = usedPieces(o); if (!list.length) return true;
+  if (!canMoney()) { toast('Ask an owner to put this one away. Its shirts are not yet off the stock count.'); return false; }
+  if (stockBusy) return false;
+  stockBusy = true;
+  try { await movePieces(list, -1); const now = state.orders.find(x => x.id === o.id); if (now) now.stockOff = true; return true; }
+  catch (e) { return false; } finally { stockBusy = false; } // the reason was already shown
 }
 const stockLog = (sd, t) => [...(sd.log || []), { at: new Date().toISOString(), by: myName() || '', t }].slice(-20);
 // what the orders take from one item: {color: {size: {used, held, orders: Set}}}
 function stockUse(id, sd) {
   const out = {}, since = sd.countedAt || '';
   state.orders.forEach(o => {
-    if (o.deletedAt) return;
-    const rel = o.released?.at; if (rel && rel <= since) return; // used before the last count: already off the shelf
+    const rel = o.released?.at; if (o.deletedAt && !rel) return; // in Trash before the client got it: the shirts are free again
+    if (rel && (o.stockOff || rel <= since)) return; // used before the last count: already off the shelf
     o.items.forEach(it => (it.variants || []).forEach(v => {
       if (v.stock !== id) return;
       v.sizes.forEach(q => { const n = parseInt(q.n, 10) || 0; if (!n) return;
@@ -2006,14 +2044,15 @@ function stockAlerts() { // cells that are low, out or promised past what's on t
 function foldStock() {
   if (!canMoney()) return;
   const cut = new Date(Date.now() - 7 * DAY).toISOString();
-  stockList().forEach(([id, sd]) => {
-    const since = sd.countedAt || ''; if (since >= cut) return;
-    const rows = clone(sd.rows || {}); let n = 0;
-    state.orders.forEach(o => { const rel = o.released?.at; if (o.deletedAt || !rel || rel <= since || rel > cut) return;
+  const old = stockList().filter(([id, sd]) => (sd.countedAt || '') < cut && state.orders.some(o => o.released?.at <= cut && usedPieces(o).some(p => p.id === id))).map(([id]) => id);
+  if (old.length) changeStock(old, (id, sd) => {
+    const since = sd?.countedAt || ''; if (!sd || since >= cut) return; // another owner's device already did it
+    const rows = clone(sd.rows);
+    state.orders.forEach(o => { const rel = o.released?.at; if (!rel || o.stockOff || rel <= since || rel > cut) return;
       o.items.forEach(it => (it.variants || []).forEach(v => { if (v.stock !== id) return;
-        v.sizes.forEach(q => { const k = parseInt(q.n, 10) || 0; if (!k) return; const r = (rows[stkName(sd.colors, v.sc)] ||= {}), z = stkName(sd.sizes, q.label); r[z] = (parseInt(r[z], 10) || 0) - k; n += k; }); })); });
-    if (n) saveStock(id, { ...sd, rows, countedAt: cut });
-  });
+        v.sizes.forEach(q => { const k = parseInt(q.n, 10) || 0; if (!k) return; const r = (rows[stkName(sd.colors, v.sc)] ||= {}), z = stkName(sd.sizes, q.label); r[z] = (parseInt(r[z], 10) || 0) - k; }); })); });
+    return { ...sd, rows, countedAt: cut };
+  }).catch(() => {});
 }
 function renderStock() {
   const items = stockList(), boss = canMoney();
@@ -2084,36 +2123,45 @@ async function editStockItem(id) {
   if (!go) return;
   if (sd && del) {
     if (!await askConfirm(`Delete ${sd.name}?`, '<p style="margin:0">The stock counts for this item are removed. Orders keep their sizes.</p>', 'Delete')) return;
-    await saveStock(id, null); return toast(`Deleted: ${sd.name}`);
+    await changeStock([id], () => null); return toast(`Deleted: ${sd.name}`);
   }
   if (!name || !colors.length || !sizes.length) return toast('Enter the name, at least one color and one size.');
   const order = z => { const i = STK_SIZES.findIndex(x => same(x, z)); return i < 0 ? 99 : i; };
   const sorted = sizes.map((z, i) => [z, i]).sort((x, y) => order(x[0]) - order(y[0]) || x[1] - y[1]).map(x => x[0]);
-  const data = { ...(sd || { rows: {}, countedAt: new Date().toISOString() }), name: name.slice(0, 60), colors: colors.slice(0, 30), sizes: sorted.slice(0, 15), low };
-  data.log = stockLog(data, sd ? 'Edited the item' : 'Added the item');
-  await saveStock(id || 'k_' + uid(), data); toast(sd ? 'Saved' : `Added: ${data.name}. Now tap Recount or + Add stock.`);
+  const has = (l, x) => (l || []).some(y => same(x, y)), extra = (now, mine, before) => [...mine, ...now.filter(x => !has(mine, x) && !has(before, x))]; // keep what a teammate added meanwhile
+  await changeStock([id || 'k_' + uid()], (k, cur) => {
+    if (sd && !cur) return;
+    const was = cur || { rows: {}, countedAt: new Date().toISOString(), colors: [], sizes: [] };
+    return { ...was, name: name.slice(0, 60), colors: extra(was.colors, colors, sd?.colors).slice(0, 30), sizes: extra(was.sizes, sorted, sd?.sizes).slice(0, 15), low, log: stockLog(was, sd ? 'Edited the item' : 'Added the item') };
+  });
+  toast(sd ? 'Saved' : `Added: ${name.slice(0, 60)}. Now tap Recount or + Add stock.`);
 }
 const stockGrid = (sd, colors, val) => `<div class="stk-scroll"><table class="stk-t in"><thead><tr><th></th>${sd.sizes.map(z => `<th>${esc(z)}</th>`).join('')}</tr></thead>
   <tbody>${colors.map(c => `<tr><th>${esc(c)}</th>${sd.sizes.map(z => `<td><input type="number" min="0" inputmode="numeric" data-skc="${esc(c)}" data-skz="${esc(z)}" value="${val(c, z)}" placeholder="0" aria-label="${esc(c)} ${esc(z)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-const gridVals = () => [...$('#cBody').querySelectorAll('[data-skc]')].map(i => ({ c: i.dataset.skc, z: i.dataset.skz, n: i.value.trim() === '' ? null : Math.max(0, parseInt(i.value, 10) || 0) }));
+const gridVals = () => [...$('#cBody').querySelectorAll('[data-skc]')].map(i => ({ c: i.dataset.skc, z: i.dataset.skz, kept: i.value === i.defaultValue, n: i.value.trim() === '' ? null : Math.max(0, parseInt(i.value, 10) || 0) }));
 async function addStock(id) {
   const sd = stockAll()[id]; if (!sd) return;
   const ok = await askConfirm(`Add stock: ${sd.name}`, `<p style="margin:0 0 10px">Type how many you bought or received.</p>${stockGrid(sd, sd.colors, () => '')}`, 'Add to stock');
   if (!ok) return;
   const got = gridVals().filter(x => x.n > 0); if (!got.length) return toast('Nothing added.');
-  const rows = clone(sd.rows || {}); got.forEach(x => { (rows[x.c] ||= {}); rows[x.c][x.z] = (parseInt(rows[x.c][x.z], 10) || 0) + x.n; });
-  const n = got.reduce((a, x) => a + x.n, 0), data = { ...sd, rows };
-  data.log = stockLog(data, `Added ${n} pcs: ${got.map(x => `${x.c} ${x.z} ${x.n}`).join(', ')}`.slice(0, 200));
-  await saveStock(id, data); toast(`Added ${n} pcs to ${sd.name}`);
+  const n = got.reduce((a, x) => a + x.n, 0);
+  const res = await changeStock([id], (k, cur) => { if (!cur) return;
+    const rows = clone(cur.rows); got.forEach(x => { const r = (rows[stkName(cur.colors, x.c)] ||= {}), z = stkName(cur.sizes, x.z); r[z] = (parseInt(r[z], 10) || 0) + x.n; });
+    return { ...cur, rows, log: stockLog(cur, `Added ${n} pcs: ${got.map(x => `${x.c} ${x.z} ${x.n}`).join(', ')}`.slice(0, 200)) }; });
+  toast(!res[id] ? 'That stock item was deleted.' : `Added ${n} pcs to ${sd.name}`);
 }
 async function recountStock(id) {
   const sd = stockAll()[id]; if (!sd) return; const use = stockUse(id, sd);
   const ok = await askConfirm(`Recount: ${sd.name}`, `<p style="margin:0 0 10px">Count what is on the shelf now, including pieces for open orders that aren't printed yet. Leave a box empty for a size you don't carry.</p>${stockGrid(sd, sd.colors, (c, z) => { const x = stockCell(sd, use, c, z); return x.carried ? x.shelf : ''; })}`, 'Save count');
   if (!ok) return;
-  const vals = gridVals().filter(x => x.n !== null), rows = {}; vals.forEach(x => { (rows[x.c] ||= {}); rows[x.c][x.z] = x.n; });
-  const data = { ...sd, rows, countedAt: new Date().toISOString() };
-  data.log = stockLog(data, `Recounted: ${vals.reduce((a, x) => a + x.n, 0)} pcs on the shelf`);
-  await saveStock(id, data); toast(`Count saved for ${sd.name}`);
+  const vals = gridVals();
+  const res = await changeStock([id], (k, cur) => { if (!cur) return;
+    const u = stockUse(id, cur), rows = {}; let sum = 0;
+    vals.forEach(x => { const c = stkName(cur.colors, x.c), z = stkName(cur.sizes, x.z); let n = x.n;
+      if (x.kept) { const now = stockCell(cur, u, c, z); n = now.carried ? Math.max(0, now.shelf) : null; } // a box you didn't change follows the newest count
+      if (n !== null) { (rows[c] ||= {})[z] = n; sum += n; } });
+    return { ...cur, rows, countedAt: new Date().toISOString(), log: stockLog(cur, `Recounted: ${sum} pcs on the shelf`) }; });
+  toast(res[id] ? `Count saved for ${sd.name}` : 'That stock item was deleted.');
 }
 // In an order: pick which stock a variation takes from, and see how many are left per size
 const stockOptions = v => { const items = stockList(); if (!items.length) return '';
@@ -3024,7 +3072,7 @@ function clientCard(o) {
   </details>`;
 }
 function statusBar(o, s) {
-  if (o.released) return `<div class="relbar gone"><div><b>${esc(o.released.how)}</b><span>${fmtDate(o.released.at.slice(0, 10))}${o.released.by ? ` by ${esc(o.released.by)}` : ''}${o.track ? `, ${esc(o.track)}` : ''}</span></div>
+  if (o.released) return `<div class="relbar gone"><div><b>${esc(o.released.how)}</b><span>${fmtDate(localDay(o.released.at))}${o.released.by ? ` by ${esc(o.released.by)}` : ''}${o.track ? `, ${esc(o.track)}` : ''}</span></div>
     <button data-oact="unrelease" title="Move the order back to In progress">Undo</button></div>`;
   if (s.complete) return `<div class="relbar ready"><div><b>Every task is done</b><span>${canMoney() && owes(o) ? `Collect ${peso(balanceOf(o))}, then mark` : 'Mark'} how the client got the order. It moves to Completed.</span></div>
     <div class="row">${RELEASE.map(h => `<button class="primary" data-oact="release" data-how="${h}">${h}</button>`).join('')}</div></div>`;
@@ -3036,7 +3084,7 @@ $('#main').addEventListener('click', e => { const sm = e.target.closest('details
 function duplicateOrder(o) {
   const c = clone(o);
   Object.assign(c, { id: uid(), client: `${o.client} (copy)`, created: new Date().toISOString(), due: '' });
-  ['deletedAt', 'deletedBy', 'archivedAt', 'price', 'payments', 'no', 'prio', 'status', 'statusAt', 'released', 'addr', 'track', 'comments'].forEach(k => delete c[k]);
+  ['deletedAt', 'deletedBy', 'archivedAt', 'price', 'payments', 'no', 'prio', 'status', 'statusAt', 'released', 'stockOff', 'addr', 'track', 'comments'].forEach(k => delete c[k]);
   c.items = c.items.map(it => {
     const n = { ...it, id: uid(), done: false, doneAt: null };
     ['doneBy', 'okBy', 'ask', 'files', 'due', 'assignee'].forEach(k => delete n[k]);
@@ -3059,11 +3107,17 @@ $('#main').addEventListener('click', e => {
   if (b.dataset.oact === 'payadd') return addPayment();
   if (b.dataset.oact === 'dpfill') { const o = order(); $('#payAmt').value = Math.round((downOf(o) - paidOf(o)) * 100) / 100; $('#payNote').value = 'Down payment, '; $('#payNote').focus(); return toast('Check the amount, add how it was paid, then press Add payment'); }
   if (b.dataset.oact === 'release') {
-    const o = order(); o.released = { how: b.dataset.how, at: new Date().toISOString(), ...(myName() ? { by: myName() } : {}) }; delete o.status; delete o.prio;
+    const o = order(); o.released = { how: b.dataset.how, at: new Date().toISOString(), ...(myName() ? { by: myName() } : {}) }; delete o.status; delete o.prio; delete o.stockOff;
     activeByPrio().forEach((x, i) => { if (x.prio) x.prio = i + 1; });
     save(); render(); return toast(`${o.client}: ${b.dataset.how.toLowerCase()}. Moved to Completed.`);
   }
-  if (b.dataset.oact === 'unrelease') { delete order().released; save(); render(); return toast('Back in progress'); }
+  if (b.dataset.oact === 'unrelease') {
+    const o = order(), back = offPieces(o), undo = () => { const x = state.orders.find(y => y.id === o.id); if (!x) return; delete x.released; delete x.stockOff; save(); render(); toast('Back in progress'); };
+    if (!back.length) return undo();
+    if (!canMoney()) return toast('Ask an owner to undo this. Its shirts are already off the stock count.');
+    if (stockBusy) return; stockBusy = true; // the shirts go back on the count, then the open order holds them again
+    return movePieces(back, 1).then(undo, () => {}).finally(() => { stockBusy = false; });
+  }
   if (b.dataset.oact === 'paydel') {
     const o = order(), p = (o.payments || []).find(x => x.id === b.dataset.pid); if (!p) return;
     askConfirm('Remove this payment?', `<p style="margin:0"><b>${peso(num(p.amt))}</b>${p.note ? ` (${esc(p.note)})` : ''} from ${fmtDate(p.date)} will be removed from this order.</p>`, 'Remove payment')
@@ -3361,7 +3415,7 @@ function buildReceipt(o) {
   $('#printSheet').innerHTML = `
     <div class="ps-head">
       <div><div class="kind">${kind}</div><h1>${esc(biz || o.client)}</h1></div>
-      <div class="right">${o.no ? `${jo(o)}<br>` : ''}Date ${fmtDate(today())}<br>Order created ${fmtDate(o.created.slice(0, 10))}</div>
+      <div class="right">${o.no ? `${jo(o)}<br>` : ''}Date ${fmtDate(today())}<br>Order created ${fmtDate(localDay(o.created))}</div>
     </div>
     <div class="ps-meta">
       <div><small>Client</small><b>${esc(o.client)}</b></div>
@@ -3550,13 +3604,13 @@ function housekeep() {
   const foldDay = new Date(now - 14 * DAY).toISOString().slice(0, 10);
   const folded = window.SYNC?.shop ? foldRespect(foldDay) : false; // first, while old orders and missions are still on the lists. Only in a team (names and ranks are team things), so a phone's own copy never replaces the team's count
   const before = state.orders.length;
-  state.orders = state.orders.filter(o => { const gone = o.deletedAt && o.deletedAt < cutoff; if (gone && isOwnerOrSolo()) dropFiles(o.items); return !gone; });
+  state.orders = state.orders.filter(o => { const gone = o.deletedAt && o.deletedAt < cutoff && !usedPieces(o).length; if (gone && isOwnerOrSolo()) dropFiles(o.items); return !gone; });
   let archived = 0;
-  state.orders.filter(o => !o.deletedAt && isDone(o) && (o.released.at || lastDone(o)) < cutoff).forEach(o => { archiveOrder(o); archived++; });
+  state.orders.filter(o => !o.deletedAt && isDone(o) && (o.released.at || lastDone(o)) < cutoff && !usedPieces(o).length).forEach(o => { archiveOrder(o); archived++; });
   const nTodos = state.todos.length;
   state.todos = state.todos.filter(d => !(d.done && (d.doneAt || '') < foldDay)); // done more than two weeks ago (already counted)
   const made = spawnRepeats();
-  foldStock();
+  foldStock(); // orders kept above because their shirts were not off the count yet go next time
   if (state.orders.length !== before || archived || state.todos.length !== nTodos || folded || made.changed) { save(); render(); }
 }
 function renderTrash() {
@@ -3581,7 +3635,7 @@ $('#trashBody').addEventListener('click', async e => {
   if (p) {
     const o = state.orders.find(x => x.id === p.dataset.purge); if (!o) return;
     const ok = await askConfirm('Delete forever?', `<p style="margin:0">The order for <b>${esc(o.client)}</b> will be removed${window.SYNC?.shop ? ' for everyone on your team' : ''}. This can't be undone.</p>`, 'Delete forever');
-    if (!ok) return;
+    if (!ok || !await settleStock(o)) return;
     state.orders = state.orders.filter(x => x.id !== o.id); dropFiles(o.items); save(); render(); renderTrash(); toast('Deleted for good');
   }
 });
@@ -3592,7 +3646,7 @@ function renderArchive() {
   $('#archBody').innerHTML = list.length ? list.map(o => {
     const pcs = orderPcs(o);
     return `<div class="bin-row"><div><div class="name">${esc(o.client)}</div>
-      <div class="meta">${lastDone(o) ? `Completed ${fmtDate(lastDone(o).slice(0, 10))}` : ''}${pcs ? `, ${pcs} pcs` : ''}</div></div>
+      <div class="meta">${lastDone(o) ? `Completed ${fmtDate(localDay(lastDone(o)))}` : ''}${pcs ? `, ${pcs} pcs` : ''}</div></div>
       <div class="acts"><button data-unarchive="${o.id}">Restore</button></div></div>`;
   }).join('') : `<p class="bin-empty">${archCache.length ? 'No archived orders match your search.' : 'Nothing archived yet.'}</p>`;
 }
@@ -3787,7 +3841,7 @@ $('#main').addEventListener('click', e => {
     return;
   }
   if (id === 'btnDelOrder') return deleteOrder(o);
-  if (id === 'btnArchiveOrder') { archiveOrder(o); save(); render(); return toast('Moved to Archive. Open it from Archive in the sidebar.'); }
+  if (id === 'btnArchiveOrder') return settleStock(o).then(ok => { const x = ok && state.orders.find(y => y.id === o.id); if (!x) return; archiveOrder(x); save(); render(); toast('Moved to Archive. Open it from Archive in the sidebar.'); });
   if (id === 'btnPrint') return printOrder();
   if (id === 'btnReceipt') return printReceipt(o);
   if (id === 'btnDup') return duplicateOrder(o);
@@ -4054,7 +4108,7 @@ $('#btnExportCsv').addEventListener('click', async () => {
     o.items.forEach((it, i) => {
       if (it.level === 0) parent = it.title;
       if (isGroup(o.items, i)) return;
-      rows.push([jo(o), o.client, o.desc, o.due, it.level ? parent : it.title, it.level ? it.title : '', qtyText(it), it.assignee || '', it.done ? (o.archivedAt ? 'Done (archived)' : 'Done') : 'Pending', it.doneAt ? fmt(it.doneAt) : '', it.doneBy || '', it.due, it.note, o.phone || '', o.price || '', o.payments?.length ? paidOf(o) : '', num(o.price) ? balanceOf(o) : '', [...new Set((it.files || []).map(f => f.link).filter(Boolean))].join(' '), o.released ? `${o.released.how} ${fmtDate(o.released.at.slice(0, 10))}` : STATUS[o.status] || '']);
+      rows.push([jo(o), o.client, o.desc, o.due, it.level ? parent : it.title, it.level ? it.title : '', qtyText(it), it.assignee || '', it.done ? (o.archivedAt ? 'Done (archived)' : 'Done') : 'Pending', it.doneAt ? fmt(it.doneAt) : '', it.doneBy || '', it.due, it.note, o.phone || '', o.price || '', o.payments?.length ? paidOf(o) : '', num(o.price) ? balanceOf(o) : '', [...new Set((it.files || []).map(f => f.link).filter(Boolean))].join(' '), o.released ? `${o.released.how} ${fmtDate(localDay(o.released.at))}` : STATUS[o.status] || '']);
     });
   });
   const cut = canMoney() ? [] : ['Price', 'Paid', 'Balance'].map(h => rows[0].indexOf(h));
@@ -4119,9 +4173,9 @@ $('#btnAccount').addEventListener('click', () => {
   toast(HOSTED ? 'Sync is still loading. Try again in a moment.' : 'Sign-in works in the online version: oma-1800.github.io/ops-checklist/app.html');
 });
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
-if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
+if (/[?&](join|boss)\b/.test(location.search) || (localStorage.getItem('opsChecklist.joinCode') && !localStorage.getItem('opsChecklist.solo'))) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); if (!window.JOIN_IOS) history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=61').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=62').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];

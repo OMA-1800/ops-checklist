@@ -32,6 +32,7 @@ const SY = window.SYNC = { authMode: localStorage.getItem('opsChecklist.hadAccou
 
 let fb = null;            // { A: auth module, F: firestore module, auth, db }
 let base = new Map();     // record id -> hash, as last agreed with the server
+let last = new Map();     // the same records in full (this session only), to see which fields changed here
 let unsubItems = null, unsubShop = null, unsubMoney = null, unsubPay = null, unsubReplies = null;
 let repliesTidied = false; // old replies removed once per connect (owners)
 let srv = { items: null, money: null, pay: null }; // latest server records per collection
@@ -94,8 +95,10 @@ function localItems() {
   todos.forEach(d => put('d_' + d.id, 'todo', d)); // daily tasks, not part of an order
   return m;
 }
+const whole = x => !['order', 'task', 'todo'].includes(x.k) || !!x.d?.id; // a teammate deleted it while someone edited a field: only that field is left, so it stays deleted
+const changedFields = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => stable(a[k]) !== stable(b[k]));
 function applyItems(items) {
-  const all = [...items.values()], tasks = new Map(), money = new Map(), pays = new Map(), cmts = new Map();
+  const all = [...items.values()].filter(whole), tasks = new Map(), money = new Map(), pays = new Map(), cmts = new Map();
   all.forEach(x => {
     if (x.k === 'cmt') { if (!cmts.has(x.d.order)) cmts.set(x.d.order, []); cmts.get(x.d.order).push(x.d); }
     if (x.k === 'money') money.set(x.d.order, x.d);
@@ -154,6 +157,18 @@ function reconcile(server) {
       }
     }
     const changedHere = lh !== (base.get(id) ?? null);
+    const was = last.get(id), fields = changedHere && l && was && was.k === l.k && l.d.id ? changedFields(was.d, l.d) : null;
+    if (fields && !server) { // send only what changed here, so a teammate's change to the same task stays
+      result.set(id, l); if (fields.length) writes.push([id, l, fields]);
+      continue;
+    }
+    if (fields && server.get(id)) {
+      const s = server.get(id), m = { k: l.k, d: { ...s.d } };
+      fields.forEach(f => { if (f in l.d) m.d[f] = l.d[f]; else delete m.d[f]; });
+      result.set(id, m); if (stable(m) !== ls) differsFromLocal = true;
+      const send = fields.filter(f => stable(m.d[f]) !== stable(s.d[f])); if (send.length) writes.push([id, m, send]);
+      continue;
+    }
     if (changedHere || !server) {
       if (l) result.set(id, l);
       const s = server ? server.get(id) : undefined;
@@ -174,8 +189,10 @@ function reconcile(server) {
       const col = F.collection(db, 'shops', SY.shop, c);
       let batch = F.writeBatch(db), n = 0;
       const flush = () => { commits.push(batch.commit()); batch = F.writeBatch(db); n = 0; };
-      for (const [id, v] of list) {
-        if (v) batch.set(F.doc(col, id), { k: v.k, d: v.d, t: F.serverTimestamp(), by: SY.user.uid });
+      for (const [id, v, fields] of list) {
+        if (v && fields) batch.set(F.doc(col, id), { k: v.k, d: Object.fromEntries(fields.map(f => [f, f in v.d ? v.d[f] : F.deleteField()])), t: F.serverTimestamp(), by: SY.user.uid },
+          { mergeFields: ['k', 't', 'by', ...fields.map(f => new F.FieldPath('d', f))] });
+        else if (v) batch.set(F.doc(col, id), { k: v.k, d: v.d, t: F.serverTimestamp(), by: SY.user.uid });
         else batch.delete(F.doc(col, id));
         if (++n >= 400) flush();
       }
@@ -184,6 +201,7 @@ function reconcile(server) {
     lastCommit = Promise.all(commits).catch(err => { console.error(err); setStatus('error', errMsg(err)); });
   }
   base = new Map([...[...result].map(([id, v]) => [id, hash(stable(v))]), ...keep]);
+  last = result;
   saveBase();
   if (differsFromLocal) applyItems(result);
 }
@@ -207,9 +225,9 @@ const defaultName = u => (u?.email || '').split('@')[0];
 function updateMyName() { SY.myName = (SY.names[SY.user?.uid] || '').trim() || defaultName(SY.user); }
 
 // ---------- connect ----------
-let tidied = false, serverSeen = false, merged = false;
+let tidied = false, serverSeen = false, merged = false, stockSeen = false; // stockSeen: old orders are put away only once the stock counts are here
 function tidy() {
-  if (tidied || !serverSeen || !merged || SY.boss === null) return;
+  if (tidied || !serverSeen || !merged || !stockSeen || SY.boss === null) return;
   tidied = true;
   O.takeLocalArchive().forEach(o => window.syncArchive.put(o)); // archived before signing in: move it to the team
   O.housekeep();
@@ -308,10 +326,10 @@ function connect(shop) {
   SY.shop = shop; SY.code = null; SY.names = {}; SY.owner = null; SY.admins = []; SY.boss = null; SY.title = ''; SY.ann = null;
   srv = { items: null, money: null, pay: null };
   localStorage.setItem(SYNC_KEY, JSON.stringify({ shop, uid: SY.user.uid }));
-  base = loadBase(shop);
+  base = loadBase(shop); last = new Map();
   let first = base.size === 0; // first time on this device: merge this device's orders with the team's
   const g = ++gen, live = () => g === gen;
-  tidied = serverSeen = merged = false; // archive upload + housekeeping run once per connect, after real data arrives and the role is known
+  tidied = serverSeen = merged = stockSeen = false; SY.stock = {}; // archive upload + housekeeping run once per connect, after real data arrives and the role is known
   setStatus('connecting');
   unsubShop = F.onSnapshot(F.doc(db, 'shops', shop), snap => {
     if (!live() || !snap.exists()) return;
@@ -323,7 +341,7 @@ function connect(shop) {
     const boss = s.owner === SY.user.uid || SY.admins.includes(SY.user.uid);
     if (boss !== SY.boss) setRole(boss, shop, live);
     if (!s.code && !snap.metadata.fromCache) makeCode(shop).catch(console.error); // teams made before invite codes
-    askNameOnce(s.names || {}); // cached names are fine: the server copy often sends no second event
+    askNameOnce(s.names || {}).then(autoJoin); // cached names are fine: the server copy often sends no second event
     if (!snap.metadata.fromCache && pushChecked !== g) { pushChecked = g; refreshPush().catch(console.warn); } // once per team: keep this phone's push address current
     O.refresh(); // team names feed the "For" suggestions and My tasks
     renderCard();
@@ -363,22 +381,23 @@ function dropDuplicateTemplates(server) {
 }
 
 // First sign-in on a device: ask for a real name instead of showing the start of the email.
-let nameAsked = false;
+let nameAsked = false, naming = false;
 async function askNameOnce(names) {
   const u = SY.user, key = 'opsChecklist.nameAsked.' + u.uid;
   if (nameAsked || localStorage.getItem(key)) return;
   const cur = (names[u.uid] || '').trim();
   if (cur && cur !== defaultName(u)) { localStorage.setItem(key, '1'); return; }
-  nameAsked = true;
+  nameAsked = naming = true;
   await new Promise(r => setTimeout(r, 400)); // let the sign-in screen settle first
   const name = await O.askText("What's your name?", 'Your teammates see it on tasks you tick and tasks assigned to you. You can change it later in Account & sync.', '', 'Save name');
   localStorage.setItem(key, '1');
-  if (!name || !SY.shop) return;
+  if (!name || !SY.shop) { naming = false; return; }
   try {
     await fb.F.updateDoc(fb.F.doc(fb.db, 'shops', SY.shop), { ['names.' + u.uid]: name.slice(0, 40) });
     SY.names[u.uid] = name.slice(0, 40); updateMyName(); renderCard();
     O.toast('Thanks, ' + name.slice(0, 40) + '!');
   } catch (e) { console.error(e); O.toast('Could not save your name. Try again in Account & sync.'); }
+  finally { naming = false; }
 }
 
 // ---------- invite codes ----------
@@ -540,13 +559,13 @@ window.syncSaveCrew = (id, data) => {
 SY.chat = []; SY.dm = [];
 const KEEP_CHAT = 30 * 864e5;
 function watchInbox(shop, live) {
-  const { F, db } = fb, me = SY.user.uid, tidy = {};
+  const { F, db } = fb, me = SY.user.uid, cleaned = {};
   const take = (kind, coll) => snap => {
     if (!live()) return;
     const a = []; snap.forEach(d => a.push({ id: d.id, ...d.data() }));
     SY[kind] = a.sort((x, y) => String(x.at).localeCompare(String(y.at)));
-    if (!snap.metadata?.fromCache && !tidy[kind]) { // once per connect
-      tidy[kind] = true;
+    if (!snap.metadata?.fromCache && !cleaned[kind]) { // once per connect
+      cleaned[kind] = true;
       a.filter(m => m.by === me && !(Date.now() - Date.parse(m.at) < KEEP_CHAT)).forEach(m => F.deleteDoc(F.doc(db, 'shops', shop, coll, m.id)).catch(console.warn));
     }
     O.refresh();
@@ -561,17 +580,26 @@ function watchInbox(shop, live) {
   }, e => { if (live()) console.warn('faces', e.code || e.message); });
   unsubStock = F.onSnapshot(F.collection(db, 'shops', shop, 'stock'), snap => { // stock items: every member reads, owners write
     if (!live()) return;
-    const st = {}; snap.forEach(d => { st[d.id] = d.data(); }); SY.stock = st; O.refresh();
-  }, e => { if (live()) console.warn('stock', e.code || e.message); });
+    const st = {}; snap.forEach(d => { st[d.id] = d.data(); }); SY.stock = st; stockSeen = true; O.refresh(); tidy();
+  }, e => { if (live()) { console.warn('stock', e.code || e.message); stockSeen = true; tidy(); } });
 }
 let unsubFaces = null, unsubStock = null;
 SY.faces = {}; SY.stock = {};
-window.syncSaveStock = (id, data) => { // data: the whole item, or null to delete it (owners only, by the rules)
-  if (!SY.shop || !SY.user) return Promise.reject(new Error('Sign in to a team first.'));
-  const { F, db } = fb, ref = F.doc(db, 'shops', SY.shop, 'stock', id);
-  SY.stock = { ...SY.stock }; if (data) SY.stock[id] = data; else delete SY.stock[id];
-  O.refresh();
-  return (data ? F.setDoc(ref, data) : F.deleteDoc(ref)).catch(e => { O.toast(e.code === 'permission-denied' ? 'Only the owner can change the stock.' : "Couldn't save the stock. Try again."); throw e; });
+// Owners only (by the rules). A transaction: fn gets the newest saved item, so changes made at the same time add up.
+window.syncChangeStock = async (ids, fn) => { // fn(id, item or null) => the new item, null to delete it, undefined for no change
+  if (!SY.shop || !SY.user) throw new Error('Sign in to a team first.');
+  const { F, db } = fb, shop = SY.shop, refs = ids.map(id => F.doc(db, 'shops', shop, 'stock', id));
+  try {
+    if (!navigator.onLine) throw Object.assign(new Error('offline'), { code: 'unavailable' });
+    const out = await F.runTransaction(db, async tx => {
+      const cur = []; for (const r of refs) cur.push(await tx.get(r)); // all reads come before the writes
+      const res = {};
+      ids.forEach((id, i) => { const n = fn(id, cur[i].exists() ? cur[i].data() : null); if (n === undefined) return; res[id] = n; if (n) tx.set(refs[i], plain(n)); else tx.delete(refs[i]); });
+      return res;
+    });
+    if (SY.shop === shop) { SY.stock = { ...SY.stock }; Object.entries(out).forEach(([id, n]) => { if (n) SY.stock[id] = n; else delete SY.stock[id]; }); O.refresh(); }
+    return out;
+  } catch (e) { console.warn('stock', e.code || e.message); O.toast(e.code === 'permission-denied' ? 'Only the owner can change the stock.' : e.code === 'unavailable' ? 'Connect to the internet to change the stock.' : "Couldn't save the stock. Try again."); throw e; }
 };
 window.syncSetFace = img => { // img: a small data:image/jpeg URL, or '' to remove
   if (!SY.shop || !SY.user) return Promise.reject(new Error('Sign in to a team first.'));
@@ -717,6 +745,61 @@ async function run(fn) {
   finally { SY.busy = false; renderCard(); }
 }
 
+// ---------- join link and QR (app.html?join=CODE) ----------
+const JOIN_KEY = 'opsChecklist.joinCode', askedJoin = () => localStorage.getItem(JOIN_KEY) || '';
+function joinCodeUsed() { // joined, said no, or the code is no good: don't ask again
+  const c = askedJoin(); if (!c) return;
+  localStorage.setItem('opsChecklist.joinDone', c); localStorage.removeItem(JOIN_KEY);
+  if (/[?&]join=/.test(location.search)) history.replaceState(null, '', location.pathname);
+}
+let autoJoining = false;
+async function autoJoin() { // after sign-in, the name question and the first sync
+  if (!askedJoin() || autoJoining || naming || !SY.user || !SY.shop) return;
+  autoJoining = true;
+  try {
+    for (let i = 0; i < 80 && (SY.busy || SY.status !== 'synced'); i++) await new Promise(r => setTimeout(r, 250));
+    const c = askedJoin(); if (!c || !SY.user || SY.busy || SY.status !== 'synced') return; // offline: the code stays, for the next time the app opens
+    await run(async () => {
+      const inv = await fb.F.getDoc(fb.F.doc(fb.db, 'shopInvites', c));
+      if (!inv.exists()) { joinCodeUsed(); throw new Error('This invite no longer works. Ask your boss for the new code.'); }
+      const { shop, title = '' } = inv.data(), t = title || 'this team';
+      if (shop === SY.shop) { joinCodeUsed(); O.toast(`You're already in ${t}.`); return; }
+      if (!aloneHere() && !await O.askConfirm(`Join ${t}?`, `<p style="margin:0">Your current team stays as it is. You can switch between teams in Account & sync.</p>`, 'Join team')) return joinCodeUsed();
+      await joinWith(c); joinCodeUsed();
+    });
+  } finally { autoJoining = false; }
+}
+async function joinWith(code) { // true = joined, false = said no
+  const c = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (c.length !== 8) throw new Error('The invite code has 8 letters and numbers, like ABCD-2345.');
+  const { F, db } = fb, u = SY.user;
+  const inv = await F.getDoc(F.doc(db, 'shopInvites', c));
+  if (!inv.exists()) throw new Error('No team with that code. Check it and try again.');
+  const { shop, title = '' } = inv.data(); // newer codes carry the team name, so the welcome needn't wait for the team record
+  if (shop === SY.shop) throw new Error("You're already in this team.");
+  const { orders } = O.get();
+  if (!aloneHere()) { // already in a real team: keep it, and show the new team on its own (nothing is mixed)
+    canLeaveTeam();
+    O.toast(title ? `Joining ${title}…` : 'Joining the team…');
+    await F.updateDoc(F.doc(db, 'shops', shop), { members: F.arrayUnion(u.uid), ['names.' + u.uid]: SY.myName || defaultName(u) });
+    localStorage.removeItem(PUSH_ASKED); // just joined: ask about notifications right away
+    switchTo(shop); loadTeams().catch(console.error);
+    if (title) O.welcome?.(title); else SY.justJoined = true;
+    return true;
+  }
+  if (orders.length) { // only ask when this device has orders that would be added to the team (a new crew member has none)
+    const ok = await O.askConfirm(title ? `Join ${title}?` : 'Join this team?',
+      `<p style="margin:0">You'll see the team's orders and they'll see yours. The ${orders.length} order${orders.length === 1 ? '' : 's'} on this device will be added to the team's.</p>`, 'Join team');
+    if (!ok) return false;
+  }
+  O.toast(title ? `Joining ${title}…` : 'Joining the team…'); // the next step waits for the server: show that something is happening
+  await F.updateDoc(F.doc(db, 'shops', shop), { members: F.arrayUnion(u.uid), ['names.' + u.uid]: SY.myName || defaultName(u) });
+  localStorage.removeItem(PUSH_ASKED); // just joined: ask about notifications right away
+  connect(shop); loadTeams().catch(console.error);
+  if (title) O.welcome?.(title); else SY.justJoined = true; // no name in the code: welcome when the team record arrives
+  return true;
+}
+
 async function act(a, arg) {
   // Read the fields now: the card is redrawn (and emptied) while working.
   const val = id => document.getElementById(id)?.value || '';
@@ -758,35 +841,7 @@ async function act(a, arg) {
     const first = localStorage.getItem('opsChecklist.wantBoss'); localStorage.removeItem('opsChecklist.wantBoss');
     O.toast(first ? 'Team ready. Send your crew the invite code.' : 'Team name saved');
   });
-  if (a === 'join') return run(async () => {
-    const c = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (c.length !== 8) throw new Error('The invite code has 8 letters and numbers, like ABCD-2345.');
-    const { F, db } = fb, u = SY.user;
-    const inv = await F.getDoc(F.doc(db, 'shopInvites', c));
-    if (!inv.exists()) throw new Error('No team with that code. Check it and try again.');
-    const { shop, title = '' } = inv.data(); // newer codes carry the team name, so the welcome needn't wait for the team record
-    if (shop === SY.shop) throw new Error("You're already in this team.");
-    const { orders } = O.get();
-    if (!aloneHere()) { // already in a real team: keep it, and show the new team on its own (nothing is mixed)
-      canLeaveTeam();
-      O.toast(title ? `Joining ${title}…` : 'Joining the team…');
-      await F.updateDoc(F.doc(db, 'shops', shop), { members: F.arrayUnion(u.uid), ['names.' + u.uid]: SY.myName || defaultName(u) });
-      localStorage.removeItem(PUSH_ASKED); // just joined: ask about notifications right away
-      switchTo(shop); loadTeams().catch(console.error);
-      if (title) O.welcome?.(title); else SY.justJoined = true;
-      return;
-    }
-    if (orders.length) { // only ask when this device has orders that would be added to the team (a new crew member has none)
-      const ok = await O.askConfirm(title ? `Join ${title}?` : 'Join this team?',
-        `<p style="margin:0">You'll see the team's orders and they'll see yours. The ${orders.length} order${orders.length === 1 ? '' : 's'} on this device will be added to the team's.</p>`, 'Join team');
-      if (!ok) return;
-    }
-    O.toast(title ? `Joining ${title}…` : 'Joining the team…'); // the next step waits for the server: show that something is happening
-    await F.updateDoc(F.doc(db, 'shops', shop), { members: F.arrayUnion(u.uid), ['names.' + u.uid]: SY.myName || defaultName(u) });
-    localStorage.removeItem(PUSH_ASKED); // just joined: ask about notifications right away
-    connect(shop); loadTeams().catch(console.error);
-    if (title) O.welcome?.(title); else SY.justJoined = true; // no name in the code: welcome when the team record arrives
-  });
+  if (a === 'join') return run(async () => { if (await joinWith(code)) joinCodeUsed(); });
   if (a === 'switch') return run(async () => {
     const t = SY.teams.find(x => x.id === arg);
     if (!t || t.id === SY.shop) return;
@@ -877,7 +932,7 @@ async function act(a, arg) {
     O.toast(`Notifications are off on this ${DEVICE}`);
   });
   if (a === 'share') {
-    const text = `Join our Ops Checklist team.\n1. Open ${APP_URL}\n2. Tap "Account & sync" and sign in with your own email\n3. Under "Join a team", enter this invite code: ${showCode(SY.code)}`;
+    const text = `Join our Ops Checklist team.\n1. Open ${APP_URL}?join=${SY.code}\n2. Make an account with your own email, or sign in\n3. Type your name. You join the team on your own.\nIf it asks for an invite code: ${showCode(SY.code)}`;
     if (navigator.share) navigator.share({ text }).catch(() => {});
     else { navigator.clipboard?.writeText(text).then(() => O.toast('Invite copied. Paste it in a message to your teammate.'), () => O.toast('Invite code: ' + showCode(SY.code))); }
     return;
@@ -909,9 +964,12 @@ function card() {
   if (SY.loading) return '<p class="hint">Loading…</p>';
   if (!SY.user) {
     const isNew = SY.authMode === 'new', em = esc(SY.draftEmail || '');
-    return `
+    const jc = askedJoin();
+    return `${jc ? `
+    <div class="join-first" style="margin-top:0"><b>Invite code added: ${esc(showCode(jc))}</b>
+      <p class="hint" style="margin:4px 0 0">${window.JOIN_IOS ? 'iPhone: first tap Share, then <b>Add to Home Screen</b>. Open the app from there and make your account in it.' : 'You join the team right after you sign in. Nothing to type.'}</p></div>` : ''}
     <div class="auth-tabs" role="tablist"><button type="button" role="tab" aria-selected="${isNew}" class="${isNew ? 'on' : ''}" data-sync="mode-new">I'm new</button><button type="button" role="tab" aria-selected="${!isNew}" class="${isNew ? '' : 'on'}" data-sync="mode-in">I have an account</button></div>
-    ${isNew ? `<ol class="auth-steps"><li class="on"><b>1</b>Create your account</li><li><b>2</b>Your name</li><li><b>3</b>${localStorage.getItem('opsChecklist.wantBoss') ? 'Name your team' : 'Invite code'}</li></ol>
+    ${isNew ? `<ol class="auth-steps"><li class="on"><b>1</b>Create your account</li><li><b>2</b>Your name</li><li><b>3</b>${localStorage.getItem('opsChecklist.wantBoss') ? 'Name your team' : jc ? 'You join the team' : 'Invite code'}</li></ol>
     <p class="hint">Use your own email and create a password. It takes 10 seconds.</p>`
     : '<p class="hint">Welcome back. Sign in with the email and password you used before.</p>'}
     <form id="syAuthForm" autocomplete="on">
@@ -934,7 +992,7 @@ function card() {
   // A brand-new account starts in its own empty team: put "join your crew" first, the boss setup second.
   const alone = iOwn && Object.keys(SY.names).length <= 1 && !SY.title;
   const joinForm = `<form class="acc-inline" id="syJoinForm">
-      <input type="text" id="syCode" maxlength="9" autocapitalize="characters" autocomplete="off" placeholder="${alone ? 'ABCD-2345' : 'Invite code, e.g. ABCD-2345'}" aria-label="Invite code">
+      <input type="text" id="syCode" maxlength="9" autocapitalize="characters" autocomplete="off" value="${askedJoin() ? showCode(askedJoin()) : ''}" placeholder="${alone ? 'ABCD-2345' : 'Invite code, e.g. ABCD-2345'}" aria-label="Invite code">
       <button class="${alone ? 'primary' : ''}" ${busy}>Join</button>
     </form>`;
   const wantBoss = alone && localStorage.getItem('opsChecklist.wantBoss');

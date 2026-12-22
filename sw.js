@@ -1,6 +1,6 @@
 // Network-first so the app is always up to date; cache fallback so it opens offline.
-const CACHE = 'ops-checklist-v61';
-const ASSETS = ['./', './index.html', './app.html', './sync.js', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'ops-checklist-v62';
+const ASSETS = ['./', './index.html', './app.html', './sync.js', './manifest.webmanifest', './manifest-join.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 // The Firebase code for sync (versioned URLs, so they never change): cache-first.
 const FIREBASE = 'https://www.gstatic.com/firebasejs/';
 
