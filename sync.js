@@ -248,7 +248,7 @@ function watchMoney(shop, live) {
     if (m.fromCache && !srv[name] && (snap.empty || !had)) return; // wait for the server
     const map = new Map(); snap.forEach(d => { const x = d.data(); map.set(d.id, { k: x.k, d: x.d }); });
     srv[name] = map;
-    if (name === 'money') { SY.cost = {}; map.forEach((x, id) => { if (id.startsWith('m_fab_')) SY.cost[id.slice(6)] = x.d?.price || 0; }); O.refresh(); } // fabric prices
+    if (name === 'money') { SY.cost = {}; SY.exp = {}; map.forEach((x, id) => { if (id.startsWith('m_fab_')) SY.cost[id.slice(6)] = x.d?.price || 0; else if (/^m_(exp|cost)_/.test(id) && x.d) SY.exp[id.slice(2)] = x.d; }); O.refresh(); } // fabric prices, expenses, typed shirt costs
     if (snap.docChanges().length || !m.hasPendingWrites) tryReconcile();
   }, err => console.warn('money sync', err.code));
   unsubMoney = watch('money'); unsubPay = watch('pay');
@@ -256,7 +256,7 @@ function watchMoney(shop, live) {
 function setRole(boss, shop, live) {
   const was = SY.boss;
   SY.boss = boss;
-  unsubMoney?.(); unsubPay?.(); unsubReplies?.(); unsubCrew?.(); unsubMoney = unsubPay = unsubReplies = unsubCrew = null; srv.money = srv.pay = null; SY.cost = {}; SY.replies = []; SY.crew = {}; repliesTidied = false;
+  unsubMoney?.(); unsubPay?.(); unsubReplies?.(); unsubCrew?.(); unsubMoney = unsubPay = unsubReplies = unsubCrew = null; srv.money = srv.pay = null; SY.cost = {}; SY.exp = {}; SY.replies = []; SY.crew = {}; repliesTidied = false;
   if (boss) {
     watchMoney(shop, live);
     unsubCrew = fb.F.onSnapshot(fb.F.collection(fb.db, 'shops', shop, 'crew'), snap => { // crew profiles: owners only (rules)
@@ -367,7 +367,7 @@ function connect(shop) {
     setStatus(m.hasPendingWrites ? 'saving' : m.fromCache ? 'offline' : 'synced');
   }, err => { console.error(err); setStatus('error', err.code === 'permission-denied' ? errMsg(err) : 'Sync stopped. Reopen the app to try again.'); });
 }
-function disconnect() { gen++; [unsubItems, unsubShop, unsubMoney, unsubPay, unsubReplies, unsubChat, unsubDm, unsubCrew, unsubFaces, unsubStock, unsubProd].forEach(u => u?.()); unsubItems = unsubShop = unsubMoney = unsubPay = unsubReplies = unsubChat = unsubDm = unsubCrew = unsubFaces = unsubStock = unsubProd = null; SY.stock = {}; SY.prod = {}; SY.cost = {}; SY.replies = []; SY.chat = []; SY.dm = []; SY.chatOff = false; SY.crew = {}; SY.faces = {}; }
+function disconnect() { gen++; [unsubItems, unsubShop, unsubMoney, unsubPay, unsubReplies, unsubChat, unsubDm, unsubCrew, unsubFaces, unsubStock, unsubProd].forEach(u => u?.()); unsubItems = unsubShop = unsubMoney = unsubPay = unsubReplies = unsubChat = unsubDm = unsubCrew = unsubFaces = unsubStock = unsubProd = null; SY.stock = {}; SY.prod = {}; SY.cost = {}; SY.exp = {}; SY.replies = []; SY.chat = []; SY.dm = []; SY.chatOff = false; SY.crew = {}; SY.faces = {}; }
 
 // The starter T-shirt template exists on every new device with its own id. When a device joins,
 // drop its copies of templates the team already has (same name and tasks), so they don't double up.
@@ -590,7 +590,7 @@ function watchInbox(shop, live) {
   }, e => { if (live()) { console.warn('stock', e.code || e.message); stockSeen = true; tidy(); } });
 }
 let unsubFaces = null, unsubStock = null, unsubProd = null;
-SY.faces = {}; SY.stock = {}; SY.prod = {}; SY.cost = {};
+SY.faces = {}; SY.stock = {}; SY.prod = {}; SY.cost = {}; SY.exp = {};
 // Stock (owners, by the rules) and production (members). A transaction: go gets the newest saved records, so changes made at the same time add up.
 window.syncChangeDocs = async (paths, go) => { // paths: 'stock/<id>' or 'prod/<id>'; go({path: record or null}) => {path: new record, or null to delete it}
   if (!SY.shop || !SY.user) throw new Error('Sign in to a team first.');
@@ -615,6 +615,14 @@ window.syncCost = (id, price) => {
   const { F, db } = fb; SY.cost = { ...SY.cost, [id]: price }; O.refresh();
   return F.setDoc(F.doc(db, 'shops', SY.shop, 'money', 'm_fab_' + id), { k: 'money', d: { order: 'fab_' + id, price }, t: F.serverTimestamp(), by: SY.user.uid })
     .catch(e => { O.toast('Could not save the price. Try again.'); throw e; });
+};
+// Expenses (exp_<id>) and shirt costs typed for an order (cost_<order>): beside the prices too, so only owners can read them. d null = remove.
+window.syncExp = (key, d) => {
+  const { F, db } = fb, shop = SY.shop, was = SY.exp[key], ref = F.doc(db, 'shops', shop, 'money', 'm_' + key);
+  const put = v => { SY.exp = { ...SY.exp }; if (v) SY.exp[key] = v; else delete SY.exp[key]; O.refresh(); };
+  put(d);
+  return (d ? F.setDoc(ref, { k: 'money', d: plain({ ...d, order: key }), t: F.serverTimestamp(), by: SY.user.uid }) : F.deleteDoc(ref))
+    .catch(e => { console.warn('expense', e.code || e.message); if (SY.shop === shop) put(was); O.toast('Could not save. Try again.'); });
 };
 window.syncSetFace = img => { // img: a small data:image/jpeg URL, or '' to remove
   if (!SY.shop || !SY.user) return Promise.reject(new Error('Sign in to a team first.'));
