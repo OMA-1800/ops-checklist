@@ -248,7 +248,7 @@ function watchMoney(shop, live) {
     if (m.fromCache && !srv[name] && (snap.empty || !had)) return; // wait for the server
     const map = new Map(); snap.forEach(d => { const x = d.data(); map.set(d.id, { k: x.k, d: x.d }); });
     srv[name] = map;
-    if (name === 'money') { SY.cost = {}; SY.exp = {}; map.forEach((x, id) => { if (id.startsWith('m_fab_')) SY.cost[id.slice(6)] = x.d?.price || 0; else if (/^m_(exp|cost)_/.test(id) && x.d) SY.exp[id.slice(2)] = x.d; }); O.refresh(); } // fabric prices, expenses, typed shirt costs
+    if (name === 'money') { SY.cost = {}; SY.exp = {}; map.forEach((x, id) => { if (id.startsWith('m_fab_')) SY.cost[id.slice(6)] = x.d?.price || 0; else if (/^m_(exp|cost|print)_/.test(id) && x.d) SY.exp[id.slice(2)] = x.d; }); O.refresh(); } // fabric prices, expenses, typed shirt costs, print costs
     if (snap.docChanges().length || !m.hasPendingWrites) tryReconcile();
   }, err => console.warn('money sync', err.code));
   unsubMoney = watch('money'); unsubPay = watch('pay');
