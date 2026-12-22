@@ -395,6 +395,19 @@
   .sk-sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
   .sk-size { padding: 9px 0; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
   .sk-size.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .sk-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; } .sk-two > label { align-content: start; } .sk-two input { width: 100%; min-width: 0; height: 42px; } .sk-two .sk-step button { width: 38px; height: 42px; min-height: 0; flex: none; }
+  #tabs { grid-template-columns: auto auto auto auto; } #tabs button { padding: 5px 3px; white-space: nowrap; }
+  .side-tools #btnSale { padding: 9px; font-size: 14px; } .side-tools .mk { display: grid; gap: 8px; }
+  #dlgConfirm:has(.qs) { width: min(560px, 94vw); }
+  .qs .qs-line { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); } #qsLines { display: grid; gap: 10px; }
+  .qs .sk-size { padding: 7px 0; line-height: 1.25; } .qs .sk-size:not(.on) { background: var(--panel); } .qs .sk-size small { display: block; font-size: 12px; font-weight: 400; } .qs .sk-size:not(.on) small.no { color: var(--danger); }
+  .qs .sk-sizes { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); } .qs .sk-step { width: 100%; } .qs input[readonly] { opacity: .75; } .qs select { width: 100%; }
+  .qs h4 { margin: 8px 0 0; font-size: 14px; color: var(--text); } .qs .qs-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .qs .qs-seg button { min-height: 40px; padding: 6px 4px; font-size: 14px; }
+  .qs .qs-seg button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 600; } .qs-warn { margin: 0; font-size: 13px; color: var(--danger); }
+  .qs-top { display: flex; justify-content: space-between; align-items: center; } .qs-top button { border: 0; background: none; color: var(--danger); font-size: 13px; padding: 4px 0; }
+  .qs-sum { display: flex; justify-content: space-between; align-items: baseline; padding-top: 10px; border-top: 1px solid var(--line); color: var(--text); } .qs-sum b { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .rt-page .relbar { margin-top: 22px; } @media (min-width: 1440px) { .rt-page .relbar { margin-top: 0; } }
+  .rt-price { font-size: 13px; color: var(--muted); margin: 2px 0 8px; } .rt-price b { color: var(--text); } .rt-items .drow { cursor: default; } .rt-items .drow:hover { background: none; }
   .sk-other { display: flex; gap: 6px; } .sk-other input { flex: 1; min-width: 0; }
   .sk-step { display: flex; gap: 6px; align-items: stretch; width: 170px; } .sk-step input { text-align: center; flex: 1; min-width: 0; } .sk-step button { width: 44px; font-size: 20px; padding: 0; }
   .sk-delbtn { justify-self: start; margin-top: 6px; border: 0; background: none; color: var(--danger); font: inherit; font-size: 14px; padding: 6px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
@@ -1167,7 +1180,7 @@
     .tabbar .badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 17px; height: 17px; padding: 0 5px; border-radius: 10px; background: var(--danger); color: var(--danger-ink); font-style: normal; font-size: 12px; font-weight: 700; line-height: 17px; text-align: center; }
     .tabbar .badge.mute { background: var(--tag); color: var(--tag-ink); }
     .tabbar .badge:empty { display: none; }
-    #views, #btnAddOrder { display: none; }
+    #views, .side-tools .mk { display: none; }
     aside { height: calc(100vh - var(--tabbar-h)); height: calc(100dvh - var(--tabbar-h)); }
     .pane { min-height: calc(100dvh - var(--tabbar-h)); }
     /* the page itself never scrolls (each screen scrolls inside), so Safari's toolbar and the bounce can't move the tab bar */
@@ -1355,7 +1368,7 @@
       <button class="gear" id="btnSettings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </div>
     <div class="side-tools">
-      <button class="primary" id="btnAddOrder">+ New order</button>
+      <div class="mk"><button class="primary" id="btnAddOrder">+ New order</button><button id="btnSale" title="Record a retail sale: pieces sold one by one">+ Quick sale</button></div>
       <div class="views" id="views">
         <button data-view="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg><span>Today</span><span class="vcount" id="cntToday"></span></button>
         <button data-view="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendar</span></button>
@@ -1369,6 +1382,7 @@
         <button data-f="active" class="on">In progress</button>
         <button data-f="done">Completed</button>
         <button data-f="all">All</button>
+        <button data-f="retail">Retail</button>
       </div>
     </div>
     <div class="list-sum" id="listSum" aria-live="polite"></div>
@@ -1694,7 +1708,7 @@ window.ops = {
   teamChanged: () => { selectedId = null; recMonth = ''; recOpen = ''; mineWho = ''; missionFormOpen = false; ibConv = null; Object.keys(ibDraft).forEach(k => delete ibDraft[k]); render(); }, // another team is shown: start from its order list
   welcome: title => { document.getElementById('dlgAccount')?.close(); missionBanner('welcome', title); }, // dialogs sit above everything, so close it first
   roleChanged: () => render(),
-  dpState: o => num(o.price) && downOf(o) ? (needsDown(o) ? 'due' : 'paid') : '',
+  dpState: o => o.retail ? (!num(o.price) ? '' : owes(o) ? 'due' : 'paid') : num(o.price) && downOf(o) ? (needsDown(o) ? 'due' : 'paid') : '',
   setSync: (text, cls) => { if (!text) { $('#syncStatus').hidden = true; return; } setSync(text, cls); },
 };
 
@@ -1758,7 +1772,7 @@ const owes = o => num(o.price) > 0 && balanceOf(o) > 0.004;
 // Signed in to a team, only owners see money. On its own (not signed in), the device shows everything.
 const canMoney = () => !window.SYNC?.shop || window.SYNC.boss === true;
 const DP_DEFAULT = '50%';
-const downOf = o => { const d = String(o.down ?? DP_DEFAULT).trim(); if (!d || d === '0') return 0; return /%$/.test(d) ? Math.round(num(o.price) * num(d)) / 100 : num(d); };
+const downOf = o => { if (o.retail) return 0; const d = String(o.down ?? DP_DEFAULT).trim(); if (!d || d === '0') return 0; return /%$/.test(d) ? Math.round(num(o.price) * num(d)) / 100 : num(d); };
 const needsDown = o => downOf(o) > 0 && paidOf(o) < downOf(o) - 0.004; // down payment not complete yet
 const telOf = s => String(s || '').replace(/[^\d+]/g, '');
 const linkOf = s => { s = String(s || '').trim(); if (!s) return ''; if (!/^https?:\/\//i.test(s)) s = 'https://' + s; try { const u = new URL(s); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } };
@@ -1784,7 +1798,16 @@ const orderPcs = o => o.items.reduce((a, it) => a + qtyTotal(it), 0);
 const hasQty = o => o.items.some(it => it.sizeLabels?.length);
 const isBig = l => /^\s*(\d\s*X+L|XXX*L)/i.test(l || ''); // 2XL, 3XL, XXL and up
 const bigPcs = o => o.items.reduce((a, it) => a + (it.variants || []).reduce((b, v) => b + v.sizes.reduce((c, q, i) => c + (isBig(it.sizeLabels?.[i]) ? (parseInt(q.n, 10) || 0) : 0), 0), 0), 0);
+// ---- Retail: a sale of ready-made pieces, one or a few at a time ("Quick sale") ----
+// Kept as an order with retail: true, so Stocks, payments, Today and Records count it on their own. One line per item: a finished task
+// with one variation of one size, v.p = its price per piece. Staff can see v.p (they sell it); o.price is made from it on an owner's device.
+const retailPrice = (sd, z) => num(sd?.retail) ? num(sd.retail) + (isBig(z) ? num(sd.retBig) : 0) : 0;
+const retailLines = o => o.items.flatMap(it => (it.variants || []).map(v => ({ it, v, n: varTotal(v), z: v.sizes[0]?.label === 'Pcs' ? '' : v.sizes[0]?.label || '' }))); // 'Pcs' = sold without a size
+const retailSum = o => { const l = retailLines(o); return l.some(x => !num(x.v.p)) ? 0 : r2(l.reduce((a, x) => a + x.n * num(x.v.p), 0)); };
+const retailTxt = o => retailLines(o).map(x => [x.v.name || x.it.title, x.v.color, x.z].filter(Boolean).join(' ') + (x.n > 1 ? ` × ${x.n}` : '')).join(', ');
+const retailTo = o => o.released ? o.released.how : o.addr ? 'For delivery' : 'For pickup';
 function autoPrice(o) { // with a price per piece, the order price = pieces x price + pieces 2XL and up x add-on
+  if (o.retail) { const t = retailSum(o); if (!t || num(o.price)) return false; o.price = String(t); return true; }
   if (!num(o.unit)) return false;
   const p = String(Math.round((orderPcs(o) * num(o.unit) + bigPcs(o) * num(o.addon)) * 100) / 100);
   if (p === o.price) return false;
@@ -1799,7 +1822,7 @@ function fixPrices() {
   return any;
 }
 const NO_KEY = 'opsChecklist.lastNo';
-const jo = o => o.no ? `JO-${String(o.no).padStart(4, '0')}` : '';
+const jo = o => o.retail ? 'Retail' : o.no ? `JO-${String(o.no).padStart(4, '0')}` : '';
 const STATUS = { waiting: 'Waiting for client', hold: 'On hold' };
 const RELEASE = ['Picked up', 'Shipped', 'Delivered'];
 const isDone = o => !!o.released && stats(o).complete; // every task done AND the client has it
@@ -1807,7 +1830,7 @@ const toRelease = o => !o.released && stats(o).complete;
 const paused = o => !!STATUS[o.status] && !stats(o).complete;
 function numberOrders() { // give every order a short number, oldest first
   let max = state.orders.reduce((m, o) => Math.max(m, o.no || 0), +localStorage.getItem(NO_KEY) || 0), changed = false;
-  state.orders.filter(o => !o.no).sort((a, b) => (a.created || '').localeCompare(b.created || '')).forEach(o => { o.no = ++max; changed = true; });
+  state.orders.filter(o => !o.no && !o.retail).sort((a, b) => (a.created || '').localeCompare(b.created || '')).forEach(o => { o.no = ++max; changed = true; });
   localStorage.setItem(NO_KEY, String(max));
   return changed;
 }
@@ -1851,6 +1874,7 @@ $('#tabbar').addEventListener('click', e => {
 });
 function renderTabbar() {
   const onMain = $('.app').classList.contains('on-main'), cur = !onMain || order() ? 'orders' : view === 'cal' || view === 'rec' ? 'today' : view;
+  const fab = filter === 'retail' ? 'Quick sale' : 'New order'; $('#fabNew span').textContent = fab; $('#fabNew').setAttribute('aria-label', fab);
   $('#fabNew').classList.toggle('show', !onMain && !document.body.classList.contains('signed-out'));
   [...$('#tabbar').children].forEach(b => b.classList.toggle('on', b.dataset.tab === cur));
   const c = counts();
@@ -1859,7 +1883,7 @@ function renderTabbar() {
   $('#tabBadgeCmts').textContent = c.cmts || '';
   $('#tabBadgeStock').textContent = stockAlerts().filter(a => a.lv !== 'low').length || '';
 }
-$('#fabNew').addEventListener('click', () => $('#btnAddOrder').click());
+$('#fabNew').addEventListener('click', () => filter === 'retail' ? quickSale() : $('#btnAddOrder').click());
 $('#views').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) openView(b.dataset.view); });
 
 // ---- Today and My tasks ----
@@ -1906,7 +1930,7 @@ function pushNudge() {
 function taskRows() { // every leaf task of every live order, with its main task's title
   const out = [];
   state.orders.forEach(o => {
-    if (o.deletedAt) return;
+    if (o.deletedAt || o.retail) return;
     let parent = '';
     o.items.forEach((it, i) => {
       if (it.level === 0) parent = it.title;
@@ -2102,7 +2126,7 @@ function dueEntries() {
 const seeOpen = new Set();
 const fold = (key, rows, max = 5) => rows.length <= max + 1 ? rows.join('') : `${(seeOpen.has(key) ? rows : rows.slice(0, max)).join('')}<button type="button" class="see-all" data-see="${key}" aria-expanded="${seeOpen.has(key)}">${seeOpen.has(key) ? 'Show less' : `See all ${rows.length}`}</button>`;
 const dueRow = e => `<div class="drow" data-open="${e.o.id}" ${e.it ? `data-item="${e.it.id}"` : ''}>
-  <div><div class="t">${esc(e.o.client)}</div><div class="m">${e.it ? `${esc(e.title)}${e.it.assignee ? `, for ${esc(e.it.assignee)}` : ''}` : `Whole order${orderPcs(e.o) ? `, ${orderPcs(e.o)} pcs` : ''}`}</div></div>
+  <div><div class="t">${esc(e.o.client)}</div><div class="m">${e.it ? `${esc(e.title)}${e.it.assignee ? `, for ${esc(e.it.assignee)}` : ''}` : e.o.retail ? esc(`${retailTxt(e.o)}, ${retailTo(e.o).toLowerCase()}${e.o.desc ? `, ${e.o.desc}` : ''}`) : `Whole order${orderPcs(e.o) ? `, ${orderPcs(e.o)} pcs` : ''}`}</div></div>
   <div class="when ${e.due < today() ? 'late' : ''}">${whenLabel(e.due)}</div></div>`;
 function stageOf(o) { // the first main task that isn't finished yet
   const b = blocks(o.items).find(bl => { const leaves = bl.length > 1 ? bl.slice(1) : bl; return leaves.some(x => !x.done); });
@@ -2263,7 +2287,8 @@ function lotAvg(lots, until) { // until: only batches in Stocks by then; none ye
   const had = until ? lots.filter(x => x.at <= until) : [], use = had.length ? had : lots, n = use.reduce((a, x) => a + x.k, 0);
   return n ? use.reduce((a, x) => a + x.k * x.per, 0) / n : 0;
 }
-const itemCost = (id, color) => lotAvg(costLots(id, color));
+const typedCost = id => num(expAll()['cost_' + id]?.pp);
+const itemCost = (id, color) => typedCost(id) || lotAvg(costLots(id, color));
 const kiloPrice = (id, b) => costOf(id) || costOf(b.fab); // the price this batch was cut at, else the fabric's price now
 const batchCost = (id, b) => (b.kg || 0) * kiloPrice(id, b);
 const fabPic = id => { const i = prodAll()[id]?.img; return typeof i === 'string' && i.startsWith('data:image/') ? i : ''; };
@@ -2342,6 +2367,7 @@ function loadRecArch() {
 // ---------- Expenses, shirt and print cost, profit (owners only) ----------
 // Kept beside the prices in shops/{id}/money, which only owners can read (solo: on this device). Three kinds of records:
 // exp_<id> = { what, amt, date, by, at, fix }: anything paid for that is not the making of a shirt.
+// cost_<stock item> = { pp, by, at }: what one ready-to-sell piece of that item costs, typed in the item form; used instead of the Production average.
 // cost_<order> = { pp (per piece) or amt (the whole order), by, at }: what the shirts of that order cost, typed by hand.
 // print_<order> = { m, per, fit, by, at }: length of one film sheet, price per meter, and how many pieces fit on it, typed once the designs are laid out.
 // 2 m x 120 = 240, 5 pieces fit: 48 per piece x the pieces of the order. No fit (v71) = m is the film of the whole order. m 0 = no print.
@@ -2365,7 +2391,7 @@ function shirtCost(o, lots = costLots, typed = expAll()['cost_' + o.id]) {
   if (!pcs) return { pcs, sum: 0, parts: [], miss: 1, why: 'This order has no sizes' };
   const per = new Map(), no = []; let sum = 0, miss = 0;
   o.items.forEach(it => (it.variants || []).forEach(v => { const n = varTotal(v); if (!n) return;
-    const c = v.stock ? r2(lotAvg(lots(v.stock, v.sc), outOn(o))) : 0;
+    const c = v.stock ? r2(typedCost(v.stock) || lotAvg(lots(v.stock, v.sc), outOn(o))) : 0;
     if (c) { per.set(c, (per.get(c) || 0) + n); sum += n * c; } else { miss += n; no.push(v.stock ? `${stockAll()[v.stock]?.name || v.name || 'this shirt'} ${v.sc || ''}`.trim() : ''); } }));
   const names = uniq(no);
   return { pcs, sum: r2(sum), parts: [...per], miss, why: [no.includes('') && 'The shirts were not picked from Stocks', names.length && `No full costing yet for ${names.join(', ')}`].filter(Boolean).join('. ') };
@@ -2398,7 +2424,8 @@ function printSpot(items) {
   for (const re of [/dtf.?ready|gang.?sheet/i, /design/i, /\bdtf\b|print/i]) { const it = items.find(x => re.test(x.title || '')); if (it) return it.id; }
   return '';
 }
-function printCost(o) { // miss 1 = it has a design or print task and nobody typed the cost yet
+function printCost(o) { if (o.retail) return { sum: 0, miss: 0 }; // ready-made: the print is part of the item's cost
+  // miss 1 = it has a design or print task and nobody typed the cost yet
   const d = expAll()['print_' + o.id], pcs = orderPcs(o);
   if (d) { const all = r2(num(d.m) * num(d.per)), fit = num(d.fit), pp = fit ? r2(all / fit) : pcs ? all / pcs : 0; return { d, all, fit, pp, pcs, sum: fit ? r2(pp * pcs) : all, m: fit ? num(d.m) * pcs / fit : num(d.m), miss: 0 }; }
   return { sum: 0, miss: printSpot(o.items || []) ? 1 : 0 };
@@ -2411,7 +2438,10 @@ function printLine(o) { // on the design task
 }
 function costCells(o) { // in Client & payment, right under the price
   const c = orderCost(o), price = num(o.price), cell = (l, v, how, attr, cls = '') => `<${attr ? `button type="button" ${attr}="${esc(o.id)}"` : 'div'} class="cp-c"><span>${l}</span><b${cls ? ` class="${cls}"` : ''}>${v}</b><small>${esc(how)}</small></${attr ? 'button' : 'div'}>`;
-  const left = r2(price - c.sum), s = c.shirt, p = c.print;
+  const left = r2(price - c.sum), s = c.shirt, p = c.print, end = [c.miss || !price ? '–' : signed(left), !price ? 'Add the price first' : c.miss ? 'Add the missing cost first' : left < 0 ? 'The price is lower than the cost' : `${Math.round(left / price * 100)}% of the price`, '', left < 0 && price && !c.miss ? 'neg' : ''];
+  if (o.retail) return cell('Price', price ? peso(price) : 'Add price', price && Math.abs(price - retailSum(o)) > 0.004 && retailSum(o) ? `Typed by hand, items add up to ${peso(retailSum(o))}` : 'Tap to change', 'data-rece="price" data-oid', price ? '' : 'add')
+    + cell('Cost', s.miss && !s.sum ? 'Add cost' : peso(s.sum), s.miss ? (s.sum ? `${s.miss} pcs have no cost yet` : s.why) : partsTxt(s).join(', ') || 'Typed by hand', 'data-cost', s.miss && !s.sum ? 'add' : '')
+    + cell('Cost per piece', c.miss || !s.pcs ? '–' : peso(c.sum / s.pcs), c.miss ? 'Add the missing cost first' : `${peso(c.sum)} for ${s.pcs} pc${s.pcs === 1 ? '' : 's'}`) + cell('Left from the price', ...end);
   return cell('Shirts cost', s.miss && !s.sum ? 'Add cost' : peso(s.sum), s.miss ? (s.sum ? `${s.miss} pcs have no cost yet` : s.why) : partsTxt(s).join(', ') || 'Typed by hand', 'data-cost', s.miss && !s.sum ? 'add' : '')
     + cell('Print cost', p.miss ? 'Add cost' : peso(p.sum), p.miss ? 'Sheet price ÷ pieces that fit' : printTxt(p) || 'No print', 'data-print', p.miss ? 'add' : '')
     + cell('Cost per piece', c.miss || !s.pcs ? '–' : peso(c.sum / s.pcs), c.miss ? 'Add the missing cost first' : !s.pcs ? 'Add the sizes first' : `${peso(c.sum)} for ${s.pcs} pcs`)
@@ -2479,7 +2509,8 @@ function recPanel(k, x) {
   const box = (rows, none) => `<div class="dlist${rows.some(h => />Add \w+<|<small>/.test(h)) ? ' wide-b' : ''}">${rows.join('') || `<p class="dash-empty">${none}</p>`}</div>`;
   const group = (t, sum, body) => `<div><p class="rec-g"><span>${t}</span><b>${sum}</b></p>${body}</div>`;
   const show = (title, say, body) => `<section class="rec-panel"><h3>${title}</h3><p class="rec-say">${say}</p>${body}</section>`;
-  if (k === 'sales') return show('Sales', `The price of every order released in ${month}.`, box(list.map(o => row(o, [`${orderPcs(o)} pcs`, num(o.unit) && `${peso(num(o.unit))} per piece`], num(o.price) ? peso(num(o.price)) : 'No price yet', num(o.price) ? 'Edit' : 'Add price', 'price')), 'No order was released in this month.'));
+  const cut = f => { const a = list.filter(o => !o.retail), b = list.filter(o => o.retail), part = (t, l) => group(t, peso(add(l, o => num(o.price))), box(l.map(f))); return a.length && b.length ? `<div class="rec-cols">${part('Client orders', a)}${part('Retail', b)}</div>` : box(list.map(f), 'Nothing was released or sold in this month.'); };
+  if (k === 'sales') return show('Sales', `The price of every order released and every retail sale in ${month}.`, cut(o => row(o, [o.retail ? retailTxt(o) : `${orderPcs(o)} pcs`, num(o.unit) && `${peso(num(o.unit))} per piece`], num(o.price) ? peso(num(o.price)) : 'No price yet', num(o.price) ? 'Edit' : 'Add price', 'price')));
   if (k === 'due') return show('To collect', 'What clients still owe today, orders in progress too.', box([...unpaid.map(o => row(o, [`${peso(paidOf(o))} of ${peso(num(o.price))} paid`, o.released ? 'released' : 'in progress'], peso(balanceOf(o)), 'Add payment', 'add')),
     ...bare.map(o => row(o, [paidOf(o) && `${peso(paidOf(o))} paid`, o.released ? 'released' : 'in progress'], 'No price yet', 'Add price', 'price', '', red('Its balance is not counted until it has a price')))], 'Nothing to collect. Every order with a price is paid.'));
   if (k === 'got') { // beside each payment: what is odd or still open about its order
@@ -2535,19 +2566,24 @@ function renderRec() {
   const costs = new Map(list.map(o => [o, orderCost(o, lotsOf)])), unpaid = all.filter(owes).sort((a, b) => balanceOf(b) - balanceOf(a));
   const sales = r2(add(list, o => num(o.price))), shirts = r2(add([...costs.values()], c => c.shirt.sum)), prints = r2(add([...costs.values()], c => c.print.sum)), other = r2(add(exps, x => x.amt)), profit = r2(sales - shirts - prints - other), got = add(pays, p => p.amt), due = add(unpaid, balanceOf);
   const noPrice = list.filter(o => !num(o.price)).length, noCost = [...costs.values()].filter(c => c.miss).length;
-  const by = new Map(); list.forEach(o => { const k = o.client.trim().toLowerCase(), c = by.get(k) || { name: o.client.trim(), n: 0, pcs: 0, sum: 0 }; c.n++; c.pcs += orderPcs(o); c.sum += num(o.price); by.set(k, c); });
+  const sold = list.filter(o => o.retail), jobs = list.filter(o => !o.retail), byItem = new Map();
+  sold.forEach(o => retailLines(o).forEach(x => { const nm = x.v.name || x.it.title, k = nm.trim().toLowerCase(), c = byItem.get(k) || { name: nm, n: 0, sum: 0 }; c.n += x.n; c.sum += x.n * num(x.v.p); byItem.set(k, c); }));
+  const by = new Map(); jobs.forEach(o => { const k = o.client.trim().toLowerCase(), c = by.get(k) || { name: o.client.trim(), n: 0, pcs: 0, sum: 0 }; c.n++; c.pcs += orderPcs(o); c.sum += num(o.price); by.set(k, c); });
   const top = [...by.values()].sort((a, b) => b.sum - a.sum || b.pcs - a.pcs).slice(0, 5);
+  const recLine = o => `<div class="drow${ids.has(o.id) ? '' : ' rec-old'}"${ids.has(o.id) ? ` data-open="${o.id}"` : ''}><div><div class="t">${esc(o.client)}</div><div class="m">${[jo(o), o.retail ? esc(retailTxt(o)) : `${orderPcs(o)} pcs`, fmtShort(outOn(o)), ids.has(o.id) ? '' : 'archived'].filter(Boolean).join(', ')}</div></div><div class="rec-r"><b>${num(o.price) ? peso(num(o.price)) : 'No price yet'}${owes(o) ? `<small class="late">${peso(balanceOf(o))} to collect</small>` : !num(o.price) && paidOf(o) ? `<small>${peso(paidOf(o))} paid</small>` : ''}</b></div></div>`;
   const note = (t, k, l) => `<div class="rec-note"><span>${t}</span>${recOpen === k ? '' : `<button type="button" data-recopen="${k}">${l}</button>`}</div>`;
   $('#main').innerHTML = `<div class="wrap dash stock-dash prod-dash">
     ${recHead()}
     <div class="rec-bar">${recPick(months)}<button type="button" class="primary" data-exp="">+ Add expense</button></div>
-    <div class="rec-fit"><div class="rec-nums n6">${recNum('sales', peso(sales), 'sales')}${recNum('exp', peso(r2(shirts + prints + other)), 'expenses')}${recNum('profit', signed(profit), noCost || noPrice ? 'profit, not final yet' : 'profit', profit < 0)}${recNum('got', peso(got), 'collected')}${recNum('due', peso(due), 'to collect')}<button type="button" class="rec-num" data-rgo><b>${countOf(list.length, 'order')}</b><span>released, ${add(list, orderPcs).toLocaleString()} pcs</span></button></div></div>
+    <div class="rec-fit"><div class="rec-nums n6">${recNum('sales', peso(sales), 'sales')}${recNum('exp', peso(r2(shirts + prints + other)), 'expenses')}${recNum('profit', signed(profit), noCost || noPrice ? 'profit, not final yet' : 'profit', profit < 0)}${recNum('got', peso(got), 'collected')}${recNum('due', peso(due), 'to collect')}<button type="button" class="rec-num" data-rgo><b>${countOf(jobs.length, 'order')}</b><span>${sold.length ? `and ${countOf(sold.length, 'retail sale')}` : 'released'}, ${add(list, orderPcs).toLocaleString()} pcs</span></button></div></div>
     ${noCost ? note(`${countOf(noCost, 'released order')} ${noCost === 1 ? 'has' : 'have'} no full shirt or print cost yet, so the real profit is lower.`, 'exp', 'Add cost') : ''}${noPrice ? note(`${countOf(noPrice, 'released order')} ${noPrice === 1 ? 'has' : 'have'} no price yet, so ${noPrice === 1 ? 'it is' : 'they are'} not in the sales.`, 'sales', 'Add price') : ''}
     ${recOpen ? recPanel(recOpen, { list, pays, unpaid, ids, bare: all.filter(o => !num(o.price)), costs, exps, sales, shirts, prints, other, profit }) : '<p class="pr-empty">Tap a number to see and edit what is in it.</p>'}
     ${recArch.state ? `<p class="pr-empty">${recArch.state === 'load' ? 'Loading archived orders...' : 'Archived orders could not load, so this may be incomplete. Check your internet and open Records again.'}</p>` : ''}
     <div class="rec-cols">${top.length ? `<div><h3>Top clients</h3><div class="dlist">${top.map(c => `<div class="drow rec-row"><div><div class="t">${esc(c.name)}</div><div class="m">${countOf(c.n, 'order')}, ${c.pcs} pcs</div></div><div class="rec-r"><b>${c.sum ? peso(c.sum) : 'No price yet'}</b></div></div>`).join('')}</div></div>` : ''}
-    <div id="recRel" tabindex="-1"><h3>Released orders <small>${list.length || ''}</small></h3>
-    <div class="dlist">${list.length ? list.map(o => `<div class="drow${ids.has(o.id) ? '' : ' rec-old'}"${ids.has(o.id) ? ` data-open="${o.id}"` : ''}><div><div class="t">${esc(o.client)}</div><div class="m">${[jo(o), `${orderPcs(o)} pcs`, fmtShort(outOn(o)), ids.has(o.id) ? '' : 'archived'].filter(Boolean).join(', ')}</div></div><div class="rec-r"><b>${num(o.price) ? peso(num(o.price)) : 'No price yet'}${owes(o) ? `<small class="late">${peso(balanceOf(o))} to collect</small>` : !num(o.price) && paidOf(o) ? `<small>${peso(paidOf(o))} paid</small>` : ''}</b></div></div>`).join('') : '<p class="dash-empty">No order was released in this month.</p>'}</div></div></div>
+    <div id="recRel" tabindex="-1"><h3>Released orders <small>${jobs.length || ''}</small></h3>
+    <div class="dlist">${jobs.length ? jobs.map(recLine).join('') : '<p class="dash-empty">No order was released in this month.</p>'}</div></div></div>
+    ${sold.length ? `<div class="rec-cols"><div><h3>Retail by item</h3><div class="dlist">${[...byItem.values()].sort((a, b) => b.n - a.n).map(c => `<div class="drow rec-row"><div><div class="t">${esc(c.name)}</div><div class="m">${c.n} pc${c.n === 1 ? '' : 's'} sold</div></div><div class="rec-r"><b>${c.sum ? peso(c.sum) : 'No price yet'}</b></div></div>`).join('')}</div></div>
+    <div><h3>Retail sales <small>${sold.length}</small></h3><div class="dlist">${fold('rtl', sold.map(recLine), 8)}</div></div></div>` : ''}
   </div>`;
 }
 function renderProd() {
@@ -2931,13 +2967,14 @@ function stockCard(id, sd, boss) {
   const last = (sd.log || []).slice(-3).reverse();
   return `<section class="stk-card">
     <div class="stk-top"><h3>${esc(sd.name)}</h3><span class="stk-total"><b>${total}</b> pcs left</span></div>
+    ${num(sd.retail) ? `<p class="rt-price">Retail price <b>${peso(num(sd.retail))}</b>${num(sd.retBig) ? `, 2XL and up <b>${peso(num(sd.retail) + num(sd.retBig))}</b>` : ''}</p>` : ''}
     <div class="stk-scroll"><table class="stk-t"><thead><tr><th></th>${sizes.map(z => `<th>${esc(z)}</th>`).join('')}</tr></thead>
       <tbody>${colors.map(c => `<tr><th><span class="dot" style="${isColor(c) ? `background:${esc(c.replace(/\s+/g, ''))}` : ''}"></span>${esc(c)}${(x => x ? `<small>${peso(x)} cost per piece</small>` : '')(itemCost(id, c))}</th>${sizes.map(z => { const x = stockCell(sd, use, c, z);
         const lv = stockLevel(sd, x.free, x.carried);
         return `<td class="${lv}" data-z="${esc(z)}" title="${lv === 'none' ? 'Not counted yet' : `On the shelf ${x.shelf}${x.held ? `, ${x.held} for open orders` : ''}`}"><b>${lv === 'none' ? '–' : x.free}</b>${x.held ? `<small>${x.held} held</small>` : ''}${(n => n ? `<small class="inc" title="On the way from production">+${n}</small>` : '')(comes(c, z))}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
     ${coming.length ? `<div class="stk-inc"><h4>On the way</h4><ul class="pr-made">${coming.map(comingLine).join('')}</ul></div>` : ''}
     ${holders.size ? `<div class="stk-held">For open orders: ${[...holders].map(o => `<span class="chip" data-open="${o.id}">${esc(o.client)}</span>`).join('')}</div>` : ''}
-    ${boss ? `<div class="stk-acts"><button class="primary" data-stk="add" data-sid="${esc(id)}">+ Add stock</button><button data-stk="count" data-sid="${esc(id)}">Recount</button><button data-stk="edit" data-sid="${esc(id)}">Edit</button></div>` : ''}
+    ${boss ? `<div class="stk-acts"><button data-stk="sell" data-sid="${esc(id)}">Sell</button><button class="primary" data-stk="add" data-sid="${esc(id)}">+ Add stock</button><button data-stk="count" data-sid="${esc(id)}">Recount</button><button data-stk="edit" data-sid="${esc(id)}">Edit</button></div>` : `<div class="stk-acts"><button data-stk="sell" data-sid="${esc(id)}">Sell</button></div>`}
     ${last.length ? `<ul class="stk-log">${last.map(l => `<li>${esc(l.t)}<span>${l.by ? `${esc(l.by)}, ` : ''}${fmtShort(l.at)}</span></li>`).join('')}</ul>` : ''}
   </section>`;
 }
@@ -2963,6 +3000,10 @@ async function editStockItem(id) {
     <div class="sk-other"><input id="skSzNew" type="text" maxlength="10" placeholder="Other size, e.g. Kids 8" aria-label="Other size"><button type="button" class="ghost" data-skadd="sz">Add</button></div>
     <div class="sk-l">Warn me when this many or fewer are left</div>
     <div class="sk-step"><button type="button" class="ghost" data-sklow="-1" aria-label="Less">−</button><input id="skLow" type="number" min="0" inputmode="numeric" value="${low}" aria-label="Warn at"><button type="button" class="ghost" data-sklow="1" aria-label="More">+</button></div>
+    <div class="sk-l">Retail <span>Leave empty if you don't sell this item per piece</span></div>
+    <div class="sk-two"><label>Price per piece (₱)<input id="skRet" type="text" inputmode="decimal" autocomplete="off" value="${esc(sd?.retail || '')}" placeholder="e.g. 650"></label><label>Add-on for 2XL and up (₱)<input id="skBig" type="text" inputmode="decimal" autocomplete="off" value="${esc(sd?.retBig || '')}" placeholder="0"></label></div>
+    <label>Your cost per piece, ready to sell (₱)<input id="skCost" type="text" inputmode="decimal" autocomplete="off" value="${id && typedCost(id) || ''}" placeholder="Empty = the cost from Production"></label>
+    <p class="pr-empty" style="margin:0">Staff see the retail price so they can sell. Only owners see the cost.</p>
     ${sd ? '<button type="button" class="sk-delbtn" data-skdel>Delete item</button>' : ''}</div>`, sd ? 'Save' : 'Add item');
   const redraw = () => { $('#skCol').innerHTML = colHtml(); $('#skSz').innerHTML = sizeHtml(); };
   const addOther = k => {
@@ -2980,22 +3021,24 @@ async function editStockItem(id) {
     else if ('skdel' in t.dataset) { del = true; $('#cOk').click(); }
   };
   $('#cBody').onkeydown = e => { if (e.key === 'Enter' && (e.target.id === 'skColNew' || e.target.id === 'skSzNew')) { e.preventDefault(); addOther(e.target.id === 'skColNew' ? 'col' : 'sz'); } };
-  const go = await ok, name = ($('#skName')?.value || '').trim(); low = Math.max(0, parseInt($('#skLow')?.value, 10) || 0);
+  const go = await ok, name = ($('#skName')?.value || '').trim(), ret = num($('#skRet')?.value), big = num($('#skBig')?.value), cost = r2(num($('#skCost')?.value)); low = Math.max(0, parseInt($('#skLow')?.value, 10) || 0);
   $('#cBody').onclick = $('#cBody').onkeydown = null;
   if (!go) return;
   if (sd && del) {
     if (!await askConfirm(`Delete ${sd.name}?`, '<p style="margin:0">The stock counts for this item are removed. Orders keep their sizes.</p>', 'Delete')) return;
-    await changeStock([id], () => null); return toast(`Deleted: ${sd.name}`);
+    await changeStock([id], () => null); if (typedCost(id)) saveExp('cost_' + id, null); return toast(`Deleted: ${sd.name}`);
   }
   if (!name || !colors.length || !sizes.length) return toast('Enter the name, at least one color and one size.');
   const order = z => { const i = STK_SIZES.findIndex(x => same(x, z)); return i < 0 ? 99 : i; };
   const sorted = sizes.map((z, i) => [z, i]).sort((x, y) => order(x[0]) - order(y[0]) || x[1] - y[1]).map(x => x[0]);
   const has = (l, x) => (l || []).some(y => same(x, y)), extra = (now, mine, before) => [...mine, ...now.filter(x => !has(mine, x) && !has(before, x))]; // keep what a teammate added meanwhile
-  await changeStock([id || 'k_' + uid()], (k, cur) => {
+  const key = id || 'k_' + uid();
+  await changeStock([key], (k, cur) => {
     if (sd && !cur) return;
     const was = cur || { rows: {}, countedAt: new Date().toISOString(), colors: [], sizes: [] };
-    return { ...was, name: name.slice(0, 60), colors: extra(was.colors, colors, sd?.colors).slice(0, 30), sizes: extra(was.sizes, sorted, sd?.sizes).slice(0, 15), low, log: stockLog(was, sd ? 'Edited the item' : 'Added the item') };
+    return { ...was, name: name.slice(0, 60), colors: extra(was.colors, colors, sd?.colors).slice(0, 30), sizes: extra(was.sizes, sorted, sd?.sizes).slice(0, 15), low, retail: ret, retBig: ret ? big : 0, log: stockLog(was, sd ? 'Edited the item' : 'Added the item') };
   });
+  if (cost !== typedCost(key)) saveExp('cost_' + key, cost ? { pp: cost, by: myName() || '', at: new Date().toISOString() } : null);
   toast(sd ? 'Saved' : `Added: ${name.slice(0, 60)}. Now tap Recount or + Add stock.`);
 }
 const stockGrid = (sd, colors, val) => `<div class="stk-scroll"><table class="stk-t in"><thead><tr><th></th>${sd.sizes.map(z => `<th>${esc(z)}</th>`).join('')}</tr></thead>
@@ -3037,8 +3080,8 @@ function sizeHint(v, label) {
 function renderToday() {
   const t = today(), entries = dueEntries();
   const late = entries.filter(e => e.due < t), now = entries.filter(e => e.due === t), soon = entries.filter(e => e.due > t);
-  const active = state.orders.filter(o => !o.deletedAt && !isDone(o) && !paused(o));
-  const ready = state.orders.filter(o => !o.deletedAt && toRelease(o)), waiting = state.orders.filter(o => !o.deletedAt && paused(o));
+  const active = state.orders.filter(o => !o.deletedAt && !o.retail && !isDone(o) && !paused(o));
+  const ready = state.orders.filter(o => !o.deletedAt && toRelease(o) && !(o.retail && o.due && o.due <= addDays(t, 7))), waiting = state.orders.filter(o => !o.deletedAt && paused(o));
   // finished orders that still owe come first
   const unpaid = state.orders.filter(o => canMoney() && !o.deletedAt && owes(o)).sort((a, b) => stats(b).complete - stats(a).complete || balanceOf(b) - balanceOf(a));
   const stages = new Map();
@@ -3058,7 +3101,7 @@ function renderToday() {
     <div class="dash-cols"><div class="dash-col">
     ${ready.length ? `<h3>Ready to release <small>${ready.length}</small></h3>
     <div class="dlist">${ready.map(o => `<div class="drow" data-open="${o.id}"><div><div class="t">${esc(o.client)}</div>
-      <div class="m">${jo(o)}, every task done${o.addr ? ', for delivery' : ', for pickup'}</div></div>
+      <div class="m">${o.retail ? esc(`Retail, ${retailTxt(o)}, ${retailTo(o).toLowerCase()}`) : `${jo(o)}, every task done${o.addr ? ', for delivery' : ', for pickup'}`}</div></div>
       <div class="when ${owes(o) ? 'late' : ''}">${!canMoney() ? '' : owes(o) ? `${peso(balanceOf(o))} to collect` : 'Paid'}</div></div>`).join('')}</div>` : ''}
     ${late.length ? section('Overdue', late, '', 'late') : ''}
     ${section('Due today', now, 'Nothing is due today.', 'now')}
@@ -3076,7 +3119,7 @@ function renderToday() {
       <div class="when">${o.due ? esc(whenLabel(o.due)) : ''}</div></div>`).join('')}</div>` : ''}
     ${unpaid.length ? `<h3>Unpaid balance <small>${peso(unpaid.reduce((a, o) => a + balanceOf(o), 0))} in all</small></h3>
     <div class="dlist">${fold('unpaid', unpaid.map(o => `<div class="drow" data-open="${o.id}"><div><div class="t">${esc(o.client)}</div>
-      <div class="m">${stats(o).complete ? 'Order done, not fully paid' : `${peso(paidOf(o))} of ${peso(num(o.price))} paid`}</div></div>
+      <div class="m">${o.retail ? `Retail, ${esc(retailTxt(o))}` : stats(o).complete ? 'Order done, not fully paid' : `${peso(paidOf(o))} of ${peso(num(o.price))} paid`}</div></div>
       <div class="when ${stats(o).complete ? 'late' : ''}">${peso(balanceOf(o))}</div></div>`))}</div>` : ''}
     <h3>Where every order is <small>by its next unfinished step</small></h3>
     <div class="dlist">${active.length ? [...stages].map(([s, os]) => `<div class="stage"><div class="sn">${esc(s)}<small>${os.length}</small></div>
@@ -3327,7 +3370,7 @@ $('#main').addEventListener('click', e => {
   if (mw) { mineWho = mw.dataset.mwho; return renderMain(); }
   const gv = e.target.closest('[data-goview]'); if (gv) { openView(gv.dataset.goview); return; }
   const sk = e.target.closest('[data-stk]');
-  if (sk) { const a = sk.dataset.stk, id = sk.dataset.sid; if (a === 'new') editStockItem(); else if (a === 'edit') editStockItem(id); else if (a === 'add') addStock(id); else if (a === 'count') recountStock(id); return; }
+  if (sk) { const a = sk.dataset.stk, id = sk.dataset.sid; if (a === 'sell') quickSale({ item: id }); else if (a === 'new') editStockItem(); else if (a === 'edit') editStockItem(id); else if (a === 'add') addStock(id); else if (a === 'count') recountStock(id); return; }
   if (e.target.closest('[data-oeadd]')) { addObjRow(); return; }
   const oex = e.target.closest('[data-oex]');
   if (oex) { const row = oex.closest('.oe-row'); if (document.querySelectorAll('#tdObjEd .oe-row').length > 1) row.remove(); else row.querySelector('input').value = ''; syncObj(); return; }
@@ -3728,22 +3771,27 @@ function asks() { // everything waiting for an owner's OK
 function visibleOrders() {
   const q = $('#search').value.trim().toLowerCase();
   return state.orders.filter(o => {
-    if (o.deletedAt) return false;
-    if (q && !(`${o.client} ${o.desc || ''} ${jo(o)} ${o.phone || ''} ${telOf(o.phone)}`).toLowerCase().includes(q)) return false;
+    if (o.deletedAt || (!q && !!o.retail !== (filter === 'retail'))) return false; // a search looks in retail too
+    if (q && !(`${o.client} ${o.desc || ''} ${jo(o)} ${o.phone || ''} ${telOf(o.phone)}${o.retail ? ` ${retailTxt(o)}` : ''}`).toLowerCase().includes(q)) return false;
     const c = isDone(o);
-    return filter === 'all' || (filter === 'done' ? c : !c);
+    return filter === 'all' || filter === 'retail' || (filter === 'done' ? c : !c);
   });
 }
-const prioOn = () => filter !== 'done' && !$('#search').value.trim(); // drag only on the full In progress / All list
-const moneyTag = o => !canMoney() ? (o.dp === 'due' && !stats(o).complete ? '<span class="owe">Waiting for down payment</span>' : '')
+const prioOn = () => filter !== 'done' && filter !== 'retail' && !$('#search').value.trim(); // drag only on the full In progress / All list
+const moneyTag = o => !canMoney() ? o.retail ? (o.dp === 'due' ? '<span class="owe">Not fully paid</span>' : '') : (o.dp === 'due' && !stats(o).complete ? '<span class="owe">Waiting for down payment</span>' : '')
   : needsDown(o) && !stats(o).complete ? '<span class="owe">No down payment yet</span>' : owes(o) ? `<span class="owe">${peso(balanceOf(o))} unpaid</span>` : '';
 function renderList() {
-  const list = visibleOrders().sort((a, b) => (isDone(a) ? 1e9 : a.prio || 1e6) - (isDone(b) ? 1e9 : b.prio || 1e6));
+  const shop = filter === 'retail', list = visibleOrders().sort((a, b) => shop ? !!a.released - !!b.released || String(b.released?.at || b.created).localeCompare(String(a.released?.at || a.created)) : (isDone(a) ? 1e9 : a.prio || 1e6) - (isDone(b) ? 1e9 : b.prio || 1e6));
   const t = today(), seen = cmtSeen();
   // total shirts of the orders shown (follows the In progress / Completed / All tab and the search)
   const total = list.reduce((a, o) => a + orderPcs(o), 0);
-  $('#listSum').innerHTML = list.length ? `<b>${list.length}</b> order${list.length === 1 ? '' : 's'}${total ? `<span>, ${total.toLocaleString()} pcs</span>` : ''}` : '';
+  $('#listSum').innerHTML = list.length ? `<b>${list.length}</b> ${shop ? 'sale' : 'order'}${list.length === 1 ? '' : 's'}${total ? `<span>, ${total.toLocaleString()} pcs</span>` : ''}` : '';
   $('#orderList').innerHTML = list.length ? list.map(o => {
+    if (o.retail) { const late = !o.released && o.due && o.due < t;
+      return `<div class="order ${o.id === selectedId ? 'active' : ''}" data-id="${o.id}" tabindex="0">
+        <div class="row1"><span class="name">${esc(o.client)}</span><span class="right">${newCmts(o, seen) ? `<span class="cmt-new" title="New comments">${newCmts(o, seen)} new</span>` : ''}<button class="odel" data-del="${o.id}" title="Delete sale" aria-label="Delete sale to ${esc(o.client)}">${TRASH_ICON}</button></span></div>
+        <div class="meta"><span>${esc(retailTxt(o))}</span></div>
+        <div class="meta"><span class="next ${o.released ? '' : 'ready'}">${esc(retailTo(o))}${o.released ? `, ${fmtDate(localDay(o.released.at))}` : ''}</span>${o.due && !o.released ? `<span class="${late ? 'late' : ''}">${late ? 'Overdue' : 'Due'} ${fmtDate(o.due)}</span>` : ''}${moneyTag(o)}</div></div>`; }
     const s = stats(o), pcs = orderPcs(o), nx = s.complete ? null : nextTask(o);
     const late = !isDone(o) && o.due && o.due < t;
     const tag = toRelease(o) ? '<span class="next ready">Ready to release</span>' : paused(o) ? `<span class="next wait">${STATUS[o.status]}</span>`
@@ -3757,7 +3805,7 @@ function renderList() {
       ${tag || moneyTag(o) ? `<div class="meta">${tag}${moneyTag(o)}</div>` : ''}
       <div class="bar ${s.complete ? 'full' : ''}"><div style="width:${s.pct}%"></div></div>
     </div>`;
-  }).join('') + '' : `<p class="list-empty">${state.orders.length ? (filter === 'done' ? 'No completed orders yet.' : filter === 'active' ? 'Nothing in progress. Every order is done.' : 'No orders match your search.') : 'No orders yet. Use "New order" to add your first one.'}</p>`;
+  }).join('') + '' : `<p class="list-empty">${state.orders.length ? (shop ? 'No retail sales yet. Use "Quick sale" to record one.' : filter === 'done' ? 'No completed orders yet.' : filter === 'active' ? 'Nothing in progress. Every order is done.' : 'No orders match your search.') : 'No orders yet. Use "New order" to add your first one.'}</p>`;
   const out = !state.orders.length && !window.SYNC?.user && !localStorage.getItem('opsChecklist.solo');
   if (out) $('#orderList').innerHTML = joinCard();
   document.body.classList.toggle('signed-out', out); // only the sign-in card: no search, filters or tabs until they're in
@@ -3770,6 +3818,7 @@ function renderMain() {
   $('#btnBack').hidden = !o; // Today and My tasks are reached from the tab bar
   $('.mbar').classList.toggle('in-order', !!o);
   if (!o) return view === 'mine' ? renderMine() : view === 'cal' ? renderCal() : view === 'cmts' ? renderInbox() : view === 'stock' ? renderStock() : view === 'rec' ? renderRec() : renderToday();
+  if (o.retail) return renderSale(o);
   const s = stats(o), t = today(), items = o.items, spot = canMoney() ? printSpot(items) : '';
   const rows = items.map((it, i) => {
     const group = isGroup(items, i);
@@ -3862,12 +3911,25 @@ function renderMain() {
   </div>`;
   if (markCmtsSeen([o])) renderList();
 }
+function renderSale(o) { // one retail sale: what was sold, how the customer gets it, and the payment
+  const late = !o.released && o.due && o.due < today(), lines = retailLines(o), sum = retailSum(o);
+  $('#main').innerHTML = `<div class="wrap order-page rt-page">
+    <div class="head"><div><h2>${esc(o.client)}</h2>${o.desc ? `<div class="notes">${esc(o.desc)}</div>` : ''}
+      <div class="sub"><span class="jo">Retail</span>${o.due && !o.released ? `<span class="${late ? 'late' : ''}">${late ? 'Overdue, was due' : 'Due'} ${fmtDate(o.due)}</span>` : ''}<span>Recorded ${fmt(o.created)}${o.by ? ` by ${esc(o.by)}` : ''}</span></div></div>
+      <div class="actions">${canMoney() ? `${o.released ? '' : '<button id="btnEditSale">Edit sale</button>'}<button id="btnReceipt" title="Print a receipt for the customer">Receipt</button>` : ''}<button class="danger" id="btnDelOrder">Delete</button></div></div>
+    <div class="o-cols"><div class="o-side">${statusBar(o, stats(o))}${clientCard(o)}</div>
+    <div class="o-main"><div class="dlist rt-items">${lines.map(x => `<div class="drow"><div><div class="t">${esc(x.v.name || x.it.title)}</div><div class="m">${esc([x.v.color, x.z, `${x.n} pc${x.n === 1 ? '' : 's'}${num(x.v.p) ? ` × ${peso(num(x.v.p))}` : ''}`].filter(Boolean).join(', '))}</div></div><div class="when"><b>${num(x.v.p) ? peso(x.n * num(x.v.p)) : 'No price yet'}</b></div></div>`).join('')}
+      ${lines.length > 1 && sum ? `<div class="drow"><div class="t">Total</div><div class="when"><b>${peso(sum)}</b></div></div>` : ''}</div>
+      ${o.released && canMoney() ? '<p class="pr-empty">To change the items, tap Undo first.</p>' : ''}</div>
+    <div class="o-cm">${commentsBlock(o)}</div></div></div>`;
+  if (markCmtsSeen([o])) renderList();
+}
 let cpOpen = null; // null: open only for a new order (no phone or price yet) on a big screen; folded otherwise so the checklist comes first
 function staffCard(o) { // staff: contact, delivery, whether the down payment is in, and a way to record a payment
   const tel = telOf(o.phone), link = linkOf(o.link);
-  const dpText = o.dp === 'paid' ? 'Down payment received' : o.dp === 'due' ? 'Waiting for down payment' : '';
+  const dpText = o.retail ? (o.dp === 'paid' ? 'Paid in full' : o.dp === 'due' ? 'Not fully paid yet' : '') : o.dp === 'paid' ? 'Down payment received' : o.dp === 'due' ? 'Waiting for down payment' : '';
   const peek = [o.phone, dpText, o.addr ? 'For delivery' : ''].filter(Boolean).join(', ') || 'Client contact and delivery';
-  return `<details class="cp" ${cpOpen ? 'open' : ''}><summary><b>Client &amp; delivery</b><span class="cp-peek ${o.dp === 'due' ? 'owe' : ''}">${esc(peek)}</span></summary>
+  return `<details class="cp" ${cpOpen ?? o.retail ? 'open' : ''}><summary><b>Client &amp; delivery</b><span class="cp-peek ${o.dp === 'due' ? 'owe' : ''}">${esc(peek)}</span></summary>
     <div class="cp-grid cp-2">
       <label class="cp-f"><span>Client phone</span><div class="row">
         <input type="tel" data-oact="phone" value="${esc(o.phone || '')}" placeholder="0917 123 4567" autocomplete="off">
@@ -3878,7 +3940,7 @@ function staffCard(o) { // staff: contact, delivery, whether the down payment is
     </div>
     <div class="pay" style="grid-template-columns:1fr">
       <div>
-        ${o.dp === 'paid' ? '<div class="dp ok">✓ Down payment received</div>' : o.dp === 'due' ? '<div class="dp due">✕ Waiting for down payment</div>' : ''}
+        ${o.dp === 'paid' ? `<div class="dp ok">✓ ${o.retail ? 'Paid in full' : 'Down payment received'}</div>` : o.dp === 'due' ? `<div class="dp due">✕ ${o.retail ? 'Not fully paid yet' : 'Waiting for down payment'}</div>` : ''}
         <div class="pay-row"><span class="m">Received a payment? Record it here. The owner sees the amount.</span></div>
         <div class="pay-add">
           <span class="peso"><input type="text" class="amt" inputmode="decimal" id="payAmt" placeholder="Amount" aria-label="Payment amount"></span>
@@ -3898,7 +3960,7 @@ function clientCard(o) {
   const tel = telOf(o.phone), link = linkOf(o.link), price = num(o.price), paid = paidOf(o), bal = price - paid;
   const pays = o.payments || [], unit = num(o.unit), addon = num(o.addon), big = bigPcs(o);
   const peek = [o.phone, needsDown(o) ? 'No down payment yet' : '', price ? (bal > 0.004 ? `${peso(bal)} balance` : 'Paid in full') : paid ? `${peso(paid)} paid` : '', o.addr ? 'For delivery' : ''].filter(Boolean).join(', ') || 'Add the phone, price and payments';
-  return `<details class="cp" ${(cpOpen ?? (innerWidth >= 1440 || (innerWidth > 760 && !o.phone && !price))) ? 'open' : ''}><summary><b>Client &amp; payment</b><span class="cp-peek ${price && bal > 0.004 ? 'owe' : ''}">${esc(peek)}</span></summary>
+  return `<details class="cp" ${(cpOpen ?? (o.retail || innerWidth >= 1440 || (innerWidth > 760 && !o.phone && !price))) ? 'open' : ''}><summary><b>Client &amp; payment</b><span class="cp-peek ${price && bal > 0.004 ? 'owe' : ''}">${esc(peek)}</span></summary>
     <div class="cp-grid cp-2">
       <label class="cp-f"><span>Client phone</span><div class="row">
         <input type="tel" data-oact="phone" value="${esc(o.phone || '')}" placeholder="0917 123 4567" autocomplete="off">
@@ -3907,12 +3969,12 @@ function clientCard(o) {
         <input type="url" data-oact="link" value="${esc(o.link || '')}" placeholder="m.me/username" autocomplete="off">
         ${link ? `<a class="btn-s" href="${esc(link)}" target="_blank" rel="noopener">Message</a>` : ''}</div></label>
     </div>
-    <div class="cp-grid cp-4">
+    ${o.retail ? '' : `<div class="cp-grid cp-4">
       <label class="cp-f"><span>Price per piece</span><div class="row"><span class="peso"><input type="text" inputmode="decimal" data-oact="unit" value="${esc(o.unit || '')}" placeholder="Optional"></span></div></label>
       <label class="cp-f"><span>Add-on for 2XL and up</span><div class="row"><span class="peso"><input type="text" inputmode="decimal" data-oact="addon" value="${esc(o.addon || '')}" placeholder="0"></span></div></label>
       <label class="cp-f"><span>Price of the order</span><div class="row"><span class="peso"><input type="text" inputmode="decimal" data-oact="price" value="${esc(o.price || '')}" placeholder="0" ${unit ? 'readonly title="Worked out from the price per piece. Clear the price per piece to type your own."' : ''}></span></div></label>
       <label class="cp-f"><span>Down payment needed</span><input type="text" data-oact="down" value="${esc(o.down ?? DP_DEFAULT)}" placeholder="e.g. 50% or 3000" title="An amount, or a percent of the price. Type 0 if no down payment is needed." autocomplete="off"></label>
-    </div>
+    </div>`}
     ${unit ? `<p class="cp-calc">${orderPcs(o)} pcs × ${peso(unit)}${addon && big ? ` + ${big} pcs 2XL and up × ${peso(addon)}` : ''} = <b>${peso(price)}</b></p>` : ''}
     <div class="cp-grid cp-4" id="cpCosts">${costCells(o)}</div>
     <div class="pay">
@@ -3944,7 +4006,7 @@ function clientCard(o) {
 function statusBar(o, s) {
   if (o.released) return `<div class="relbar gone"><div><b>${esc(o.released.how)}</b><span>${fmtDate(localDay(o.released.at))}${o.released.by ? ` by ${esc(o.released.by)}` : ''}${o.track ? `, ${esc(o.track)}` : ''}</span></div>
     <button data-oact="unrelease" title="Move the order back to In progress">Undo</button></div>`;
-  if (s.complete) return `<div class="relbar ready"><div><b>Every task is done</b><span>${canMoney() && owes(o) ? `Collect ${peso(balanceOf(o))}, then mark` : 'Mark'} how the client got the order. It moves to Completed.</span></div>
+  if (s.complete) return `<div class="relbar ready"><div><b>${o.retail ? retailTo(o) : 'Every task is done'}</b><span>${canMoney() && owes(o) ? `Collect ${peso(balanceOf(o))}, then mark` : 'Mark'} ${o.retail ? 'how the customer got it. The shirts then come off Stocks and it counts as a sale.' : 'how the client got the order. It moves to Completed.'}</span></div>
     <div class="row">${RELEASE.map(h => `<button class="primary" data-oact="release" data-how="${h}">${h}</button>`).join('')}</div></div>`;
   return `<div class="relbar ${paused(o) ? 'paused' : ''}"><label>Status <select data-oact="status">
       <option value="">Working on it</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
@@ -3980,7 +4042,7 @@ $('#main').addEventListener('click', e => {
   if (b.dataset.oact === 'release') {
     const o = order(); o.released = { how: b.dataset.how, at: new Date().toISOString(), ...(myName() ? { by: myName() } : {}) }; delete o.status; delete o.prio; delete o.stockOff;
     activeByPrio().forEach((x, i) => { if (x.prio) x.prio = i + 1; });
-    save(); render(); return toast(`${o.client}: ${b.dataset.how.toLowerCase()}. Moved to Completed.`);
+    save(); render(); return toast(`${o.client}: ${b.dataset.how.toLowerCase()}. ${o.retail ? 'Sale finished.' : 'Moved to Completed.'}`);
   }
   if (b.dataset.oact === 'unrelease') {
     const o = order(), back = offPieces(o), undo = () => { const x = state.orders.find(y => y.id === o.id); if (!x) return; delete x.released; delete x.stockOff; save(); render(); toast('Back in progress'); };
@@ -3995,8 +4057,8 @@ $('#main').addEventListener('click', e => {
       .then(ok => { if (!ok) return; o.payments = o.payments.filter(x => x !== p); save(); render(); });
   }
 });
-function staffPay(o, amt, note) {
-  const p = { id: uid(), amt, date: today(), note: String(note || '').trim().slice(0, 60), ...(myName() ? { by: myName() } : {}) };
+function staffPay(o, amt, note, date = today()) {
+  const p = { id: uid(), amt, date, note: String(note || '').trim().slice(0, 60), ...(myName() ? { by: myName() } : {}) };
   window.syncPay(o.id, p).catch(err => { console.error(err); toast('Could not record the payment. Check your internet and try again.'); });
   if ($('#payAmt')) { $('#payAmt').value = ''; $('#payNote').value = ''; }
   toast(`Payment of ${peso(amt)} recorded for ${o.client}. The owner sees it.`);
@@ -4411,8 +4473,8 @@ function askText(title, label, value, okLabel, emptyMsg = 'Enter a name') {
 async function deleteOrder(o) {
   if (!o) return;
   const s = stats(o), pcs = orderPcs(o);
-  const ok = await askConfirm('Move this order to Trash?',
-    `<p style="margin:0 0 8px">The order for <b>${esc(o.client)}</b>${pcs ? ` (${pcs} pcs)` : ''}, with ${s.done} of ${s.total} tasks done, goes to Trash${window.SYNC?.shop ? ' for everyone on your team' : ''}.</p>
+  const ok = await askConfirm(o.retail ? 'Move this sale to Trash?' : 'Move this order to Trash?',
+    `<p style="margin:0 0 8px">The ${o.retail ? 'sale to' : 'order for'} <b>${esc(o.client)}</b>${o.retail ? ` (${esc(retailTxt(o))})` : `${pcs ? ` (${pcs} pcs)` : ''}, with ${s.done} of ${s.total} tasks done,`} goes to Trash${window.SYNC?.shop ? ' for everyone on your team' : ''}.</p>
      <p style="margin:0">You can restore it from Trash within 30 days.</p>`, 'Move to Trash');
   if (!ok) return;
   o.deletedAt = new Date().toISOString();
@@ -4545,7 +4607,7 @@ $('#archBody').addEventListener('click', async e => {
 
 // ---- sidebar ----
 function activeByPrio() {
-  return state.orders.filter(o => !o.deletedAt && !isDone(o)).sort((a, b) => (a.prio || 1e6) - (b.prio || 1e6));
+  return state.orders.filter(o => !o.deletedAt && !o.retail && !isDone(o)).sort((a, b) => (a.prio || 1e6) - (b.prio || 1e6));
 }
 function setPrioOrder(ids) { // ids: in-progress orders, first = top priority
   const all = activeByPrio(), seen = new Set(ids), rest = all.filter(o => !seen.has(o.id));
@@ -4604,7 +4666,7 @@ $('#tabs').addEventListener('click', e => {
   if (!e.target.dataset.f) return;
   filter = e.target.dataset.f;
   [...$('#tabs').children].forEach(b => b.classList.toggle('on', b === e.target));
-  renderList();
+  renderList(); renderTabbar();
 });
 
 // ---- new / edit order dialog ----
@@ -4637,6 +4699,7 @@ function showStep1() {
       <span class="n">${t.items.length} tasks · ready-made</span>
       <small>${esc(mains.slice(0, 4).join(', '))}, and more</small></button>`;
   }).join('') + `
+    <button class="tpl-card alt" data-sale="1">${PEN_ICON}<b>Quick sale (retail)</b><small>Ready-made pieces from Stocks, sold one or a few at a time</small></button>
     <button class="tpl-card alt" data-new="1">${TPL_ICON}<b>New template</b><small>Build a checklist you can reuse on future orders</small></button>
     <button class="tpl-card alt" data-custom="1">${PEN_ICON}<b>Custom checklist</b><small>Build a checklist for this order only</small></button>`;
 }
@@ -4655,6 +4718,7 @@ function showStep2() {
 }
 $('#oTplCards').addEventListener('click', e => {
   const card = e.target.closest('.tpl-card'); if (!card) return;
+  if (card.dataset.sale) { $('#dlgOrder').close(); return quickSale(); }
   if (card.dataset.new) return openTemplateEditor({ newTemplate: true, fromOrder: true });
   chosen = card.dataset.custom ? { custom: true } : card.dataset.starter ? { tpl: ORDER_STARTERS[+card.dataset.starter] } : { tpl: state.templates.find(t => t.id === card.dataset.tpl) };
   showStep2();
@@ -4663,6 +4727,97 @@ $('#oChange').addEventListener('click', showStep1);
 $('#oAddItem').addEventListener('click', () => { $('#oItems').insertAdjacentHTML('beforeend', tplRow()); $('#oItems').lastElementChild.querySelector('.title-in').focus(); });
 $('#oSaveTpl').addEventListener('change', e => { $('#oTplName').hidden = !e.target.checked; if (e.target.checked) $('#oTplName').focus(); });
 $('#btnAddOrder').addEventListener('click', () => openOrderDialog());
+$('#btnSale').addEventListener('click', () => quickSale());
+// Quick sale: one short form. edit = a sale that has not left yet (owners); item = the Stocks item to start with.
+async function quickSale({ edit = null, item = '' } = {}) {
+  const boss = canMoney(), all = stockAll(), items = Object.entries(all).filter(([, sd]) => sd.colors.length).sort((a, b) => !!num(b[1].retail) - !!num(a[1].retail) || (a[1].name || '').localeCompare(b[1].name || ''));
+  const open = (id, c) => { const sd = all[id]; return { id, c, z: '', n: 1, p: '', name: '', sd }; };
+  const blank = id => id && all[id] ? open(id, all[id].colors.length === 1 ? all[id].colors[0] : '') : open(items.length ? '' : '*', '');
+  const lines = edit ? retailLines(edit).map(x => all[x.v.stock] ? { ...open(x.v.stock, stkName(all[x.v.stock].colors, x.v.sc)), z: x.z, n: x.n, p: x.v.p || '' } : { ...open('*', ''), name: x.v.name || x.it.title, z: x.z, n: x.n, p: x.v.p || '' }) : [blank(item)];
+  let get = 'now', pay = 'full';
+  // left on the shelf for this sale; pieces this same sale already holds count as free
+  const left = (l, z) => { const x = stockCell(l.sd, stockUse(l.id, l.sd), l.c, z), own = edit ? stockPieces(edit).filter(p => p.id === l.id && same(p.c, l.c) && same(p.z, z)).reduce((a, p) => a + p.n, 0) : 0; return x.carried ? x.free + own : null; };
+  const fixed = l => !boss && l.sd && retailPrice(l.sd, l.z) > 0; // staff sell at the item's retail price
+  const lineHtml = (l, i) => `<div class="qs-line" data-i="${i}">
+    ${lines.length > 1 ? `<div class="qs-top"><span>Item ${i + 1}</span><button type="button" data-qsrm>Remove</button></div>` : ''}
+    <label>Item<select data-qs="id"><option value="">Pick an item</option>${items.map(([id, sd]) => `<option value="${esc(id)}" ${l.id === id ? 'selected' : ''}>${esc(sd.name)}${num(sd.retail) ? `, ${peso(num(sd.retail))}` : ''}</option>`).join('')}<option value="*" ${l.id === '*' ? 'selected' : ''}>Not in Stocks (type it)</option></select></label>
+    ${l.id === '*' ? `<div class="sk-two"><label>What was sold<input data-qs="name" type="text" maxlength="60" autocomplete="off" value="${esc(l.name)}" placeholder="e.g. Tote bag, black"></label><label>Size<input data-qs="z" type="text" maxlength="10" autocomplete="off" value="${esc(l.z)}" placeholder="Optional"></label></div>` : ''}
+    ${l.sd && l.sd.colors.length > 1 ? `<div class="sk-l">Color</div><div class="sk-chips">${l.sd.colors.map(c => `<button type="button" class="sk-chip${same(c, l.c) ? ' on' : ''}" style="padding-right:10px;cursor:pointer" data-qsc="${esc(c)}" aria-pressed="${same(c, l.c)}">${colorDot(c)}${esc(c)}</button>`).join('')}</div>` : ''}
+    ${l.sd && l.c ? `<div class="sk-l">Size</div><div class="sk-sizes">${l.sd.sizes.map(z => { const f = left(l, z); return `<button type="button" class="sk-size${same(z, l.z) ? ' on' : ''}" data-qsz="${esc(z)}" aria-pressed="${same(z, l.z)}">${esc(z)}<small class="${f > 0 ? '' : 'no'}">${f === null ? 'none' : `${Math.max(0, f)} left`}</small></button>`; }).join('')}</div>` : ''}
+    <div class="sk-two"><label>How many<span class="sk-step"><button type="button" class="ghost" data-qsn="-1" aria-label="Less">−</button><input data-qs="n" type="number" min="1" inputmode="numeric" value="${l.n}" aria-label="How many"><button type="button" class="ghost" data-qsn="1" aria-label="More">+</button></span></label>
+    <label>Price per piece (₱)<input data-qs="p" type="text" inputmode="decimal" autocomplete="off" value="${esc(l.p)}" placeholder="e.g. 650" ${fixed(l) ? 'readonly title="The owner sets this price in Stocks"' : ''}></label></div>
+    <p class="qs-warn" data-qswarn hidden></p></div>`;
+  const seg = (k, v, l) => `<div class="qs-seg" data-seg="${k}">${l.map(([x, t]) => `<button type="button" data-v="${x}" class="${x === v ? 'on' : ''}" aria-pressed="${x === v}">${t}</button>`).join('')}</div>`;
+  const val = id => ($(id)?.value || '').trim(), total = () => r2(lines.reduce((a, l) => a + l.n * num(l.p), 0));
+  const p = prodForm(edit ? `Edit sale: ${edit.client}` : 'Quick sale', `<div id="qsLines"></div><button type="button" class="ghost" id="qsAdd">+ Add another item</button>
+    <h4>Customer</h4><div class="sk-two"><label>Name<input id="qsWho" type="text" maxlength="80" autocomplete="off" value="${esc(edit?.client || '')}" placeholder="Walk-in"></label><label>Phone<input id="qsTel" type="tel" maxlength="30" autocomplete="off" value="${esc(edit?.phone || '')}" placeholder="Optional"></label></div>
+    ${edit ? '' : `<h4>How they get it</h4>${seg('get', get, [['now', 'Taken now'], ['pick', 'For pickup'], ['ship', 'For delivery']])}`}
+    <div class="sk-two"><label><span id="qsDayL">Date sold</span><input id="qsDay" type="date" value="${esc(edit ? edit.due : today())}"></label><label>Note<input id="qsNote" type="text" maxlength="120" autocomplete="off" value="${esc(edit?.desc || '')}" placeholder="e.g. 6 PM"></label></div>
+    <label id="qsAddrF">Delivery address<input id="qsAddr" type="text" maxlength="200" autocomplete="off" value="${esc(edit?.addr || '')}"></label>
+    ${edit ? '' : `<h4>Payment</h4>${seg('pay', pay, [['full', 'Paid in full'], ['part', 'Part paid'], ['no', 'Not paid yet']])}
+    <div class="sk-two" id="qsPayF"><label id="qsAmtF">Amount paid (₱)<input id="qsAmt" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></label><label>Paid through<input id="qsHow" type="text" maxlength="40" autocomplete="off" placeholder="e.g. Cash, GCash"></label></div>`}
+    <div class="qs-sum"><span>Total</span><b id="qsTotal"></b></div>`, edit ? 'Save changes' : 'Save sale', () => {
+    for (const l of lines) {
+      if (!l.id) return 'Pick the item that was sold.';
+      if (l.id === '*' ? !l.name.trim() : !l.c || !l.z) return l.id === '*' ? 'Type what was sold.' : l.c ? `Pick the size of ${l.sd.name}.` : `Pick the color of ${l.sd.name}.`;
+      if (!(l.n > 0)) return 'Enter how many were sold.';
+      if (!num(l.p)) return 'Enter the price per piece.';
+    }
+    const who = val('#qsWho'), day = val('#qsDay'), amt = pay === 'full' ? total() : pay === 'part' ? num(val('#qsAmt')) : 0;
+    if (!edit) {
+      if (!who && (pay !== 'full' || get !== 'now')) return `Enter the customer's name, so you know ${pay !== 'full' ? 'who still owes' : 'whose it is'}.`;
+      if (get === 'now' && (!day || day > today())) return day ? 'The date sold is in the future.' : 'Pick the date it was sold.';
+      if (get === 'ship' && !val('#qsAddr')) return 'Enter the delivery address.';
+      if (pay === 'part' && !amt) return 'Enter the amount paid.';
+      if (pay === 'part' && amt >= total()) return `That is the whole price of ${peso(total())}. Tap "Paid in full" instead.`;
+    }
+    return { who: who || 'Walk-in', day, amt, tel: val('#qsTel'), note: val('#qsNote'), addr: val('#qsAddr'), how: val('#qsHow') };
+  });
+  const form = $('#cBody .stk-form'); form.classList.add('qs');
+  const sums = () => { // the total and the warnings, without redrawing what is being typed
+    $('#qsTotal').textContent = peso(total());
+    form.querySelectorAll('.qs-line').forEach((el, i) => { const l = lines[i], w = el.querySelector('[data-qswarn]'), f = l.sd && l.c && l.z ? left(l, l.z) : undefined;
+      const want = lines.filter(x => x.sd && x.id === l.id && same(x.c, l.c) && same(x.z, l.z)).reduce((a, x) => a + x.n, 0); // the same shirt on two lines
+      w.hidden = f === undefined || want <= (f || 0); if (!w.hidden) w.textContent = `Stocks shows ${f > 0 ? `only ${f}` : 'none'} left. You can still save it; please recount this item.`; });
+  };
+  const draw = () => { $('#qsLines').innerHTML = lines.map(lineHtml).join(''); sums(); };
+  const parts = () => { const now = !edit && get === 'now'; $('#qsDayL').textContent = now ? 'Date sold' : get === 'ship' || edit?.addr ? 'Deliver on' : 'Pickup on';
+    if (now) $('#qsDay').max = today(); else $('#qsDay').removeAttribute('max');
+    $('#qsAddrF').hidden = !edit && get !== 'ship'; if (!edit) { $('#qsPayF').hidden = pay === 'no'; $('#qsAmtF').hidden = pay !== 'part'; $('#qsPayF').style.gridTemplateColumns = pay === 'part' ? '' : '1fr'; } };
+  const reprice = l => { if (l.sd) l.p = retailPrice(l.sd, l.z) || ''; };
+  form.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const i = +b.closest('.qs-line')?.dataset.i, l = lines[i], sg = b.closest('[data-seg]');
+    if (sg) { if (sg.dataset.seg === 'get') get = b.dataset.v; else pay = b.dataset.v; [...sg.children].forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); return parts(); }
+    if (b.id === 'qsAdd') { lines.push(blank('')); return draw(); }
+    if (!l) return;
+    if ('qsrm' in b.dataset) { lines.splice(i, 1); return draw(); }
+    if (b.dataset.qsc) l.c = b.dataset.qsc;
+    if (b.dataset.qsz) { const was = retailPrice(l.sd, l.z); l.z = b.dataset.qsz; if (!num(l.p) || num(l.p) === was) reprice(l); } // a price typed by hand stays
+    if (b.dataset.qsn) l.n = Math.max(1, l.n + +b.dataset.qsn);
+    draw();
+  });
+  form.addEventListener('input', e => { const k = e.target.dataset.qs, l = lines[+e.target.closest('.qs-line')?.dataset.i]; if (!k || !l || k === 'id') return;
+    l[k] = k === 'n' ? Math.max(0, parseInt(e.target.value, 10) || 0) : e.target.value; sums(); });
+  form.addEventListener('change', e => { if (e.target.dataset.qs !== 'id') return; const i = +e.target.closest('.qs-line').dataset.i; lines[i] = { ...blank(e.target.value === '*' ? '' : e.target.value), ...(all[e.target.value] ? {} : { id: e.target.value }), n: lines[i].n }; reprice(lines[i]); draw(); form.querySelector(`.qs-line[data-i="${i}"] select`)?.focus(); });
+  lines.forEach(l => { if (!edit) reprice(l); }); draw(); parts();
+  const v = await p; if (!v) return;
+  const at = new Date().toISOString(), made = lines.map(l => { const name = l.sd ? l.sd.name : l.name.trim(), z = l.z.trim() || 'Pcs';
+    return { ...newItem(name, 0, [z]), done: true, doneAt: at, variants: [{ id: uid(), name, color: l.c, ...(l.sd ? { stock: l.id, sc: l.c } : {}), p: num(l.p), sizes: [{ label: z, n: String(l.n) }] }] }; });
+  if (edit) {
+    const o = state.orders.find(x => x.id === edit.id && !x.deletedAt); if (!o || o.released) return toast(o ? 'It was already released. Tap Undo first.' : 'This was removed by a teammate.');
+    Object.assign(o, { client: v.who, desc: v.note, due: v.day, items: made, price: String(retailSum({ items: made })) });
+    if (v.tel) o.phone = v.tel; else delete o.phone; if (v.addr) o.addr = v.addr; else delete o.addr;
+    save(); render(); return toast('Sale saved');
+  }
+  const now = get === 'now', me = myName(), day = now ? v.day : today();
+  const o = { id: uid(), retail: true, client: v.who, desc: v.note, due: now ? '' : v.day, created: at, templateName: '', items: made, ...(me ? { by: me } : {}), ...(v.tel ? { phone: v.tel } : {}), ...(get === 'ship' ? { addr: v.addr } : {}),
+    ...(now ? { released: { how: 'Picked up', at: day === today() ? at : new Date(day + 'T12:00').toISOString(), ...(me ? { by: me } : {}) } } : {}) };
+  const note = [pay === 'part' ? 'Down payment' : '', v.how].filter(Boolean).join(', ').slice(0, 60);
+  if (!boss) { o.dp = pay === 'full' ? 'paid' : 'due'; if (v.amt) setTimeout(() => staffPay(o, v.amt, note, day), 0); }
+  else if (v.amt) o.payments = [{ id: uid(), amt: v.amt, date: day, note, ...(me ? { by: me } : {}) }];
+  state.orders.unshift(o); filter = 'retail'; [...$('#tabs').children].forEach(b => b.classList.toggle('on', b.dataset.f === 'retail'));
+  save(); render(); renderTabbar(); toast(`Sale saved: ${retailTxt(o)}, ${peso(retailSum(o))}`);
+}
 $('#oCancel').addEventListener('click', () => $('#dlgOrder').close());
 $('#oClient').addEventListener('keydown', e => { if (e.key === 'Enter' && $('#oCustom').hidden) $('#oSave').click(); });
 $('#oSave').addEventListener('click', () => {
@@ -4712,6 +4867,7 @@ $('#main').addEventListener('click', e => {
     });
     return;
   }
+  if (id === 'btnEditSale') return quickSale({ edit: o });
   if (id === 'btnDelOrder') return deleteOrder(o);
   if (id === 'btnArchiveOrder') return settleStock(o).then(ok => { const x = ok && state.orders.find(y => y.id === o.id); if (!x) return; archiveOrder(x); save(); render(); toast('Moved to Archive. Open it from Archive in the sidebar.'); });
   if (id === 'btnPrint') return printOrder();
@@ -5047,7 +5203,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search) || (localStorage.getItem('opsChecklist.joinCode') && !localStorage.getItem('opsChecklist.solo'))) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); if (!window.JOIN_IOS) history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=73').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=74').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
