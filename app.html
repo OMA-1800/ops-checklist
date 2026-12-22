@@ -334,6 +334,7 @@
   .stk-form .sk-l { font-size: 13px; color: var(--muted); margin-top: 4px; } .stk-form .sk-l span { opacity: .7; font-size: 12px; margin-left: 4px; }
   .sk-chips { display: flex; flex-wrap: wrap; gap: 6px; } .sk-pick { margin-top: -2px; } .sk-none { font-size: 13px; color: var(--muted); }
   .sk-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+  .inc-pat { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; } .sug-new { font-size: 13px; color: var(--ok); }
   .sk-sug { margin-top: -4px; } .sk-sug:empty { display: none; } .sk-sug .sk-chip { min-height: 36px; color: var(--text); } .pr-here { margin: 0; font-size: 13px; color: var(--ok); }
   .sk-chip.on { border-style: solid; border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 600; cursor: default; padding-right: 4px; }
   .sk-chip.on button { border: 0; background: none; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; cursor: pointer; }
@@ -2174,12 +2175,13 @@ function costing(id, b, s = batchState(b), rate = key => labOf(id, key)) {
 function incoming(id) {
   const out = [];
   prodList('batch').forEach(([, b]) => { if (b.item !== id) return; const s = batchState(b); if (!s.open) return;
-    let c = out.find(x => same(x.color, b.color)); if (!c) out.push(c = { color: b.color, name: b.itemName, n: {}, cut: 0, sew: 0, ready: 0, rolls: 0 });
+    let c = out.find(x => same(x.color, b.color)); if (!c) out.push(c = { color: b.color, name: b.itemName, n: {}, cut: 0, sew: 0, ready: 0, rolls: 0, pats: [] });
+    if (b.patName) c.pats = uniq([...c.pats, b.patName]);
     addN(c.n, s.toSew); s.sews.forEach(w => addN(c.n, w.left)); addN(c.n, s.toStock);
     c.cut += pcsOf(s.toSew); c.sew += s.sews.reduce((a, w) => a + pcsOf(w.left), 0); c.ready += pcsOf(s.toStock); c.rolls = r2(c.rolls + s.rollsLeft); });
   return out;
 }
-const comingLine = c => `<li>${colorDot(c.color)}<span><b>${esc(c.color)}</b> ${[c.ready && `${c.ready} received, not yet in Stocks`, c.sew && `${c.sew} at sewing`, c.cut && `${c.cut} cut, waiting for sewing`, c.rolls && `${rollsTxt(c.rolls)} still at cutting`].filter(Boolean).join(', ')}</span>${pcsOf(c.n) ? `<b>${pcsOf(c.n)} pcs</b>` : ''}</li>`;
+const comingLine = c => `<li>${colorDot(c.color)}<span><b>${esc(c.color)}</b> ${[c.ready && `${c.ready} received, not yet in Stocks`, c.sew && `${c.sew} at sewing`, c.cut && `${c.cut} cut, waiting for sewing`, c.rolls && `${rollsTxt(c.rolls)} still at cutting`].filter(Boolean).join(', ')}${c.pats.length ? `<small class="inc-pat">Pattern: ${esc(c.pats.join(', '))}</small>` : ''}</span>${pcsOf(c.n) ? `<b>${pcsOf(c.n)} pcs</b>` : ''}</li>`;
 // Average cost of one piece of a stock item in one color, from its finished batches that have every price; 0 = not known. Owners only.
 function itemCost(id, color) {
   let n = 0, sum = 0; if (!canMoney()) return 0;
@@ -2294,7 +2296,7 @@ function renderProd() {
   const perPc = (id, v, what) => !canMoney() ? '' : v ? `<span class="pr-tag">${peso(v)} per piece</span>` : `<button class="pr-set" data-pr="cost" data-pid="${esc(id)}">Set ${what} price</button>`;
   const card = (id, color, name, meta, q, body, acts) => `<article class="pr-card"><div class="pr-top">${swatch(id, color)}<div class="pr-main"><div class="pr-n"><b>${esc(name)}</b> ${esc(color || '')}</div><div class="pr-i">${meta.filter(Boolean).map(m => `<span>${m}</span>`).join('')}</div></div>${q}</div>${body}<div class="pr-a">${acts}</div></article>`;
   const lastOf = (x, t) => x.b.steps.filter(y => y.t === t).at(-1)?.id;
-  const job = (x, meta, q, body, acts, step) => card(x.b.fab, x.b.color, x.b.itemName, meta, q, body, `${acts}${step ? btn('fix', x.id, 'Edit or undo', false, step) : ''}${canMoney() ? btn('cost', x.id, 'Costing') : ''}${btn('hist', x.id, 'History')}${canMoney() ? btn('erase', x.id, 'Erase') : ''}`);
+  const job = (x, meta, q, body, acts, step) => card(x.b.fab, x.b.color, x.b.itemName, [x.b.patName && `Pattern: ${esc(x.b.patName)}`, ...meta], q, body, `${acts}${step ? btn('fix', x.id, 'Edit or undo', false, step) : ''}${canMoney() ? btn('cost', x.id, 'Costing') : ''}${btn('hist', x.id, 'History')}${canMoney() ? btn('erase', x.id, 'Erase') : ''}`);
   const line = html => html ? `<div class="pr-line">${html}</div>` : '';
   const usedUp = fabs.filter(([, f]) => !(f.rolls > 0)); // no rolls left: shown in Records
   const dept = (k, title, total, body, empty, sub = '') => `<section class="pr-dept" id="pr-${k}"><div class="pr-dh">${deptIco(k)}<h3>${title}</h3>${total}</div>${body && sub ? `<div class="pr-who pr-sub"><b>${sub}</b></div>` : ''}${body || `<p class="pr-none">${empty}</p>`}</section>`;
@@ -2326,7 +2328,7 @@ function renderProd() {
     <nav class="pr-flow" aria-label="Production steps">${stop('tela', here, here === 1 ? 'roll' : 'rolls', 'Fabric')}${stop('cut', atCut, atCut === 1 ? 'roll' : 'rolls', 'Cutting', cutPcs ? `+ ${cutPcs} pcs cut` : '')}${stop('sew', atSew, 'pcs', 'Sewing')}${stop('stk', wait, 'pcs', 'For Stocks')}</nav>
     <div class="pr-cols">
     ${dept('tela', 'Fabric', worth ? `<span class="pr-worth">${peso(worth)} in all</span>` : '', fabs.filter(([, f]) => f.rolls > 0).map(([id, f]) => { const out = r2(sum(cutting.filter(x => x.b.fab === id), x => x.s.rollsLeft)), cost = costOf(id);
-      return card(id, f.color, f.name, [f.kg && `${r2(f.kg)} kg`, cost && `${peso(cost)} per kg`, out && `${rollsTxt(out)} at cutting`], rolls(f.rolls), line(`${f.use ? `<span class="pr-tag">For ${esc(f.use)}</span>` : ''}${patTick(id, f.pat)}`),
+      return card(id, f.color, f.name, [f.patName && `Pattern: ${esc(f.patName)}`, f.kg && `${r2(f.kg)} kg`, cost && `${peso(cost)} per kg`, out && `${rollsTxt(out)} at cutting`], rolls(f.rolls), line(`${f.use ? `<span class="pr-tag">For ${esc(f.use)}</span>` : ''}${patTick(id, f.pat)}`),
         `${btn('send', id, 'Send to cutting', true)}${btn('rolls', id, 'Add rolls')}${btn('fabedit', id, 'Edit')}`); }).join(''), usedUp.length ? 'No fabric here now. To buy a used up fabric again, tap Add rolls on it in Records, or tap "+ New fabric".' : 'No fabric yet. Tap "+ New fabric" and enter how many rolls you have.', 'In the shop')}
     ${dept('cut', 'Cutting Department', '', people(cutting, x => x.b.cutter, x => x.s.rollsLeft, rolls, x => job(x, [esc(x.b.fabName), x.b.kg && `${r2(x.b.kg)} kg sent`, daysAgo(x.b.at)], rolls(x.s.rollsLeft), line(patTick(x.id, x.b.pat) + perPc(x.id, labOf(x.id, 'cut') || lastRate('cut', x.b.cutter, x.b.itemName), 'cutting')), btn('cut', x.id, 'Record cut', true), lastOf(x, 'cut') || 'sent'))
       + (toSew.length ? `<div class="pr-who"><b>Cut, ready for sewing</b></div>${toSew.map(x => job(x, [`Cut by ${esc(x.b.cutter)}`], pcs(pcsOf(x.s.toSew)), sizeBoxes(x.s.toSew), btn('sew', x.id, 'Send to sewing', true), lastOf(x, 'cut'))).join('')}` : ''), 'Nothing here. Tap "Send to cutting" on a fabric.')}
@@ -2366,9 +2368,9 @@ const priceIn = (v, label, eg = 'e.g. 190') => canMoney() ? `<label>${label}<inp
 // Everything bought or made before, to pick from while typing in New fabric. Fabric that was deleted is still known from its batches.
 function pastFabrics() {
   const out = [], put = f => { if (f.name && !out.some(x => same(x.name, f.name) && same(x.color, f.color))) out.push(f); };
-  prodList('tela').forEach(([id, f]) => put({ id, name: f.name, color: f.color || '', use: f.use || '', pat: !!f.pat, price: costOf(id), rolls: f.rolls }));
+  prodList('tela').forEach(([id, f]) => put({ id, name: f.name, color: f.color || '', use: f.use || '', pat: !!f.pat, patName: f.patName || '', price: costOf(id), rolls: f.rolls }));
   prodList('batch').sort((a, b) => String(b[1].at).localeCompare(String(a[1].at))).forEach(([id, b]) => { const n = (b.fabName || '').trim(), c = b.color || '', cut = c && n.toLowerCase().endsWith(' ' + c.toLowerCase());
-    if (!prodAll()[b.fab]) put({ name: cut ? n.slice(0, -c.length).trim() : n, color: cut ? c : '', use: b.itemName, pat: true, price: costOf(id), rolls: 0 }); });
+    if (!prodAll()[b.fab]) put({ name: cut ? n.slice(0, -c.length).trim() : n, color: cut ? c : '', use: b.itemName, pat: true, patName: b.patName || '', price: costOf(id), rolls: 0 }); });
   return out;
 }
 const uniq = l => l.filter((x, i) => x && l.findIndex(y => same(x, y)) === i);
@@ -2378,7 +2380,8 @@ function fabricHelp() { // New fabric: chips under the boxes, and a note when th
   let auto = {}; // what was filled in by itself; it is replaced by the next pick, what the user typed is not
   const fill = (k, v) => { const i = box(k); if (!i || !v || (i.value && i.value !== auto[k])) return; i.value = auto[k] = String(v); };
   let patSet = false; box('prPat').onchange = () => { patSet = true; };
-  const take = f => { if (!patSet) box('prPat').checked = !!(f.pat && f.use); fill('prColor', f.color); fill('prUse', f.use); fill('prPrice', f.price); };
+  const drawPat = patHelp(() => box('prUse').value);
+  const take = f => { fill('prPatName', f.patName); if (!patSet) box('prPat').checked = !!(f.pat && f.use); fill('prColor', f.color); fill('prUse', f.use); fill('prPrice', f.price); };
   const draw = () => {
     const name = box('prName').value, color = box('prColor').value, use = box('prUse').value, mine = past.filter(f => same(f.name, name)), done = mine.some(f => same(f.color, color));
     const chip = (k, i, t, c) => `<button type="button" class="sk-chip" data-${k}="${i}">${c == null ? '' : colorDot(c)}${esc(t)}</button>`;
@@ -2386,7 +2389,8 @@ function fabricHelp() { // New fabric: chips under the boxes, and a note when th
     const colors = uniq([...mine.map(f => f.color), ...(color ? [...past.map(f => f.color), ...COLOR_SUGGESTIONS] : [])]).filter(c => has(c, color) && !same(c, color));
     $('#sugColor').innerHTML = done && !color ? '' : colors.slice(0, 6).map(c => chip('sugc', esc(c), c, c)).join('');
     const uses = uniq([...makes, 'T-shirt', 'Shorts', 'Pants', 'Hoodie', 'Jersey', 'Polo shirt']);
-    $('#sugUse').innerHTML = uses.some(u => same(u, use)) ? '' : uses.filter(u => has(u, use)).slice(0, 6).map(u => chip('sugu', esc(u), u)).join('');
+    const useHits = uses.some(u => same(u, use)) ? [] : uses.filter(u => has(u, use)).slice(0, 6);
+    $('#sugUse').innerHTML = useHits.map(u => chip('sugu', esc(u), u)).join('') + (use.trim() && !useHits.length && !uses.some(u => same(u, use)) ? isNewNote(use) : ''); drawPat();
     const here = mine.find(f => f.id && same(f.color, color)); $('#prHere').hidden = !here;
     if (here) $('#prHere').textContent = here.rolls > 0 ? `You already have this fabric (${rollsTxt(here.rolls)}). The new rolls will be added to it.` : 'You had this fabric before. The new rolls will be added to its record.';
   };
@@ -2400,6 +2404,16 @@ function fabricHelp() { // New fabric: chips under the boxes, and a note when th
   draw();
 }
 const makeList = () => `<datalist id="dlMake">${[...new Set([...stockList().map(([, x]) => x.name), 'T-shirt', 'Shorts', 'Pants', 'Hoodie', 'Jersey', 'Polo shirt'])].map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+// The name of the pattern: typed freely, or picked from the ones used before (those for the same thing come first)
+const patNameIn = v => `<label>Pattern name<input id="prPatName" type="text" maxlength="60" autocomplete="off" value="${esc(v || '')}" placeholder="Type a new one, or pick below"></label><div class="sk-chips sk-sug" id="sugPat"></div>`;
+const isNewNote = v => `<span class="sug-new">"${esc(v.trim())}" is new. You can pick it here next time.</span>`;
+function patHelp(useOf) {
+  const all = [...prodList('batch').map(([, b]) => ({ n: b.patName, use: b.itemName })), ...prodList('tela').map(([, f]) => ({ n: f.patName, use: f.use }))].filter(x => x.n), i = $('#prPatName'), first = i.value;
+  const draw = () => { const q = i.value.trim().toLowerCase(), use = useOf(), names = uniq([...all.filter(x => same(x.use, use)), ...all].map(x => x.n)), known = names.some(n => same(n, q)) || same(q, first);
+    const hits = known && q ? [] : names.filter(n => n.toLowerCase().includes(q)).slice(0, 6);
+    $('#sugPat').innerHTML = hits.map(n => `<button type="button" class="sk-chip" data-sugp="${esc(n)}">${esc(n)}</button>`).join('') + (q && !known && !hits.length ? isNewNote(i.value) : ''); };
+  i.oninput = draw; $('#sugPat').onclick = e => { const b = e.target.closest('[data-sugp]'); if (b) { i.value = b.dataset.sugp; draw(); } }; draw(); return draw;
+}
 const patIn = on => `<label class="pr-chk"><input id="prPat" type="checkbox" ${on ? 'checked' : ''}><span>Pattern is ready</span></label>`;
 const patTick = (id, on) => `<label class="pr-chk ${on ? 'on' : ''}"><input type="checkbox" data-prpat="${esc(id)}" ${on ? 'checked' : ''}><span>${on ? 'Pattern ready' : 'No pattern yet'}</span></label>`;
 const prStep = (t, o) => ({ id: uid(), t, at: new Date().toISOString(), by: myName() || '', ...o });
@@ -2417,26 +2431,26 @@ async function prodAct(act, id, sw) {
     let del = false, img = d ? fabPic(id) : '', picWork = false;
     const p = prodForm(d ? `Edit ${d.name}` : 'New fabric', `<label>Fabric name<input id="prName" type="text" maxlength="40" value="${esc(d?.name || '')}" placeholder="e.g. CVC 24s" autocomplete="off"></label>${d ? '' : '<div class="sk-chips sk-sug" id="sugName" aria-label="Fabric you used before"></div>'}
       <label>Color<input id="prColor" type="text" maxlength="30" ${d ? 'list="dlColors"' : ''} autocomplete="off" value="${esc(d?.color || '')}" placeholder="e.g. Black"></label>${d ? '' : '<div class="sk-chips sk-sug" id="sugColor"></div><p class="pr-here" id="prHere" hidden></p>'}
-      <label>What is it for<input id="prUse" type="text" maxlength="60" ${d ? 'list="dlMake"' : ''} autocomplete="off" value="${esc(d?.use || '')}" placeholder="e.g. T-shirt, Shorts, Pants"></label>${d ? makeList() : '<div class="sk-chips sk-sug" id="sugUse"></div>'}${patIn(d?.pat)}<div class="pr-two">${rollsIn('prRolls', d ? d.rolls : '', d ? 'Rolls here now' : 'How many rolls')}${kgIn(d?.kg, d ? 'Kilos here now' : 'How many kilos')}</div>${priceIn(d && costOf(id), 'Price per kilo (₱, only owners see this)')}
+      <label>What is it for<input id="prUse" type="text" maxlength="60" ${d ? 'list="dlMake"' : ''} autocomplete="off" value="${esc(d?.use || '')}" placeholder="Type anything new, or pick below"></label>${d ? makeList() : '<div class="sk-chips sk-sug" id="sugUse"></div>'}${patNameIn(d?.patName)}${patIn(d?.pat)}<div class="pr-two">${rollsIn('prRolls', d ? d.rolls : '', d ? 'Rolls here now' : 'How many rolls')}${kgIn(d?.kg, d ? 'Kilos here now' : 'How many kilos')}</div>${priceIn(d && costOf(id), 'Price per kilo (₱, only owners see this)')}
       <div class="pr-photo"><span id="prPicBox"></span><label class="pr-file">Fabric photo<input id="prPic" type="file" accept="image/*"></label></div>
       ${d ? '<button type="button" class="sk-delbtn" id="prDel">Delete fabric</button>' : ''}`, d ? 'Save' : 'Add fabric',
-      () => del ? { del } : picWork ? 'Wait a moment, the photo is still loading.' : prTxt('#prName') ? { name: prTxt('#prName'), color: prTxt('#prColor', 30), use: prTxt('#prUse', 60), pat: $('#prPat').checked, rolls: Math.max(0, prNum('#prRolls')), kg: Math.max(0, prNum('#prKg')), price: Math.max(0, prNum('#prPrice')), keptR: $('#prRolls').value === $('#prRolls').defaultValue, keptK: $('#prKg').value === $('#prKg').defaultValue } : 'Enter the name of the fabric.');
+      () => del ? { del } : picWork ? 'Wait a moment, the photo is still loading.' : prTxt('#prName') ? { name: prTxt('#prName'), color: prTxt('#prColor', 30), use: prTxt('#prUse', 60), patName: prTxt('#prPatName', 60), pat: $('#prPat').checked, rolls: Math.max(0, prNum('#prRolls')), kg: Math.max(0, prNum('#prKg')), price: Math.max(0, prNum('#prPrice')), keptR: $('#prRolls').value === $('#prRolls').defaultValue, keptK: $('#prKg').value === $('#prKg').defaultValue } : 'Enter the name of the fabric.');
     const showPic = () => { $('#prPicBox').innerHTML = img ? `<img src="${esc(img)}" alt="Fabric photo">` : ''; }; showPic();
     const got = async () => { const f = $('#prPic')?.files?.[0]; if (!f || picWork) return; picWork = true; try { img = await shrinkPic(f); if ($('#prPicBox')) showPic(); } catch (e) { toast(e.message || 'Could not read that picture.'); } finally { picWork = false; } };
     $('#prPic').onchange = got;
-    if (!d) fabricHelp();
+    if (d) patHelp(() => $('#prUse').value); else fabricHelp();
     if (d) $('#prDel').onclick = () => { del = true; $('#cOk').click(); };
     const v = await p; if (!v) return;
     if (v.del) { if (!await askConfirm(`Delete ${d.name}?`, '<p style="margin:0">Its roll count is removed. Batches already at cutting or sewing stay.</p>', 'Delete')) return; if (canMoney() && costOf(id)) await setPrice(id, 0); await changeDocs(['prod/' + id], () => null); return toast('Fabric deleted'); }
     const twin = !d && prodList('tela').find(([, f]) => same(f.name, v.name) && same(f.color, v.color)); // bought again: the same record, not a second one
     if (twin) {
       const [tid, t] = twin, old = costOf(tid), oldKg = t.kg || 0;
-      await changeDocs(['prod/' + tid], (p2, f) => { if (!f) throw sayNo('This fabric was deleted.'); return { ...f, use: v.use || f.use || '', pat: v.pat, rolls: r2(f.rolls + v.rolls), kg: r2((f.kg || 0) + v.kg), img: img || f.img || '' }; });
+      await changeDocs(['prod/' + tid], (p2, f) => { if (!f) throw sayNo('This fabric was deleted.'); return { ...f, use: v.use || f.use || '', patName: v.patName || f.patName || '', pat: v.pat, rolls: r2(f.rolls + v.rolls), kg: r2((f.kg || 0) + v.kg), img: img || f.img || '' }; });
       if (canMoney() && v.price && v.price !== old) await setPrice(tid, old && oldKg && v.kg ? r2((oldKg * old + v.kg * v.price) / (oldKg + v.kg)) : v.price);
       return toast(`Added ${rollsTxt(v.rolls)} to ${t.name} ${t.color || ''}`.trim());
     }
     const fid = d ? id : 't_' + uid();
-    await changeDocs(['prod/' + fid], (p2, cur) => { if (d && !cur) throw sayNo('This fabric was deleted.'); return { ...(cur || { k: 'tela' }), name: v.name, color: v.color, use: v.use, pat: v.pat, rolls: d && v.keptR ? cur.rolls : v.rolls, kg: d && v.keptK ? cur.kg || 0 : v.kg, img }; });
+    await changeDocs(['prod/' + fid], (p2, cur) => { if (d && !cur) throw sayNo('This fabric was deleted.'); return { ...(cur || { k: 'tela' }), name: v.name, color: v.color, use: v.use, patName: v.patName, pat: v.pat, rolls: d && v.keptR ? cur.rolls : v.rolls, kg: d && v.keptK ? cur.kg || 0 : v.kg, img }; });
     if (canMoney()) await setPrice(fid, v.price);
     return toast(d ? 'Saved' : `Added: ${v.name}`);
   }
@@ -2459,19 +2473,20 @@ async function prodAct(act, id, sw) {
       <label>What to make<select id="prItem">${pre < 0 && !typeIt ? '<option value="">Pick one</option>' : ''}${opts.map((o, i) => `<option value="${i}" ${i === pre ? 'selected' : ''}>${esc(o.sd.name)} · ${esc(o.c)}</option>`).join('')}<option value="new" ${typeIt ? 'selected' : ''}>+ Something new (type it)</option></select></label>
       <div id="prNew" class="stk-form" ${typeIt ? '' : 'hidden'}><label>Name<input id="prMake" type="text" maxlength="60" list="dlMake" autocomplete="off" value="${typeIt ? esc(d.use || '') : ''}" placeholder="e.g. Shorts, Pants, Hoodie"></label>${makeList()}
         <label>Color<input id="prMakeCol" type="text" maxlength="30" list="dlColors" autocomplete="off" value="${esc(d.color || '')}"></label>
-        </div>${patIn(d.pat)}
+        </div>${patNameIn(d.patName)}${patIn(d.pat)}
       <div class="sk-l">Sizes in the pattern <span>Tap to turn on or off</span></div><div class="sk-sizes" id="prSz"></div>
       <div class="sk-other"><input id="prSzNew" type="text" maxlength="10" placeholder="Other size, e.g. 32" aria-label="Other size"><button type="button" class="ghost" id="prSzAdd">Add</button></div>`, 'Send to cutting', () => {
       const rolls = prNum('#prRolls'), who = prTxt('#prWho'), isNew = $('#prItem').value === 'new', make = prTxt('#prMake', 60), makeCol = prTxt('#prMakeCol', 30);
       if (isNew && (!make || !makeCol)) return !make ? 'Enter what to make.' : 'Enter its color.';
       if (!newSizes.length) return 'Pick the sizes in the pattern.';
       const o = isNew ? newMake(make, makeCol, []) : opts[$('#prItem').value === '' ? -1 : +$('#prItem').value];
-      return !(rolls > 0) ? 'Enter how many rolls.' : rolls > d.rolls ? `Only ${rollsTxt(d.rolls)} here.` : prNum('#prKg') > (d.kg || 0) ? `Only ${r2(d.kg)} kg here.` : !who ? 'Enter who cuts it.' : !o ? 'Pick what to make.' : { rolls, kg: Math.max(0, prNum('#prKg')), who, o, pat: $('#prPat').checked, sizes: [...newSizes].sort((a, b) => szAt(a) - szAt(b)) }; });
+      return !(rolls > 0) ? 'Enter how many rolls.' : rolls > d.rolls ? `Only ${rollsTxt(d.rolls)} here.` : prNum('#prKg') > (d.kg || 0) ? `Only ${r2(d.kg)} kg here.` : !who ? 'Enter who cuts it.' : !o ? 'Pick what to make.' : { rolls, kg: Math.max(0, prNum('#prKg')), who, o, patName: prTxt('#prPatName', 60), pat: $('#prPat').checked, sizes: [...newSizes].sort((a, b) => szAt(a) - szAt(b)) }; });
     const drawSz = () => { $('#prSz').innerHTML = [...STK_SIZES, ...newSizes.filter(z => szAt(z) === 99)].map(z => { const on = newSizes.some(x => same(x, z)); return `<button type="button" class="sk-size${on ? ' on' : ''}" data-prsz="${esc(z)}" aria-pressed="${on}">${esc(z)}</button>`; }).join(''); };
     const addSz = () => { const i = $('#prSzNew'), z = i.value.trim(); if (z && newSizes.length < 15 && !newSizes.some(x => same(x, z))) newSizes.push(z); szSet = true; i.value = ''; drawSz(); };
     const szFor = () => { if (szSet) return; const i = $('#prItem').value, name = prTxt('#prMake', 60), sd = i === 'new' ? stockList().find(([, x]) => same(x.name, name))?.[1] : opts[i]?.sd; newSizes.splice(0, 99, ...(sd?.sizes || SIZES)); drawSz(); }; szFor();
     let patSet = false; $('#prPat').onchange = () => { patSet = true; };
-    const patFor = () => { if (patSet || !d.use) return; const i = $('#prItem').value; $('#prPat').checked = !!d.pat && same(i === 'new' ? prTxt('#prMake', 60) : opts[i]?.sd.name || '', d.use); }; // the tick on the fabric is for what the fabric is for
+    const making = () => { const i = $('#prItem').value; return i === 'new' ? prTxt('#prMake', 60) : opts[i]?.sd.name || ''; }, drawPat = patHelp(making), patBox = $('#prPatName');
+    const patFor = () => { if (d.use && d.patName && (!patBox.value || patBox.value === d.patName)) patBox.value = same(making(), d.use) ? d.patName : ''; drawPat(); if (patSet || !d.use) return; $('#prPat').checked = !!d.pat && same(making(), d.use); }; // the tick on the fabric is for what the fabric is for
     $('#prItem').onchange = () => { $('#prNew').hidden = $('#prItem').value !== 'new'; patFor(); szFor(); }; $('#prMake').oninput = () => { patFor(); szFor(); };
     $('#prSz').onclick = e => { const z = e.target.closest('[data-prsz]')?.dataset.prsz; if (!z) return; szSet = true; const i = newSizes.findIndex(x => same(x, z)); if (i >= 0) newSizes.splice(i, 1); else if (newSizes.length < 15) newSizes.push(z); drawSz(); };
     $('#prSzAdd').onclick = addSz; $('#prSzNew').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addSz(); } };
@@ -2481,7 +2496,7 @@ async function prodAct(act, id, sw) {
     await changeDocs(['prod/' + id, 'prod/' + bid], (p, cur, docs) => {
       const f = docs['prod/' + id]; if (!f) throw sayNo('This fabric was deleted.');
       if (v.rolls > f.rolls) throw sayNo(`Only ${rollsTxt(f.rolls)} here.`); if (v.kg > (f.kg || 0)) throw sayNo(`Only ${r2(f.kg)} kg here.`);
-      return p === 'prod/' + id ? { ...f, rolls: r2(f.rolls - v.rolls), kg: r2((f.kg || 0) - v.kg) } : { k: 'batch', fab: id, fabName: `${f.name} ${f.color || ''}`.trim(), item: v.o.k, ...(v.o.fresh ? { fresh: true } : {}), itemName: v.o.sd.name, color: v.o.c, sizes: v.sizes, cutter: v.who, rolls: v.rolls, kg: v.kg, pat: v.pat, at, by: myName() || '', st: {}, steps: [] };
+      return p === 'prod/' + id ? { ...f, rolls: r2(f.rolls - v.rolls), kg: r2((f.kg || 0) - v.kg) } : { k: 'batch', fab: id, fabName: `${f.name} ${f.color || ''}`.trim(), item: v.o.k, ...(v.o.fresh ? { fresh: true } : {}), itemName: v.o.sd.name, color: v.o.c, sizes: v.sizes, cutter: v.who, rolls: v.rolls, kg: v.kg, patName: v.patName, pat: v.pat, at, by: myName() || '', st: {}, steps: [] };
     });
     return toast(`${rollsTxt(v.rolls)} sent to ${v.who}`);
   }
@@ -2572,14 +2587,15 @@ const sizes = [...d.sizes], more = () => d.sizes.some(z => szAt(z) < 99) ? STK_S
     const canGet = t === 'back' ? d.steps.filter(y => y.t === 'back' && y.to === x.to && y.id !== x.id).reduce((a, y) => addN(addN(a, y.n, -1), y.rej, -1), { ...d.steps.find(y => y.id === x.to)?.n }) : null;
     const note = { cut: 'How many pieces came out, per size.', sew: 'How many pieces you sent, per size.', back: 'How many you received, per size.', in: 'How many went to Stocks. The count in Stocks changes with it.' }[t];
     let undo = false;
-    const p = prodForm(`Edit: ${d.itemName} ${d.color}`, `<p style="margin:0">${sent ? 'What you sent to cutting.' : note}</p>${sent ? rollsIn('prRolls', d.rolls, 'Rolls sent') + (d.kg ? kgIn(d.kg, 'Kilos sent') : '') + whoIn('Who cuts it', d.cutter, 'Name of the cutter') : t === 'back' ? prRecv(sizes, canGet, x.n, x.rej) : (t === 'sew' ? whoIn('Who sews it', x.who, 'Name of the sewer') : '') + prBoxes(sizes, x.n) + (t === 'cut' ? rollsIn('prRolls', x.rolls, 'Rolls used') : '')}
+    const p = prodForm(`Edit: ${d.itemName} ${d.color}`, `<p style="margin:0">${sent ? 'What you sent to cutting.' : note}</p>${sent ? rollsIn('prRolls', d.rolls, 'Rolls sent') + (d.kg ? kgIn(d.kg, 'Kilos sent') : '') + whoIn('Who cuts it', d.cutter, 'Name of the cutter') + patNameIn(d.patName) : t === 'back' ? prRecv(sizes, canGet, x.n, x.rej) : (t === 'sew' ? whoIn('Who sews it', x.who, 'Name of the sewer') : '') + prBoxes(sizes, x.n) + (t === 'cut' ? rollsIn('prRolls', x.rolls, 'Rolls used') : '')}
       <button type="button" class="sk-delbtn" id="prUndo">${sent ? 'Cancel this batch' : 'Undo this step'}</button>`, 'Save', () => {
       if (undo) return stepBad(d, sw, null) || { undo };
       const who = prTxt('#prWho'), rolls = prNum('#prRolls'), n = prVals('n'), rej = prVals('rej');
       if ((sent || t === 'cut') && !(rolls > 0)) return 'Enter how many rolls.'; if ((sent || t === 'sew') && !who) return 'Enter the name.';
       if (!sent && !pcsOf(n) && !pcsOf(rej)) return 'Enter the pieces, or tap "Undo this step".';
-      const v = sent ? { rolls, kg: d.kg ? Math.max(0, prNum('#prKg')) : d.kg || 0, cutter: who } : t === 'cut' ? { n, rolls } : t === 'sew' ? { n, who } : t === 'back' ? { n, rej } : { n };
+      const v = sent ? { rolls, kg: d.kg ? Math.max(0, prNum('#prKg')) : d.kg || 0, cutter: who, patName: prTxt('#prPatName', 60) } : t === 'cut' ? { n, rolls } : t === 'sew' ? { n, who } : t === 'back' ? { n, rej } : { n };
       return stepBad(d, sw, v) || { v }; });
+    if (sent) patHelp(() => d.itemName);
     $('#prUndo').onclick = () => { undo = true; $('#cOk').click(); undo = false; };
     const got = await p; if (!got) return;
     const v = got.v, back = { sent: `${rollsTxt(d.rolls)} go back to Fabric.`, cut: 'The rolls go back to Cutting Department.', sew: 'The pieces go back to Cut, ready for sewing.', back: 'The pieces go back to Sewing Department.', in: 'The pieces come off Stocks and go back to Ready for Stocks.' }[t];
@@ -2602,7 +2618,7 @@ const sizes = [...d.sizes], more = () => d.sizes.some(z => szAt(z) < 99) ? STK_S
 // One step of a batch in words, its value as text (to notice a teammate's change), the batch with that step replaced or removed, and why that can't be done
 const stepTxt = (d, x) => !x ? `Sent ${rollsTxt(d.rolls)}${d.kg ? `, ${r2(d.kg)} kg,` : ''} to ${esc(d.cutter)}` : x.t === 'cut' ? `Cut ${pcsOf(x.n)} pcs from ${rollsTxt(x.rolls)}` : x.t === 'sew' ? `Sent ${pcsOf(x.n)} pcs to ${esc(x.who)}` : x.t === 'back' ? `Received ${pcsOf(x.n)} good pcs from ${esc(d.steps.find(y => y.id === x.to)?.who || '')}${pcsOf(x.rej) ? `, ${pcsOf(x.rej)} reject or missing` : ''}` : `Added ${pcsOf(x.n)} pcs to Stocks`;
 const fixTxt = x => x.fix ? `. Edited${x.fix.by ? ` by ${esc(x.fix.by)}` : ''}, ${fmtShort(x.fix.at)}` : '';
-const stepSig = x => JSON.stringify([x.rolls, x.kg, x.cutter, x.who, ...[x.n, x.rej].map(n => Object.entries(n || {}).sort((a, b) => a[0] < b[0] ? -1 : 1))]);
+const stepSig = x => JSON.stringify([x.rolls, x.kg, x.cutter, x.who, x.patName || '', ...[x.n, x.rej].map(n => Object.entries(n || {}).sort((a, b) => a[0] < b[0] ? -1 : 1))]);
 const stepPut = (b, sid, v) => sid === 'sent' ? { ...b, ...v } : { ...b, steps: v ? b.steps.map(y => y.id === sid ? { ...y, ...v } : y) : b.steps.filter(y => y.id !== sid) };
 function stepBad(b, sid, v) {
   if (sid === 'sent' && !v) return b.steps.length ? 'Undo the later steps first, then cancel the batch.' : '';
@@ -4750,7 +4766,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search) || (localStorage.getItem('opsChecklist.joinCode') && !localStorage.getItem('opsChecklist.solo'))) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); if (!window.JOIN_IOS) history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=65').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=66').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
