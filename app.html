@@ -325,7 +325,7 @@
   .pr-chk, .stk-form label.pr-chk { display: inline-flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 32px; cursor: pointer; } .pr-chk input, .stk-form .pr-chk input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--ok); }
   .pr-chk input { appearance: none; -webkit-appearance: none; border: 1.5px solid currentColor; border-radius: 5px; background: none; padding: 0; } .pr-chk input:checked { border-color: var(--ok); background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E") center/100% no-repeat; }
   .pr-line .pr-chk { color: var(--danger); border: 1px solid currentColor; } .pr-line .pr-chk.on { color: var(--ok); } .stk-form label.pr-chk { color: var(--text); font-size: 14px; }
-  .pr-cost { width: 100%; border-collapse: collapse; } .pr-cost th { text-align: left; font-weight: 500; color: var(--muted); } .pr-cost th, .pr-cost td { padding: 6px 4px; } .pr-cost td, .pr-cost thead th + th { text-align: right; } .pr-cost tbody tr:last-child > * { border-top: 1px solid var(--line); font-weight: 700; color: var(--text); }
+  .pr-cost { width: 100%; border-collapse: collapse; } .pr-cost th small { display: block; font-size: 12.5px; font-weight: 400; line-height: 1.4; } .pr-cost td { vertical-align: top; white-space: nowrap; } .pr-cost th { text-align: left; font-weight: 500; color: var(--muted); } .pr-cost th, .pr-cost td { padding: 6px 4px; } .pr-cost td, .pr-cost thead th + th { text-align: right; } .pr-cost tbody tr:last-child > * { border-top: 1px solid var(--line); font-weight: 700; color: var(--text); }
   .pr-empty { margin: 10px 0 0; color: var(--muted); font-size: 13.5px; }
   .pr-hist { margin: 0; padding-left: 20px; display: grid; gap: 10px; } .pr-hist span { font-size: 12.5px; }
   .stk-key { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; font-size: 12.5px; }
@@ -2189,7 +2189,8 @@ function itemCost(id, color) {
     const k = b.steps.filter(x => x.t === 'in').reduce((a, x) => a + pcsOf(x.n), 0), c = k && costing(bid, b, s); if (!c || c.no.length || !c.good) return; n += k; sum += k * c.per; });
   return n ? sum / n : 0;
 }
-const batchCost = (id, b) => (b.kg || 0) * (costOf(id) || costOf(b.fab));
+const kiloPrice = (id, b) => costOf(id) || costOf(b.fab); // the price this batch was cut at, else the fabric's price now
+const batchCost = (id, b) => (b.kg || 0) * kiloPrice(id, b);
 const fabPic = id => { const i = prodAll()[id]?.img; return typeof i === 'string' && i.startsWith('data:image/') ? i : ''; };
 const picBtn = id => fabPic(id) ? `<button class="pr-pic" data-pr="pic" data-pid="${esc(id)}" aria-label="See the fabric photo"><img src="${esc(fabPic(id))}" alt=""></button>` : '';
 async function shrinkPic(file) { // small enough to live on the fabric's own record
@@ -2549,8 +2550,11 @@ const sizes = [...d.sizes], more = () => d.sizes.some(z => szAt(z) < 99) ? STK_S
     if (!canMoney()) return;
     const sews = d.steps.filter(x => x.t === 'sew'), inp = (key, label) => `<label>${label}<input data-lab="${esc(key)}" type="number" min="0" step="0.01" inputmode="decimal" value="${labOf(id, key) || ''}" placeholder="0"></label>`;
     const val = key => Math.max(0, r2($(`#cBody [data-lab="${key}"]`)?.value));
-    const table = () => { const c = costing(id, d, s, val), l = (n, x) => `<tr><th>${n}</th><td>${x ? peso(x) : '–'}</td><td>${x && c.good ? peso(x / c.good) : '–'}</td></tr>`;
-      return `<table class="pr-cost"><thead><tr><th></th><th>Total</th><th>Per piece</th></tr></thead><tbody>${l('Fabric', c.fabric)}${l('Cutting', c.cut)}${l('Sewing', c.sew)}${l('Cost', c.all)}</tbody></table><p class="pr-empty">${c.good ? `Shared by ${c.good} good pieces. Cutting counts every piece cut, sewing counts only good pieces.${s.open ? ' Not final yet: this batch is still open.' : ''}` : 'The cost per piece shows once good pieces are received from sewing.'}${c.fabric ? '' : ' For the fabric cost, the fabric needs its kilos and price per kilo.'}</p>`; };
+    const table = () => { const c = costing(id, d, s, val), l = (n, x, how) => `<tr><th>${n}${how ? `<small>${how}</small>` : ''}</th><td>${x ? peso(x) : '–'}</td><td>${x && c.good ? peso(x / c.good) : '–'}</td></tr>`;
+      const kg = r2(d.kg || 0), kp = kiloPrice(id, d), times = (n, v, w = 'pcs') => n && v ? `${n} ${w} × ${peso(v)}` : '';
+      const fab = kg && kp ? `${kg} kg × ${peso(kp)} per kg` : kg ? `${kg} kg, no price per kilo yet` : kp ? `${peso(kp)} per kg, no kilos entered` : '';
+      const sewn = sews.map(x => times(d.steps.filter(y => y.t === 'back' && y.to === x.id).reduce((a, y) => a + pcsOf(y.n), 0), val(x.id), 'good pcs')).filter(Boolean).join('<br>');
+      return `<table class="pr-cost"><thead><tr><th></th><th>Total</th><th>Per piece</th></tr></thead><tbody>${l('Fabric', c.fabric, fab)}${l('Cutting', c.cut, times(pcsOf(s.cut), val('cut')))}${l('Sewing', c.sew, sewn)}${l('Cost', c.all)}</tbody></table><p class="pr-empty">${c.good ? `Shared by ${c.good} good pieces. Cutting counts every piece cut, sewing counts only good pieces.${s.open ? ' Not final yet: this batch is still open.' : ''}` : 'The cost per piece shows once good pieces are received from sewing.'}${c.fabric ? '' : ' For the fabric cost, the fabric needs its kilos and price per kilo.'}</p>`; };
     const p = askConfirm(`Costing: ${d.itemName} ${d.color}`, `<div class="stk-form">${inp('cut', `Cutting price per piece (${esc(d.cutter)}, ${pcsOf(s.cut)} pcs cut)`)}${sews.map(x => inp(x.id, `Sewing price per piece (${esc(x.who)}, ${pcsOf(x.n)} pcs)`)).join('')}<div id="prCost"></div></div>`, 'Save');
     const draw = () => { $('#prCost').innerHTML = table(); }; draw(); $('#cBody').oninput = draw;
     const go = await p, vals = ['cut', ...sews.map(x => x.id)].map(k => [k, val(k)]); $('#cBody').oninput = null; if (!go) return;
@@ -4766,7 +4770,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search) || (localStorage.getItem('opsChecklist.joinCode') && !localStorage.getItem('opsChecklist.solo'))) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); if (!window.JOIN_IOS) history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=66').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=67').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
