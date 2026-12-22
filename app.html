@@ -303,6 +303,10 @@
   .pr-sizes { display: flex; flex-wrap: wrap; gap: 6px; } .pr-sizes .pr-sz { min-width: 46px; padding: 5px 8px; border-radius: 10px; background: var(--panel-2); text-align: center; font-size: 12px; color: var(--muted); } .pr-sizes .pr-sz b { display: block; font-size: 17px; line-height: 1.2; color: var(--text); } .pr-sz b { font-size: 15px; }
   .pr-st { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--panel-2); width: fit-content; max-width: 100%; } .pr-st button { border: 0; background: none; padding: 7px 12px; border-radius: 8px; font-size: 13px; color: var(--muted); }
   .pr-st button.on { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); } .pr-st button.sew.on { color: var(--c-cut); } .pr-st button.ready.on { color: var(--ok); }
+  #reDate::-webkit-calendar-picker-indicator { filter: invert(.55); }
+  .rec-num { display: grid; justify-items: start; text-align: left; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); font: inherit; cursor: pointer; } .rec-num:hover, .rec-num.on { border-color: var(--accent); } .rec-num.on { background: var(--accent-soft); }
+  .pr-sum:has(.rec-num) > div { padding: 11px 14px; } .rec-panel { margin-top: 18px; } .rec-row { cursor: default; } .rec-row:hover { background: none; } .rec-row [data-open] { cursor: pointer; } .rec-row > div:first-child { min-width: 0; overflow-wrap: anywhere; } .rec-r { display: flex; align-items: center; gap: 12px; } .rec-r b { font-variant-numeric: tabular-nums; white-space: nowrap; } .rec-r small { color: var(--muted); max-width: 110px; }
+  .rec-g { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 6px; font-size: 14px; color: var(--muted); } .rec-g b { color: var(--text); font-variant-numeric: tabular-nums; } .drow .m.rec-odd { color: var(--danger); }
   .rec-old { cursor: default; } .prod-dash .drow .when { text-align: right; }
   .pr-month { display: flex; align-items: center; gap: 10px; margin-top: 18px; color: var(--muted); font-size: 14px; } .pr-month select { min-height: 42px; width: 100%; max-width: 280px; font-weight: 600; }
   .pr-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px 18px; margin-top: 16px; } .pr-sum div { display: grid; } .pr-sum b { font-size: 24px; line-height: 1.2; font-variant-numeric: tabular-nums; } .pr-sum span { font-size: 13px; color: var(--muted); }
@@ -1635,7 +1639,7 @@ window.ops = {
   starterTemplates: () => [TSHIRT_TEMPLATE()], // a brand-new team starts with the T-shirt checklist
   face: (name, size, uid) => faceOf(name, size, uid), pickFace: () => pickFace(),
   signedOut: () => setTimeout(() => location.replace(location.pathname), 700), // a fresh start: the sign-in card, nothing of the team in memory
-  teamChanged: () => { selectedId = null; recMonth = ''; mineWho = ''; missionFormOpen = false; ibConv = null; Object.keys(ibDraft).forEach(k => delete ibDraft[k]); render(); }, // another team is shown: start from its order list
+  teamChanged: () => { selectedId = null; recMonth = ''; recOpen = ''; mineWho = ''; missionFormOpen = false; ibConv = null; Object.keys(ibDraft).forEach(k => delete ibDraft[k]); render(); }, // another team is shown: start from its order list
   welcome: title => { document.getElementById('dlgAccount')?.close(); missionBanner('welcome', title); }, // dialogs sit above everything, so close it first
   roleChanged: () => render(),
   dpState: o => num(o.price) && downOf(o) ? (needsDown(o) ? 'due' : 'paid') : '',
@@ -2156,7 +2160,7 @@ function renderStock() {
 // In a team: shops/{id}/prod (members write). t_ = a fabric {k:'tela', name, color, rolls and kg (here), img, use (what it is for), pat (its pattern is ready)}.
 // b_ = a batch {k:'batch', fab, fabName, item, itemName, color, sizes, cutter, rolls, kg, pat, at, by, st: {sewId: status}, steps}.
 // steps, in order: cut {rolls, n} | sew {who, n} | back {to: sew step id, n, rej} | in {n} (added to Stocks). n and rej = {size: pcs}. All counts come from the steps.
-let prodTab = '', recTab = '', recMonth = ''; // Records page: recTab '' = Orders (owners only), '1' = Production; recMonth = the open month, 'YYYY-MM' ('' = this month)
+let prodTab = '', recTab = '', recMonth = '', recOpen = ''; // recOpen = the number opened in Records > Orders: 'sales', 'got' or 'due'. Records page: recTab '' = Orders (owners only), '1' = Production; recMonth = the open month, 'YYYY-MM' ('' = this month)
 const prodAll = () => { if (window.SYNC?.shop) return window.SYNC.prod || {}; try { return JSON.parse(localStorage.getItem(PROD_KEY) || '{}'); } catch (e) { return {}; } };
 const prodList = k => Object.entries(prodAll()).filter(([, d]) => d.k === k);
 // Price per kilo: owners only, so in a team it is kept in shops/{id}/money, never on the fabric itself. A batch keeps the price it was cut at.
@@ -2274,23 +2278,63 @@ function loadRecArch() {
   const mine = recArch = { key, at: Date.now(), list: recArch.key === key ? recArch.list : [], state: 'load' };
   archiveStore.list().then(l => { mine.list = l.filter(Boolean); mine.state = ''; }, () => { mine.state = 'fail'; }).then(() => { if (recArch === mine && view === 'rec' && !selectedId) render(); });
 }
+const recNum = (k, n, l) => `<button type="button" class="rec-num ${recOpen === k ? 'on' : ''}" data-recopen="${k}" aria-expanded="${recOpen === k}"><b>${peso(n)}</b><span>${l}</span></button>`;
+// What one number is made of. The number itself is a sum, so the price or the payment is what gets edited.
+function recPanel(k, list, pays, unpaid, ids, bare) {
+  // Collected: beside each payment, what is odd or still open about its order
+  const state1 = (o, p) => { const over = num(o.price) ? -balanceOf(o) : 0, twice = pays.filter(x => x.o === o && x.amt === num(p.amt) && x.p.date === p.date).length > 1;
+    const bad = [twice && 'Same amount and date twice, please check', over > 0.004 && `Paid ${peso(over)} more than the price`, !num(o.price) && 'This order has no price yet'].filter(Boolean).join('. ');
+    return bad ? `<div class="m rec-odd">${bad}</div>` : owes(o) ? `<div class="m">${peso(balanceOf(o))} still to collect, not counted here</div>` : ''; };
+  const group = (t, l) => l.length ? `<p class="rec-g"><span>${t}</span><b>${peso(l.reduce((a, x) => a + x.amt, 0))}</b></p><div class="dlist">${l.sort((a, b) => String(b.p.date).localeCompare(String(a.p.date))).map(({ o, p, amt }) => row(o, [fmtDate(p.date), p.note, p.by && `by ${p.by}`, p.fix && `edited by ${p.fix.by || 'an owner'}`], peso(amt), 'Edit', 'pay', p.id, state1(o, p))).join('')}</div>` : '';
+  const row = (o, meta, amt, label, act, pid, more = '') => { const here = ids.has(o.id);
+    return `<div class="drow rec-row"><div${here ? ` data-open="${o.id}"` : ''}><div class="t">${esc(o.client)}</div><div class="m">${[jo(o), ...meta].filter(Boolean).map(esc).join(', ')}</div>${more}</div><div class="rec-r"><b>${amt}</b>${here ? `<button type="button" class="ghost" data-rece="${act}" data-oid="${esc(o.id)}"${pid ? ` data-pay="${esc(pid)}"` : ''}>${label}</button>` : '<small>Archived. Restore it to edit.</small>'}</div></div>`; };
+  const [title, rows, none] = k === 'sales' ? ['Sales', list.map(o => row(o, [`${orderPcs(o)} pcs`, num(o.unit) && `${peso(num(o.unit))} per piece`], num(o.price) ? peso(num(o.price)) : 'No price yet', num(o.price) ? 'Edit' : 'Add price', 'price')), 'No order was released in this month.']
+    : ['To collect', [...unpaid.map(o => row(o, [`${peso(paidOf(o))} of ${peso(num(o.price))} paid`, o.released ? 'released' : 'in progress'], peso(balanceOf(o)), 'Add payment', 'add')), ...bare.map(o => row(o, [paidOf(o) && `${peso(paidOf(o))} paid`, o.released ? 'released' : 'in progress'], 'No price yet', 'Add price', 'price', '', '<div class="m rec-odd">Its balance is not counted until it has a price</div>'))], 'Nothing to collect. Every order with a price is paid.'];
+  if (k === 'got') return `<section class="rec-panel"><h3>Collected <small>${pays.length || ''}</small></h3>${group('From released orders', pays.filter(x => list.includes(x.o) || x.o.released)) + group('From orders still in progress, like down payments', pays.filter(x => !list.includes(x.o) && !x.o.released)) || '<div class="dlist"><p class="dash-empty">No payment in this month.</p></div>'}</section>`;
+  return `<section class="rec-panel"><h3>${title} <small>${rows.length || ''}</small></h3><div class="dlist">${rows.join('') || `<p class="dash-empty">${none}</p>`}</div></section>`;
+}
+async function recEdit(act, oid, pid) {
+  const find = () => state.orders.find(o => o.id === oid && !o.deletedAt), o = find(); if (!canMoney() || !o) return;
+  const gone = () => toast('This was removed by a teammate.'), money = (id, l, v) => `<label>${l}<input id="${id}" type="text" inputmode="decimal" autocomplete="off" value="${v || ''}" placeholder="0"></label>`;
+  if (act === 'price') {
+    const unit = num(o.unit), v = await prodForm(`Price: ${o.client}`, `${money('rePrice', 'Price of the order (₱)', num(o.price))}<p class="pr-empty" style="margin:0">${unit ? `Now worked out from ${orderPcs(o)} pcs × ${peso(unit)} per piece. A new price here replaces that.` : `${orderPcs(o)} pcs.`}${paidOf(o) ? ` ${peso(paidOf(o))} is paid so far.` : ''}</p>`, 'Save', () => num($('#rePrice').value) ? { price: num($('#rePrice').value) } : 'Enter the price, e.g. 7200');
+    if (!v) return; const c = find(); if (!c) return gone();
+    if (v.price === num(c.price)) return;
+    c.price = String(v.price); delete c.unit; delete c.addon; save(); render(); return toast('Price saved');
+  }
+  const p = pid && (o.payments || []).find(x => x.id === pid); if (act === 'pay' && !p) return;
+  let del = false;
+  const q = prodForm(`${p ? 'Payment' : 'Add payment'}: ${o.client}`, `${money('reAmt', 'Amount (₱)', p ? num(p.amt) : r2(balanceOf(o)))}
+    <label>Date received<input id="reDate" type="date" max="${today()}" value="${esc(p ? p.date : today())}"></label>
+    <label>Note<input id="reNote" type="text" maxlength="60" autocomplete="off" value="${esc(p?.note || '')}" placeholder="e.g. Down payment, GCash"></label>${p ? '<button type="button" class="sk-delbtn" id="reDel">Delete this payment</button>' : ''}`, p ? 'Save' : 'Add payment',
+    () => { if (del) return { del }; const amt = num($('#reAmt').value), date = $('#reDate').value; return !amt ? 'Enter the amount, e.g. 3000' : !date ? 'Pick the date.' : date > today() ? 'The date is in the future.' : { amt, date, note: $('#reNote').value.trim() }; });
+  if (p) $('#reDel').onclick = () => { del = true; $('#cOk').click(); };
+  const v = await q; if (!v) return;
+  if (v.del && !await askConfirm('Delete this payment?', `<p style="margin:0"><b>${peso(num(p.amt))}</b> from <b>${esc(o.client)}</b>, ${esc(fmtDate(p.date))}. It comes off Collected and off what the client has paid. This can't be undone.</p>`, 'Delete payment')) return;
+  const c = find(), x = c && p && (c.payments || []).find(y => y.id === pid); if (!c || (p && !x)) return gone();
+  if (v.del) c.payments = c.payments.filter(y => y.id !== pid);
+  else if (!p) (c.payments ||= []).push({ id: uid(), ...v, ...(myName() ? { by: myName() } : {}) });
+  else { if (v.amt === num(x.amt) && v.date === x.date && v.note === (x.note || '')) return; Object.assign(x, v, { fix: { by: myName() || '', at: new Date().toISOString() } }); }
+  save(); render(); toast(v.del ? 'Payment deleted' : p ? 'Payment saved' : `Payment of ${peso(v.amt)} added`);
+}
 function renderRec() {
   if (!canMoney() || recTab) return renderProd();
   loadRecArch();
   const live = state.orders.filter(o => !o.deletedAt), ids = new Set(state.orders.map(o => o.id)), old = recArch.list.filter(o => !ids.has(o.id) && !o.deletedAt).map(o => window.syncArchive?.money && window.SYNC?.shop ? window.syncArchive.money(o) : o);
   const all = [...live, ...old], outOn = o => o.released?.at || (o.archivedAt && stats(o).complete ? o.archivedAt : ''), monthOf = o => localDay(outOn(o)).slice(0, 7);
-  const pays = all.flatMap(o => (o.payments || []).map(p => ({ m: String(p.date || '').slice(0, 7), amt: num(p.amt) })));
+  const pays = all.flatMap(o => (o.payments || []).map(p => ({ o, p, m: String(p.date || '').slice(0, 7), amt: num(p.amt) })));
   const now = today().slice(0, 7), months = [...new Set([now, ...all.map(monthOf), ...pays.map(p => p.m)])].filter(m => /^\d{4}-\d\d$/.test(m)).sort().reverse();
   if (!months.includes(recMonth)) recMonth = now;
   const list = all.filter(o => monthOf(o) === recMonth).sort((a, b) => String(outOn(b)).localeCompare(String(outOn(a)))), add = (l, f) => l.reduce((a, x) => a + f(x), 0);
-  const sales = add(list, o => num(o.price)), got = add(pays.filter(p => p.m === recMonth), p => p.amt), due = add(list, o => owes(o) ? balanceOf(o) : 0), noPrice = list.filter(o => !num(o.price)).length;
+  const sales = add(list, o => num(o.price)), got = add(pays.filter(p => p.m === recMonth), p => p.amt), unpaid = all.filter(owes).sort((a, b) => balanceOf(b) - balanceOf(a)), due = add(unpaid, balanceOf), noPrice = list.filter(o => !num(o.price)).length;
   const by = new Map(); list.forEach(o => { const k = o.client.trim().toLowerCase(), c = by.get(k) || { name: o.client.trim(), n: 0, pcs: 0, sum: 0 }; c.n++; c.pcs += orderPcs(o); c.sum += num(o.price); by.set(k, c); });
   const top = [...by.values()].sort((a, b) => b.sum - a.sum || b.pcs - a.pcs).slice(0, 5), many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   $('#main').innerHTML = `<div class="wrap dash stock-dash prod-dash">
     ${recHead()}
     ${recPick(months)}
-    <div class="pr-sum">${recBox(peso(sales), 'sales')}${recBox(peso(got), 'collected')}${recBox(peso(due), 'to collect')}${recBox(list.length, `${list.length === 1 ? 'order' : 'orders'} released, ${add(list, orderPcs).toLocaleString()} pcs`)}</div>
-    <p class="pr-empty">Sales = the price of orders released in this month. Collected = every payment dated in this month, down payments too.${noPrice ? ` ${noPrice === 1 ? '1 order has no price, so it is' : `${noPrice} orders have no price, so they are`} not in the sales.` : ''}</p>
+    <div class="pr-sum">${recNum('sales', sales, 'sales')}${recNum('got', got, 'collected')}${recNum('due', due, 'to collect')}${recBox(list.length, `${list.length === 1 ? 'order' : 'orders'} released, ${add(list, orderPcs).toLocaleString()} pcs`)}</div>
+    <p class="pr-empty">Sales = the price of orders released in this month. Collected = every payment recorded with a date in this month, down payments too; balances are not in it. To collect = what clients still owe today, orders in progress too. Tap a number to see and edit what is in it.${noPrice ? ` ${noPrice === 1 ? '1 order has no price, so it is' : `${noPrice} orders have no price, so they are`} not in the sales.` : ''}</p>
+    ${recOpen ? recPanel(recOpen, list, pays.filter(p => p.m === recMonth), unpaid, ids, all.filter(o => !num(o.price))) : ''}
     ${recArch.state ? `<p class="pr-empty">${recArch.state === 'load' ? 'Loading archived orders...' : 'Archived orders could not load, so this may be incomplete. Check your internet and open Records again.'}</p>` : ''}
     <div class="rec-cols">${top.length ? `<div><h3>Top clients</h3><ul class="pr-made">${top.map(c => `<li><span><b>${esc(c.name)}</b> ${many(c.n, 'order')}, ${c.pcs} pcs</span><b>${c.sum ? peso(c.sum) : ''}</b></li>`).join('')}</ul></div>` : ''}
     <div><h3>Released orders <small>${list.length || ''}</small></h3>
@@ -2652,6 +2696,8 @@ const stockPlus = (sd, color, n, dir, note) => { // add or take off finished pie
 let prodBusy = false;
 $('#main').addEventListener('click', e => {
   const t = e.target.closest('[data-prtab]'); if (t) { prodTab = t.dataset.prtab; return renderStock(); }
+  const ro = e.target.closest('[data-recopen]'); if (ro) { recOpen = recOpen === ro.dataset.recopen ? '' : ro.dataset.recopen; renderRec(); $(`#main [data-recopen="${ro.dataset.recopen}"]`)?.focus({ preventScroll: true }); return; }
+  const re = e.target.closest('[data-rece]'); if (re) return recEdit(re.dataset.rece, re.dataset.oid, re.dataset.pay);
   const rt = e.target.closest('[data-rectab]'); if (rt) { recTab = rt.dataset.rectab; return renderRec(); }
   if (e.target.closest('[data-goprod]')) { prodTab = '1'; return openView('stock'); }
   const go = e.target.closest('[data-prgo]'); if (go) return $('#pr-' + go.dataset.prgo)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -4780,7 +4826,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search) || (localStorage.getItem('opsChecklist.joinCode') && !localStorage.getItem('opsChecklist.solo'))) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); if (!window.JOIN_IOS) history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=68').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=69').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
