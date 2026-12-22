@@ -249,12 +249,13 @@
   .stk-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   .dash .stk-top h3 { margin: 0; }
   .stk-total { color: var(--muted); } .stk-total b { color: var(--text); font-size: 18px; }
-  .stk-scroll { overflow-x: auto; margin-top: 10px; }
+  .stk-scroll { overflow-x: auto; margin-top: 10px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
   .stk-t { border-collapse: collapse; width: 100%; min-width: max-content; }
   .stk-t th, .stk-t td { padding: 7px 8px; text-align: center; border-bottom: 1px solid var(--line); }
   .stk-t thead th { font-size: 12px; color: var(--muted); font-weight: 700; }
   .stk-t tbody th { text-align: left; font-weight: 600; white-space: nowrap; }
   .stk-t tbody th .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1px solid var(--line); vertical-align: -1px; }
+  .stk-t tbody th small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 2px; } .pr-old { margin-left: auto; min-height: 40px; } .pr-a [data-pr=erase] { color: var(--danger); }
   .stk-t td b { display: block; font-size: 15px; } .stk-t td small { display: block; font-size: 10.5px; color: var(--muted); }
   .stk-t td.low b, .sav.low { color: #F5A524; } .stk-t td.out b, .sav.out { color: var(--danger); }
   .stk-t td.none b { color: var(--muted); opacity: .5; font-weight: 400; }
@@ -290,10 +291,17 @@
   .pr-sizes { display: flex; flex-wrap: wrap; gap: 6px; } .pr-sizes .pr-sz { min-width: 46px; padding: 5px 8px; border-radius: 10px; background: var(--panel-2); text-align: center; font-size: 12px; color: var(--muted); } .pr-sizes .pr-sz b { display: block; font-size: 17px; line-height: 1.2; color: var(--text); } .pr-sz b { font-size: 15px; }
   .pr-st { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--panel-2); width: fit-content; max-width: 100%; } .pr-st button { border: 0; background: none; padding: 7px 12px; border-radius: 8px; font-size: 13px; color: var(--muted); }
   .pr-st button.on { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); } .pr-st button.sew.on { color: var(--c-cut); } .pr-st button.ready.on { color: var(--ok); }
+  .pr-used summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 10px 2px; } .pr-urow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); } .pr-urow .pr-n { flex: 1; min-width: 0; } .pr-urow button.ghost { min-height: 40px; }
   .pr-a { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .pr-a button { min-height: 40px; }
   .pr-costs { display: grid; gap: 8px; } .dash .pr-costs .pr-per { font-size: 13px; color: var(--muted); } .pr-costs .pr-per b { font-size: 20px; color: var(--text); } .pr-bar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; } .pr-bar i { background: var(--c); min-width: 4px; }
   .pr-leg { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--muted); } .pr-leg b { color: var(--text); } .pr-leg span::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--c); }
   .pr-pic { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); } .pr-pic img, .pr-pic.pr-swatch .sk-dot { width: 100%; height: 100%; object-fit: cover; display: block; } .pr-pic.pr-swatch .sk-dot { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .pr-rv { display: grid; gap: 12px; } .pr-rvall { min-height: 44px; border: 1px solid var(--ok); background: none; color: var(--ok); border-radius: 10px; font-weight: 600; }
+  .pr-rv table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; } .pr-rv th, .pr-rv td { padding: 4px; text-align: center; color: var(--text); }
+  .pr-rv th:first-child { width: 52px; text-align: left; padding-left: 0; } .pr-rv thead th { font-size: 12px; font-weight: 500; line-height: 1.25; color: var(--muted); vertical-align: bottom; padding-bottom: 6px; }
+  .pr-rv input { width: 100%; min-height: 42px; padding: 6px 4px; text-align: center; font-size: 16px; font-weight: 600; appearance: textfield; -moz-appearance: textfield; } .pr-rv input::-webkit-inner-spin-button, .pr-rv input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .pr-rv .pr-rvl { color: var(--muted); } .pr-rv .full .pr-rvl { color: var(--ok); } .pr-rv .over .pr-rvl { color: var(--danger); font-size: 12.5px; font-weight: 600; } .pr-rv .over input { border-color: var(--danger); }
+  .pr-rv tfoot th, .pr-rv tfoot td { border-top: 1px solid var(--line); padding-top: 12px; font-weight: 700; font-size: 16px; } .pr-rv tbody tr:last-child > * { padding-bottom: 12px; }
   .pr-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; } .stk-form .pr-boxes label { text-align: center; font-weight: 600; color: var(--text); } .pr-boxes input { width: 100%; padding: 9px 4px; text-align: center; }
   @media (max-width: 760px) { .pr-a .primary { flex: 1; } .pr-st { width: 100%; } .pr-st button { flex: 1 1 auto; padding: 8px 6px; white-space: nowrap; } .pr-dept { scroll-margin-top: 66px; } }
   .pr-big { display: block; max-width: 100%; max-height: 60vh; margin: 0 auto; border-radius: 10px; }
@@ -2118,7 +2126,7 @@ function renderStock() {
 // In a team: shops/{id}/prod (members write). t_ = a fabric {k:'tela', name, color, rolls and kg (here), img, use (what it is for), pat (its pattern is ready)}.
 // b_ = a batch {k:'batch', fab, fabName, item, itemName, color, sizes, cutter, rolls, kg, pat, at, by, st: {sewId: status}, steps}.
 // steps, in order: cut {rolls, n} | sew {who, n} | back {to: sew step id, n, rej} | in {n} (added to Stocks). n and rej = {size: pcs}. All counts come from the steps.
-let prodTab = '';
+let prodTab = '', prodOld = false; // prodOld: Finished shows every batch, not only the last 10
 const prodAll = () => { if (window.SYNC?.shop) return window.SYNC.prod || {}; try { return JSON.parse(localStorage.getItem(PROD_KEY) || '{}'); } catch (e) { return {}; } };
 const prodList = k => Object.entries(prodAll()).filter(([, d]) => d.k === k);
 // Price per kilo: owners only, so in a team it is kept in shops/{id}/money, never on the fabric itself. A batch keeps the price it was cut at.
@@ -2143,6 +2151,13 @@ function costing(id, b, s = batchState(b), rate = key => labOf(id, key)) {
   const no = [!fabric && 'fabric', !rate('cut') && 'cutting', b.steps.some(x => x.t === 'sew' && !rate(x.id)) && 'sewing'].filter(Boolean);
   return { good, fabric, cut, sew, all, per: good ? all / good : 0, no };
 }
+// Average cost of one piece of a stock item in one color, from its finished batches that have every price; 0 = not known. Owners only.
+function itemCost(id, color) {
+  let n = 0, sum = 0; if (!canMoney()) return 0;
+  prodList('batch').forEach(([bid, b]) => { if (b.item !== id || !same(b.color, color)) return; const s = batchState(b); if (s.open) return;
+    const k = b.steps.filter(x => x.t === 'in').reduce((a, x) => a + pcsOf(x.n), 0), c = k && costing(bid, b, s); if (!c || c.no.length || !c.good) return; n += k; sum += k * c.per; });
+  return n ? sum / n : 0;
+}
 const batchCost = (id, b) => (b.kg || 0) * (costOf(id) || costOf(b.fab));
 const fabPic = id => { const i = prodAll()[id]?.img; return typeof i === 'string' && i.startsWith('data:image/') ? i : ''; };
 const picBtn = id => fabPic(id) ? `<button class="pr-pic" data-pr="pic" data-pid="${esc(id)}" aria-label="See the fabric photo"><img src="${esc(fabPic(id))}" alt=""></button>` : '';
@@ -2163,7 +2178,7 @@ function prodSum() { // the whole line in one look: also on Today
   return { any: prodList('tela').length + l.length > 0, here: r2(prodList('tela').reduce((a, [, f]) => a + f.rolls, 0)), atCut: add(s => s.rollsLeft), toSew: add(s => pcsOf(s.toSew)), atSew: add(s => s.sews.reduce((a, w) => a + pcsOf(w.left), 0)), wait: add(s => pcsOf(s.toStock)) };
 }
 const prodToday = () => { const p = prodSum(); return p.any ? `<h3>Production</h3><div class="dlist"><div class="drow" data-goprod><div><div class="t">${rollsTxt(p.here)} here, ${p.atCut} at cutting</div><div class="m">${p.toSew ? `${p.toSew} pcs cut, ` : ''}${p.atSew} pcs at sewing</div></div><div class="when ${p.wait ? 'late' : ''}">${p.wait ? `${p.wait} pcs to count in` : ''}</div></div></div>` : ''; };
-const PR_ST = { wait: 'Waiting', sew: 'Sewing', ready: 'Ready to pick up' };
+const PR_ST = { wait: 'Waiting', sew: 'Sewing', ready: 'Ready for pickup' };
 const pcsOf = n => Object.values(n || {}).reduce((a, x) => a + x, 0);
 const addN = (to, n, dir = 1) => { Object.entries(n || {}).forEach(([z, x]) => { to[z] = (to[z] || 0) + dir * x; }); return to; };
 const r2 = x => Math.round((parseFloat(x) || 0) * 100) / 100;
@@ -2186,7 +2201,7 @@ function batchState(b) {
 }
 const byWho = (rows, who) => { const m = new Map(); rows.forEach(r => { const k = [...m.keys()].find(x => same(x, who(r))) ?? who(r); m.set(k, [...(m.get(k) || []), r]); }); return [...m].sort((a, b) => a[0].localeCompare(b[0])); };
 const lastWho = pick => prodList('batch').flatMap(([, b]) => pick(b)).filter(x => x.who).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0]?.who || '';
-const daysAgo = iso => { const n = Math.round((new Date(today() + 'T00:00') - new Date(localDay(iso) + 'T00:00')) / 864e5); return n <= 0 ? 'today' : n === 1 ? 'since yesterday' : `${n} days`; };
+const daysAgo = iso => { const n = Math.round((new Date(today() + 'T00:00') - new Date(localDay(iso) + 'T00:00')) / 864e5); return n <= 0 ? 'Sent today' : n === 1 ? 'Sent yesterday' : `Sent ${n} days ago`; };
 const DEPT_ICO = {
   tela: '<path d="M6 3h12a3 4 0 0 1 0 8H6"/><ellipse cx="6" cy="7" rx="3" ry="4"/><path d="M10 11v10h10V10.2"/>',
   cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
@@ -2207,14 +2222,16 @@ function renderProd() {
   const fabs = prodList('tela').sort((a, b) => a[1].name.localeCompare(b[1].name) || (a[1].color || '').localeCompare(b[1].color || ''));
   const all = prodList('batch').map(([id, b]) => ({ id, b, s: batchState(b) })).sort((x, y) => String(x.b.at).localeCompare(String(y.b.at)));
   const cutting = all.filter(x => x.s.rollsLeft > 0), toSew = all.filter(x => pcsOf(x.s.toSew) > 0), sewing = all.flatMap(x => x.s.sews.map(w => ({ ...x, w }))), toStock = all.filter(x => pcsOf(x.s.toStock) > 0);
-  const done = all.filter(x => !x.s.open).sort((x, y) => String(y.b.steps.at(-1)?.at).localeCompare(String(x.b.steps.at(-1)?.at))).slice(0, 10);
+  const allDone = all.filter(x => !x.s.open).sort((x, y) => String(y.b.steps.at(-1)?.at).localeCompare(String(x.b.steps.at(-1)?.at))), done = prodOld ? allDone : allDone.slice(0, 10);
   const btn = (act, id, label, main, w) => `<button ${main ? 'class="primary"' : 'class="ghost"'} data-pr="${act}" data-pid="${esc(id)}"${w ? ` data-sw="${esc(w)}"` : ''}>${label}</button>`;
   const qty = (n, one, many) => `<div class="pr-q"><b>${r2(n)}</b> ${r2(n) === 1 ? one : many}</div>`, rolls = n => qty(n, 'roll', 'rolls'), pcs = n => qty(n, 'pc', 'pcs');
   const perPc = (id, v, what) => !canMoney() ? '' : v ? `<span class="pr-tag">${peso(v)} per piece</span>` : `<button class="pr-set" data-pr="cost" data-pid="${esc(id)}">Set ${what} price</button>`;
   const card = (id, color, name, meta, q, body, acts) => `<article class="pr-card"><div class="pr-top">${swatch(id, color)}<div class="pr-main"><div class="pr-n"><b>${esc(name)}</b> ${esc(color || '')}</div><div class="pr-i">${meta.filter(Boolean).map(m => `<span>${m}</span>`).join('')}</div></div>${q}</div>${body}<div class="pr-a">${acts}</div></article>`;
-  const job = (x, meta, q, body, acts) => card(x.b.fab, x.b.color, x.b.itemName, meta, q, body, `${acts}${canMoney() ? btn('cost', x.id, 'Costing') : ''}${btn('hist', x.id, 'History')}`);
+  const lastOf = (x, t) => x.b.steps.filter(y => y.t === t).at(-1)?.id;
+  const job = (x, meta, q, body, acts, step) => card(x.b.fab, x.b.color, x.b.itemName, meta, q, body, `${acts}${step ? btn('fix', x.id, 'Edit or undo', false, step) : ''}${canMoney() ? btn('cost', x.id, 'Costing') : ''}${btn('hist', x.id, 'History')}${canMoney() ? btn('erase', x.id, 'Erase') : ''}`);
   const line = html => html ? `<div class="pr-line">${html}</div>` : '';
-  const dept = (k, title, total, body, empty) => `<section class="pr-dept" id="pr-${k}"><div class="pr-dh">${deptIco(k)}<h3>${title}</h3>${total}</div>${body || `<p class="pr-none">${empty}</p>`}</section>`;
+  const usedUp = fabs.filter(([, f]) => !(f.rolls > 0)); // no rolls left: folded away, kept for the next time it is bought
+  const dept = (k, title, total, body, empty, after = '') => `<section class="pr-dept" id="pr-${k}"><div class="pr-dh">${deptIco(k)}<h3>${title}</h3>${total}</div>${body || `<p class="pr-none">${empty}</p>`}${after}</section>`;
   const people = (rows, who, left, unit, show) => byWho(rows, who).map(([w, l]) => `<div class="pr-who">${faceOf(w, 'sm')}<b>${esc(w)}</b>${l.length > 1 ? unit(sum(l, left)) : ''}</div>${l.map(show).join('')}`).join('');
   const sum = (l, f) => l.reduce((a, x) => a + f(x), 0);
   const { here, atCut, atSew, wait, toSew: cutPcs } = prodSum(), worth = sum(fabs, ([id, f]) => (f.kg || 0) * costOf(id));
@@ -2222,14 +2239,14 @@ function renderProd() {
   $('#main').innerHTML = `<div class="wrap dash stock-dash prod-dash">
     ${stockHead('<button class="primary" data-pr="fab">+ New fabric</button>')}
     <nav class="pr-flow" aria-label="Production steps">${stop('tela', here, here === 1 ? 'roll' : 'rolls', 'Fabric')}${stop('cut', atCut, atCut === 1 ? 'roll' : 'rolls', 'Cutting', cutPcs ? `+ ${cutPcs} pcs cut` : '')}${stop('sew', atSew, 'pcs', 'Sewing')}${stop('stk', wait, 'pcs', 'For Stocks')}</nav>
-    ${dept('tela', 'Fabric', worth ? `<span class="pr-worth">${peso(worth)} in all</span>` : '', fabs.map(([id, f]) => { const out = r2(sum(cutting.filter(x => x.b.fab === id), x => x.s.rollsLeft)), cost = costOf(id);
+    ${dept('tela', 'Fabric', worth ? `<span class="pr-worth">${peso(worth)} in all</span>` : '', fabs.filter(([, f]) => f.rolls > 0).map(([id, f]) => { const out = r2(sum(cutting.filter(x => x.b.fab === id), x => x.s.rollsLeft)), cost = costOf(id);
       return card(id, f.color, f.name, [f.kg && `${r2(f.kg)} kg`, cost && `${peso(cost)} per kg`, out && `${rollsTxt(out)} at cutting`], rolls(f.rolls), line(`${f.use ? `<span class="pr-tag">For ${esc(f.use)}</span>` : ''}${patTick(id, f.pat)}`),
-        `${f.rolls > 0 ? btn('send', id, 'Send to cutting', true) : ''}${btn('rolls', id, 'Add rolls', !f.rolls)}${btn('fabedit', id, 'Edit')}`); }).join(''), 'No fabric yet. Tap "+ New fabric" and enter how many rolls you have.')}
-    ${dept('cut', 'Cutting Department', '', people(cutting, x => x.b.cutter, x => x.s.rollsLeft, rolls, x => job(x, [esc(x.b.fabName), x.b.kg && `${r2(x.b.kg)} kg sent`, daysAgo(x.b.at)], rolls(x.s.rollsLeft), line(patTick(x.id, x.b.pat) + perPc(x.id, labOf(x.id, 'cut') || lastRate('cut', x.b.cutter, x.b.itemName), 'cutting')), btn('cut', x.id, 'Record cut', true)))
-      + (toSew.length ? `<div class="pr-who"><b>Cut, ready for sewing</b></div>${toSew.map(x => job(x, [`Cut by ${esc(x.b.cutter)}`], pcs(pcsOf(x.s.toSew)), sizeBoxes(x.s.toSew), btn('sew', x.id, 'Send to sewing', true))).join('')}` : ''), 'Nothing here. Tap "Send to cutting" on a fabric.')}
-    ${dept('sew', 'Sewing Department', '', people(sewing, x => x.w.who, x => pcsOf(x.w.left), pcs, x => job(x, [daysAgo(x.w.at)], pcs(pcsOf(x.w.left)), `${sizeBoxes(x.w.left)}<div class="pr-st" role="group" aria-label="Status">${Object.entries(PR_ST).map(([k, v]) => `<button class="${k}${x.w.st === k ? ' on' : ''}" aria-pressed="${x.w.st === k}" data-prst="${k}" data-sw="${esc(x.w.id)}" data-pid="${esc(x.id)}">${v}</button>`).join('')}</div>${line(perPc(x.id, labOf(x.id, x.w.id), 'sewing'))}`, btn('back', x.id, 'Got back', true, x.w.id))), 'Nothing here. Cut pieces show here once you send them to sewing.')}
-    ${dept('stk', 'Ready for Stocks', '', toStock.map(x => job(x, ['Back from sewing', !canMoney() && 'An owner adds these to Stocks'], pcs(pcsOf(x.s.toStock)), sizeBoxes(x.s.toStock), canMoney() ? btn('in', x.id, 'Add to Stocks', true) : '')).join(''), 'Nothing to count in.')}
-    ${done.length ? `<section class="pr-dept"><div class="pr-dh"><h3>Finished</h3></div>${done.map(x => { const c = pcsOf(x.s.cut), rj = pcsOf(x.s.rej); return job(x, [rollsTxt(x.b.rolls), `${c} cut, ${Math.round(c / x.b.rolls)} per roll`, rj && `<em class="pr-zero">${rj} reject or missing</em>`], `<div class="pr-q"><b>${pcsOf(x.s.good)}</b> good</div>`, costBar(x), ''); }).join('')}</section>` : ''}
+        `${btn('send', id, 'Send to cutting', true)}${btn('rolls', id, 'Add rolls')}${btn('fabedit', id, 'Edit')}`); }).join(''), usedUp.length ? 'No fabric here now. Add rolls to a used up fabric below, or tap "+ New fabric".' : 'No fabric yet. Tap "+ New fabric" and enter how many rolls you have.', usedUp.length ? `<details class="pr-used"><summary>Used up (${usedUp.length})</summary>${usedUp.map(([id, f]) => `<div class="pr-urow">${swatch(id, f.color)}<div class="pr-n"><b>${esc(f.name)}</b> ${esc(f.color || '')}</div>${btn('rolls', id, 'Add rolls')}${btn('fabedit', id, 'Edit')}</div>`).join('')}</details>` : '')}
+    ${dept('cut', 'Cutting Department', '', people(cutting, x => x.b.cutter, x => x.s.rollsLeft, rolls, x => job(x, [esc(x.b.fabName), x.b.kg && `${r2(x.b.kg)} kg sent`, daysAgo(x.b.at)], rolls(x.s.rollsLeft), line(patTick(x.id, x.b.pat) + perPc(x.id, labOf(x.id, 'cut') || lastRate('cut', x.b.cutter, x.b.itemName), 'cutting')), btn('cut', x.id, 'Record cut', true), lastOf(x, 'cut') || 'sent'))
+      + (toSew.length ? `<div class="pr-who"><b>Cut, ready for sewing</b></div>${toSew.map(x => job(x, [`Cut by ${esc(x.b.cutter)}`], pcs(pcsOf(x.s.toSew)), sizeBoxes(x.s.toSew), btn('sew', x.id, 'Send to sewing', true), lastOf(x, 'cut'))).join('')}` : ''), 'Nothing here. Tap "Send to cutting" on a fabric.')}
+    ${dept('sew', 'Sewing Department', '', people(sewing, x => x.w.who, x => pcsOf(x.w.left), pcs, x => job(x, [daysAgo(x.w.at)], pcs(pcsOf(x.w.left)), `${sizeBoxes(x.w.left)}<div class="pr-st" role="group" aria-label="Status">${Object.entries(PR_ST).map(([k, v]) => `<button class="${k}${x.w.st === k ? ' on' : ''}" aria-pressed="${x.w.st === k}" data-prst="${k}" data-sw="${esc(x.w.id)}" data-pid="${esc(x.id)}">${v}</button>`).join('')}</div>${line(perPc(x.id, labOf(x.id, x.w.id), 'sewing'))}`, btn('back', x.id, 'Receive', true, x.w.id), x.w.id)), 'Nothing here. Cut pieces show here once you send them to sewing.')}
+    ${dept('stk', 'Ready for Stocks', '', toStock.map(x => job(x, ['Received from sewing', !canMoney() && 'An owner adds these to Stocks'], pcs(pcsOf(x.s.toStock)), sizeBoxes(x.s.toStock), canMoney() ? btn('in', x.id, 'Add to Stocks', true) : '', lastOf(x, 'back'))).join(''), 'Nothing to count in.')}
+    ${done.length ? `<section class="pr-dept"><div class="pr-dh"><h3>Finished</h3>${allDone.length > 10 ? `<button class="ghost pr-old" data-prold>${prodOld ? 'Show the last 10' : `See all (${allDone.length})`}</button>` : ''}</div>${done.map(x => { const c = pcsOf(x.s.cut), rj = pcsOf(x.s.rej); return job(x, [rollsTxt(x.b.rolls), `${c} cut, ${Math.round(c / x.b.rolls)} per roll`, rj && `<em class="pr-zero">${rj} reject or missing</em>`], `<div class="pr-q"><b>${pcsOf(x.s.good)}</b> good</div>`, costBar(x), '', lastOf(x, 'in') ? canMoney() && lastOf(x, 'in') : lastOf(x, 'back')); }).join('')}</section>` : ''}
   </div>`;
 }
 // A form in the confirm window that stays open until it is filled right. read() gives the values, or a text saying what is missing.
@@ -2241,7 +2258,19 @@ async function prodForm(title, html, okLabel, read) {
 }
 const prBox = (z, val) => `<label>${esc(z)}<input type="number" min="0" inputmode="numeric" data-prg="n" data-z="${esc(z)}" value="${val || ''}" placeholder="0" aria-label="Pieces ${esc(z)}"></label>`;
 const prBoxes = (sizes, val) => `<div class="pr-boxes" id="prBoxes">${sizes.map(z => prBox(z, val?.[z])).join('')}</div>`;
-const prGrid = (sizes, rows) => `<div class="stk-scroll"><table class="stk-t in"><thead><tr><th></th>${sizes.map(z => `<th>${esc(z)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><th>${r.label}</th>${sizes.map(z => `<td><input type="number" min="0" inputmode="numeric" data-prg="${r.k}" data-z="${esc(z)}" value="${r.val?.[z] || ''}" placeholder="${r.hint?.[z] || 0}" aria-label="${r.label} ${esc(z)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+// Receiving from a sewer: one line per size, what is still there counts down while you type. max = pieces that can come back
+const prRecv = (sizes, max, n, rej) => `<div class="pr-rv"><button type="button" class="pr-rvall">All ${pcsOf(max)} pcs are good</button>
+  <table><thead><tr><th>Size</th><th>Good</th><th>Reject or missing</th><th>Not yet received</th></tr></thead><tbody>${sizes.map(z => `<tr data-max="${max[z] || 0}"${(max[z] || 0) === (n?.[z] || 0) + (rej?.[z] || 0) ? ' class="full"' : ''}><th>${esc(z)}</th>${[['n', n, 'Good'], ['rej', rej, 'Reject or missing']].map(([k, v, l]) => `<td><input type="number" min="0" inputmode="numeric" data-prg="${k}" data-z="${esc(z)}" value="${v?.[z] || ''}" placeholder="0" aria-label="${l}, size ${esc(z)}"></td>`).join('')}<td class="pr-rvl">${(max[z] || 0) - (n?.[z] || 0) - (rej?.[z] || 0)}</td></tr>`).join('')}</tbody>
+  <tfoot><tr><th>Total</th><td>${pcsOf(n)}</td><td>${pcsOf(rej)}</td><td>${pcsOf(max) - pcsOf(n) - pcsOf(rej)}</td></tr></tfoot></table></div>`;
+function recvCount(box) {
+  const tot = [0, 0, 0];
+  box.querySelectorAll('tbody tr').forEach(tr => { const [g, x] = [...tr.querySelectorAll('input')].map(i => Math.max(0, parseInt(i.value, 10) || 0)), left = tr.dataset.max - g - x, c = tr.querySelector('.pr-rvl');
+    c.textContent = left < 0 ? `${-left} too many` : left; tr.classList.toggle('over', left < 0); tr.classList.toggle('full', left === 0); tot[0] += g; tot[1] += x; tot[2] += Math.max(0, left); });
+  box.querySelectorAll('tfoot td').forEach((c, i) => { c.textContent = tot[i]; });
+}
+$('#cBody').addEventListener('input', e => { const b = e.target.closest('.pr-rv'); if (b) recvCount(b); });
+$('#cBody').addEventListener('click', e => { const b = e.target.closest('.pr-rvall')?.closest('.pr-rv'); if (!b) return;
+  b.querySelectorAll('tbody tr').forEach(tr => { const [g, x] = tr.querySelectorAll('input'); g.value = tr.dataset.max; x.value = ''; }); recvCount(b); });
 const prVals = k => Object.fromEntries([...$('#cBody').querySelectorAll(`[data-prg="${k}"]`)].map(i => [i.dataset.z, Math.max(0, parseInt(i.value, 10) || 0)]).filter(([, n]) => n));
 const prNum = id => r2($(id)?.value), prTxt = (id, n = 40) => ($(id)?.value || '').trim().slice(0, n);
 const rollsIn = (id, v, label) => `<label>${label}<input id="${id}" type="number" min="0" step="0.5" inputmode="decimal" value="${v}"></label>`;
@@ -2353,11 +2382,11 @@ const sizes = [...d.sizes], more = () => d.sizes.some(z => szAt(z) < 99) ? STK_S
   }
   if (act === 'back') {
     const w = s.sews.find(x => x.id === sw); if (!w) return;
-    const v = await prodForm(`Got back from ${w.who}`, `<p style="margin:0">${esc(d.itemName)} ${esc(d.color)}. The gray numbers are still there.</p>${prGrid(d.sizes.filter(z => w.left[z] > 0), [{ k: 'n', label: 'Good', hint: w.left }, { k: 'rej', label: 'Reject or missing' }])}<button type="button" class="ghost" id="prAll">All came back good</button>`.replace('id="prAll"', 'id="prAll" onclick="this.closest(\'.stk-form\').querySelectorAll(\'[data-prg=n]\').forEach(i => { i.value = +i.placeholder || \'\'; })"'), 'Save', () => {
-      const n = prVals('n'), rej = prVals('rej'), o = overBy(addN({ ...n }, rej), w.left); return !pcsOf(n) && !pcsOf(rej) ? 'Enter how many came back.' : o ? `Only ${w.left[o[0]] || 0} pcs of ${o[0]} are at ${w.who}.` : { n, rej }; });
+    const v = await prodForm(`Receive from ${w.who}`, `<p style="margin:0"><b>${esc(d.itemName)}</b> ${esc(d.color)}</p>${prRecv(d.sizes.filter(z => w.left[z] > 0), w.left)}`, 'Receive', () => {
+      const n = prVals('n'), rej = prVals('rej'), o = overBy(addN({ ...n }, rej), w.left); return !pcsOf(n) && !pcsOf(rej) ? 'Enter how many you received.' : o ? `Only ${w.left[o[0]] || 0} pcs of ${o[0]} are at ${w.who}.` : { n, rej }; });
     if (!v) return;
     await changeBatch(id, (b, st) => { const cur = st.sews.find(x => x.id === sw), o = overBy(addN({ ...v.n }, v.rej), cur?.left || {}); if (o) throw sayNo(`Only ${cur?.left[o[0]] || 0} pcs of ${o[0]} are left there.`); return { ...b, steps: [...b.steps, prStep('back', { to: sw, ...v })] }; });
-    return toast(`${pcsOf(v.n)} pcs back from ${w.who}`);
+    return toast(`${pcsOf(v.n)} pcs received from ${w.who}`);
   }
   if (act === 'in') {
     if (!await askConfirm(`Add to Stocks: ${d.itemName} ${d.color}`, `<p style="margin:0 0 8px">Count them first. These go to Stocks:</p><p class="pr-i" style="margin:0">${sizesTxt(s.toStock)}</p>`, `Add ${pcsOf(s.toStock)} pcs`)) return;
@@ -2376,7 +2405,7 @@ const sizes = [...d.sizes], more = () => d.sizes.some(z => szAt(z) < 99) ? STK_S
     const sews = d.steps.filter(x => x.t === 'sew'), inp = (key, label) => `<label>${label}<input data-lab="${esc(key)}" type="number" min="0" step="0.01" inputmode="decimal" value="${labOf(id, key) || ''}" placeholder="0"></label>`;
     const val = key => Math.max(0, r2($(`#cBody [data-lab="${key}"]`)?.value));
     const table = () => { const c = costing(id, d, s, val), l = (n, x) => `<tr><th>${n}</th><td>${x ? peso(x) : '–'}</td><td>${x && c.good ? peso(x / c.good) : '–'}</td></tr>`;
-      return `<table class="pr-cost"><thead><tr><th></th><th>Total</th><th>Per piece</th></tr></thead><tbody>${l('Fabric', c.fabric)}${l('Cutting', c.cut)}${l('Sewing', c.sew)}${l('Cost', c.all)}</tbody></table><p class="pr-empty">${c.good ? `Shared by ${c.good} good pieces. Cutting counts every piece cut, sewing counts only good pieces.${s.open ? ' Not final yet: this batch is still open.' : ''}` : 'The cost per piece shows once good pieces are back from sewing.'}${c.fabric ? '' : ' For the fabric cost, the fabric needs its kilos and price per kilo.'}</p>`; };
+      return `<table class="pr-cost"><thead><tr><th></th><th>Total</th><th>Per piece</th></tr></thead><tbody>${l('Fabric', c.fabric)}${l('Cutting', c.cut)}${l('Sewing', c.sew)}${l('Cost', c.all)}</tbody></table><p class="pr-empty">${c.good ? `Shared by ${c.good} good pieces. Cutting counts every piece cut, sewing counts only good pieces.${s.open ? ' Not final yet: this batch is still open.' : ''}` : 'The cost per piece shows once good pieces are received from sewing.'}${c.fabric ? '' : ' For the fabric cost, the fabric needs its kilos and price per kilo.'}</p>`; };
     const p = askConfirm(`Costing: ${d.itemName} ${d.color}`, `<div class="stk-form">${inp('cut', `Cutting price per piece (${esc(d.cutter)}, ${pcsOf(s.cut)} pcs cut)`)}${sews.map(x => inp(x.id, `Sewing price per piece (${esc(x.who)}, ${pcsOf(x.n)} pcs)`)).join('')}<div id="prCost"></div></div>`, 'Save');
     const draw = () => { $('#prCost').innerHTML = table(); }; draw(); $('#cBody').oninput = draw;
     const go = await p, vals = ['cut', ...sews.map(x => x.id)].map(k => [k, val(k)]); $('#cBody').oninput = null; if (!go) return;
@@ -2384,21 +2413,76 @@ const sizes = [...d.sizes], more = () => d.sizes.some(z => szAt(z) < 99) ? STK_S
     return toast('Saved');
   }
   if (act === 'hist') {
-    const line = x => { const w = x.t === 'back' && d.steps.find(y => y.id === x.to)?.who; return x.t === 'cut' ? `Cut ${pcsOf(x.n)} pcs from ${rollsTxt(x.rolls)}` : x.t === 'sew' ? `Sent ${pcsOf(x.n)} pcs to ${esc(x.who)}` : x.t === 'back' ? `${pcsOf(x.n)} good back from ${esc(w || '')}${pcsOf(x.rej) ? `, ${pcsOf(x.rej)} reject or missing` : ''}` : `Added ${pcsOf(x.n)} pcs to Stocks`; };
-    const last = d.steps.at(-1), may = canMoney() || last?.t !== 'in';
-    const ok = await askConfirm(`${d.itemName} ${d.color}`, `<ol class="pr-hist"><li><b>Sent ${rollsTxt(d.rolls)}${d.kg ? `, ${r2(d.kg)} kg,` : ''} to ${esc(d.cutter)}</b><span>${esc(d.fabName)}.${batchCost(id, d) ? ` Fabric cost ${peso(batchCost(id, d))}.` : ''} ${d.by ? esc(d.by) + ', ' : ''}${fmtShort(d.at)}</span></li>${d.steps.map(x => `<li><b>${line(x)}</b><div class="pr-i">${sizesTxt(addN({ ...x.n }, x.rej))}</div><span>${x.by ? esc(x.by) + ', ' : ''}${fmtShort(x.at)}</span></li>`).join('')}</ol>`, may ? (last ? 'Undo last step' : 'Cancel batch') : 'Close');
-    if (!ok || !may) return;
-    if (!await askConfirm(last ? 'Undo the last step?' : 'Cancel this batch?', `<p style="margin:0">${last ? `${line(last)}.${last.t === 'in' ? ' The pieces come off Stocks again.' : ''}` : `${rollsTxt(d.rolls)} go back to Fabric here.`}</p>`, last ? 'Undo' : 'Cancel batch')) return;
-    const other = last ? (last.t === 'in' ? 'stock/' + d.item : null) : 'prod/' + d.fab;
+    const may = x => x.t !== 'in' || canMoney(), fixBtn = k => ` <button type="button" class="pr-set" data-fix="${esc(k)}">Edit or undo</button>`;
+    let pick = '';
+    const p = askConfirm(`${d.itemName} ${d.color}`, `<ol class="pr-hist"><li><b>${stepTxt(d)}</b><span>${esc(d.fabName)}.${batchCost(id, d) ? ` Fabric cost ${peso(batchCost(id, d))}.` : ''} ${d.by ? esc(d.by) + ', ' : ''}${fmtShort(d.at)}${fixTxt(d)}</span>${fixBtn('sent')}</li>${d.steps.map(x => `<li><b>${stepTxt(d, x)}</b><div class="pr-i">${sizesTxt(addN({ ...x.n }, x.rej))}</div><span>${x.by ? esc(x.by) + ', ' : ''}${fmtShort(x.at)}${fixTxt(x)}</span>${may(x) ? fixBtn(x.id) : ''}</li>`).join('')}</ol>`, 'Close');
+    $('#cBody .pr-hist').onclick = e => { const k = e.target.closest('[data-fix]')?.dataset.fix; if (k) { pick = k; $('#cOk').click(); } };
+    await p; if (pick) return prodAct('fix', id, pick);
+    return;
+  }
+  if (act === 'erase') { // owners: remove a whole batch, e.g. a test or a wrong entry
+    if (!canMoney()) return;
+    const inN = b => b.steps.filter(y => y.t === 'in').reduce((a, y) => addN(a, y.n), {}), got = pcsOf(inN(d)), sig = b => JSON.stringify(b.steps.map(y => [y.id, stepSig(y)])) + stepSig(b), was = sig(d);
+    const fab = prodAll()[d.fab], shirt = got && stockAll()[d.item], chk = (k, label) => `<label class="pr-chk"><input id="${k}" type="checkbox" checked><span>${label}</span></label>`;
+    const p = askConfirm('Erase this batch?', `<div class="stk-form"><p style="margin:0"><b>${esc(d.itemName)}</b> ${esc(d.color)}, ${rollsTxt(d.rolls)}${pcsOf(s.cut) ? `, ${pcsOf(s.cut)} pcs cut` : ''}. Its history and costing are erased for the whole team. This can't be undone.</p>
+      ${fab ? chk('erFab', `Return ${rollsTxt(d.rolls)}${d.kg ? `, ${r2(d.kg)} kg,` : ''} to Fabric (${esc(d.fabName)})`) : ''}${shirt ? chk('erStk', `Take its ${got} pcs off Stocks`) : ''}</div>`, 'Erase batch');
+    if (!await p) return;
+    const toFab = !!$('#erFab')?.checked, offStk = !!$('#erStk')?.checked, me = 'prod/' + id;
+    await changeDocs([me, ...(toFab ? ['prod/' + d.fab] : []), ...(offStk ? ['stock/' + d.item] : [])], (p, cur, docs) => {
+      const b = docs[me]; if (!b) throw sayNo('This batch was already erased.'); if (sig(b) !== was) throw sayNo('Someone just changed this batch. Check it, then erase again.');
+      if (p === me) return null;
+      if (!cur) throw sayNo(p.startsWith('stock/') ? 'That shirt was deleted from Stocks. Tap Erase again.' : 'That fabric was deleted. Tap Erase again.');
+      return p.startsWith('stock/') ? stockPlus(cur, b.color, inN(b), -1, `Production batch erased: ${got} pcs ${b.color}`) : { ...cur, rolls: r2(cur.rolls + b.rolls), kg: r2((cur.kg || 0) + (b.kg || 0)) };
+    });
+    return toast('Batch erased');
+  }
+  if (act === 'fix') { // change or undo any one step; 'sent' is the first one, the rolls sent to cutting
+    const sent = sw === 'sent', x = sent ? null : d.steps.find(y => y.id === sw), t = sent ? 'sent' : x?.t; if (!t || (t === 'in' && !canMoney())) return;
+    const was = stepSig(sent ? d : x), sizes = sent ? [] : [...new Set([...d.sizes, ...Object.keys(x.n || {}), ...Object.keys(x.rej || {})])].filter(z => t !== 'back' || (d.steps.find(y => y.id === x.to)?.n[z] || 0) > 0);
+    const canGet = t === 'back' ? d.steps.filter(y => y.t === 'back' && y.to === x.to && y.id !== x.id).reduce((a, y) => addN(addN(a, y.n, -1), y.rej, -1), { ...d.steps.find(y => y.id === x.to)?.n }) : null;
+    const note = { cut: 'How many pieces came out, per size.', sew: 'How many pieces you sent, per size.', back: 'How many you received, per size.', in: 'How many went to Stocks. The count in Stocks changes with it.' }[t];
+    let undo = false;
+    const p = prodForm(`Edit: ${d.itemName} ${d.color}`, `<p style="margin:0">${sent ? 'What you sent to cutting.' : note}</p>${sent ? rollsIn('prRolls', d.rolls, 'Rolls sent') + (d.kg ? kgIn(d.kg, 'Kilos sent') : '') + whoIn('Who cuts it', d.cutter, 'Name of the cutter') : t === 'back' ? prRecv(sizes, canGet, x.n, x.rej) : (t === 'sew' ? whoIn('Who sews it', x.who, 'Name of the sewer') : '') + prBoxes(sizes, x.n) + (t === 'cut' ? rollsIn('prRolls', x.rolls, 'Rolls used') : '')}
+      <button type="button" class="sk-delbtn" id="prUndo">${sent ? 'Cancel this batch' : 'Undo this step'}</button>`, 'Save', () => {
+      if (undo) return stepBad(d, sw, null) || { undo };
+      const who = prTxt('#prWho'), rolls = prNum('#prRolls'), n = prVals('n'), rej = prVals('rej');
+      if ((sent || t === 'cut') && !(rolls > 0)) return 'Enter how many rolls.'; if ((sent || t === 'sew') && !who) return 'Enter the name.';
+      if (!sent && !pcsOf(n) && !pcsOf(rej)) return 'Enter the pieces, or tap "Undo this step".';
+      const v = sent ? { rolls, kg: d.kg ? Math.max(0, prNum('#prKg')) : d.kg || 0, cutter: who } : t === 'cut' ? { n, rolls } : t === 'sew' ? { n, who } : t === 'back' ? { n, rej } : { n };
+      return stepBad(d, sw, v) || { v }; });
+    $('#prUndo').onclick = () => { undo = true; $('#cOk').click(); undo = false; };
+    const got = await p; if (!got) return;
+    const v = got.v, back = { sent: `${rollsTxt(d.rolls)} go back to Fabric.`, cut: 'The rolls go back to Cutting Department.', sew: 'The pieces go back to Cut, ready for sewing.', back: 'The pieces go back to Sewing Department.', in: 'The pieces come off Stocks and go back to Ready for Stocks.' }[t];
+    if (!v && !await askConfirm(sent ? 'Cancel this batch?' : 'Undo this step?', `<p style="margin:0">${stepTxt(d, x)}. ${back}</p>`, sent ? 'Cancel batch' : 'Undo')) return;
+    const fab = sent && (!v || v.rolls !== d.rolls || v.kg !== (d.kg || 0)), other = fab ? 'prod/' + d.fab : t === 'in' ? 'stock/' + d.item : null;
     await changeDocs(['prod/' + id, ...(other ? [other] : [])], (p, cur, docs) => {
       const b = docs['prod/' + id]; if (!b) throw sayNo('This batch was removed.');
-      if (b.steps.at(-1)?.id !== last?.id) throw sayNo('Someone just added a step. Open History again.');
-      if (p === 'prod/' + id) return last ? { ...b, steps: b.steps.slice(0, -1) } : null;
-      if (!cur) { if (last) throw sayNo('That shirt was deleted from Stocks.'); throw sayNo('That fabric was deleted. Add it again first, or finish the batch.'); }
-      return last ? stockPlus(cur, b.color, last.n, -1, `Undo from production: ${pcsOf(last.n)} pcs ${b.color}`) : { ...cur, rolls: r2(cur.rolls + b.rolls), kg: r2((cur.kg || 0) + (b.kg || 0)) };
+      const now = sent ? b : b.steps.find(y => y.id === sw); if (!now || stepSig(now) !== was) throw sayNo('Someone just changed this. Open it again.');
+      const bad = stepBad(b, sw, v || null); if (bad) throw sayNo(bad);
+      if (p === 'prod/' + id) return sent && !v ? null : stepPut(b, sw, v && { ...v, fix: { by: myName() || '', at: new Date().toISOString() } });
+      if (!cur) throw sayNo(sent ? 'That fabric was deleted. Add it again first.' : 'That shirt was deleted from Stocks.');
+      if (!sent) return stockPlus(cur, b.color, addN({ ...v?.n }, now.n, -1), 1, v ? `Production count fixed: ${pcsOf(now.n)} to ${pcsOf(v.n)} pcs ${b.color}` : `Undo from production: ${pcsOf(now.n)} pcs ${b.color}`);
+      const rolls = r2(cur.rolls + b.rolls - (v?.rolls || 0)), kg = r2((cur.kg || 0) + (b.kg || 0) - (v?.kg || 0));
+      if (rolls < 0) throw sayNo(`Only ${rollsTxt(cur.rolls)} more here.`); if (kg < 0) throw sayNo(`Only ${r2(cur.kg)} kg more here.`);
+      return { ...cur, rolls, kg };
     });
-    return toast(last ? 'Undone' : 'Batch cancelled');
+    return toast(v ? 'Saved' : sent ? 'Batch cancelled' : 'Undone');
   }
+}
+// One step of a batch in words, its value as text (to notice a teammate's change), the batch with that step replaced or removed, and why that can't be done
+const stepTxt = (d, x) => !x ? `Sent ${rollsTxt(d.rolls)}${d.kg ? `, ${r2(d.kg)} kg,` : ''} to ${esc(d.cutter)}` : x.t === 'cut' ? `Cut ${pcsOf(x.n)} pcs from ${rollsTxt(x.rolls)}` : x.t === 'sew' ? `Sent ${pcsOf(x.n)} pcs to ${esc(x.who)}` : x.t === 'back' ? `Received ${pcsOf(x.n)} good pcs from ${esc(d.steps.find(y => y.id === x.to)?.who || '')}${pcsOf(x.rej) ? `, ${pcsOf(x.rej)} reject or missing` : ''}` : `Added ${pcsOf(x.n)} pcs to Stocks`;
+const fixTxt = x => x.fix ? `. Edited${x.fix.by ? ` by ${esc(x.fix.by)}` : ''}, ${fmtShort(x.fix.at)}` : '';
+const stepSig = x => JSON.stringify([x.rolls, x.kg, x.cutter, x.who, ...[x.n, x.rej].map(n => Object.entries(n || {}).sort((a, b) => a[0] < b[0] ? -1 : 1))]);
+const stepPut = (b, sid, v) => sid === 'sent' ? { ...b, ...v } : { ...b, steps: v ? b.steps.map(y => y.id === sid ? { ...y, ...v } : y) : b.steps.filter(y => y.id !== sid) };
+function stepBad(b, sid, v) {
+  if (sid === 'sent' && !v) return b.steps.length ? 'Undo the later steps first, then cancel the batch.' : '';
+  const nb = stepPut(b, sid, v), st = batchState(nb), under = n => Object.entries(n).find(([, x]) => x < 0);
+  if (st.rollsLeft < 0) return `${rollsTxt(st.used)} cut, but only ${rollsTxt(nb.rolls)} sent.`;
+  let o = under(st.toSew); if (o) return `Not enough ${o[0]}: ${-o[1]} more already went to sewing. Fix that step first.`;
+  for (const w of nb.steps.filter(y => y.t === 'back')) if (!nb.steps.some(y => y.id === w.to)) return 'You already received pieces from this sewer. Undo that step first.';
+  for (const w of nb.steps.filter(y => y.t === 'sew')) { const left = { ...w.n }; nb.steps.filter(y => y.to === w.id).forEach(y => { addN(left, y.n, -1); addN(left, y.rej, -1); }); if ((o = under(left))) return b.steps.find(y => y.id === sid)?.t === 'back' ? `${-o[1]} too many of ${o[0]}: only ${w.n[o[0]] || 0} pcs were sent to ${w.who}.` : `Not enough ${o[0]}: ${-o[1]} more already received from ${w.who}. Fix that step first.`; }
+  o = under(st.toStock); if (o) return `Not enough ${o[0]}: ${-o[1]} more already went to Stocks. Fix that step first.`;
+  return '';
 }
 const stockPlus = (sd, color, n, dir, note) => { // add or take off finished pieces; a size or color removed from the item comes back
   const has = (l, x) => l.some(y => same(x, y)), colors = has(sd.colors, color) ? sd.colors : [...sd.colors, color], sizes = [...sd.sizes, ...Object.keys(n).filter(z => !has(sd.sizes, z))], rows = clone(sd.rows), r = (rows[stkName(colors, color)] ||= {});
@@ -2408,6 +2492,7 @@ const stockPlus = (sd, color, n, dir, note) => { // add or take off finished pie
 let prodBusy = false;
 $('#main').addEventListener('click', e => {
   const t = e.target.closest('[data-prtab]'); if (t) { prodTab = t.dataset.prtab; return renderStock(); }
+  if (e.target.closest('[data-prold]')) { prodOld = !prodOld; return renderStock(); }
   if (e.target.closest('[data-goprod]')) { prodTab = '1'; return openView('stock'); }
   const go = e.target.closest('[data-prgo]'); if (go) return $('#pr-' + go.dataset.prgo)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   const st = e.target.closest('[data-prst]');
@@ -2427,7 +2512,7 @@ function stockCard(id, sd, boss) {
   return `<section class="stk-card">
     <div class="stk-top"><h3>${esc(sd.name)}</h3><span class="stk-total"><b>${total}</b> pcs left</span></div>
     <div class="stk-scroll"><table class="stk-t"><thead><tr><th></th>${sizes.map(z => `<th>${esc(z)}</th>`).join('')}</tr></thead>
-      <tbody>${colors.map(c => `<tr><th><span class="dot" style="${isColor(c) ? `background:${esc(c.replace(/\s+/g, ''))}` : ''}"></span>${esc(c)}</th>${sizes.map(z => { const x = stockCell(sd, use, c, z);
+      <tbody>${colors.map(c => `<tr><th><span class="dot" style="${isColor(c) ? `background:${esc(c.replace(/\s+/g, ''))}` : ''}"></span>${esc(c)}${(x => x ? `<small>${peso(x)} cost per piece</small>` : '')(itemCost(id, c))}</th>${sizes.map(z => { const x = stockCell(sd, use, c, z);
         const lv = stockLevel(sd, x.free, x.carried);
         return `<td class="${lv}" title="${lv === 'none' ? 'Not counted yet' : `On the shelf ${x.shelf}${x.held ? `, ${x.held} for open orders` : ''}`}"><b>${lv === 'none' ? '–' : x.free}</b>${x.held ? `<small>${x.held} held</small>` : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
     ${holders.size ? `<div class="stk-held">For open orders: ${[...holders].map(o => `<span class="chip" data-open="${o.id}">${esc(o.client)}</span>`).join('')}</div>` : ''}
@@ -4532,7 +4617,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search) || (localStorage.getItem('opsChecklist.joinCode') && !localStorage.getItem('opsChecklist.solo'))) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); if (!window.JOIN_IOS) history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=63').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=64').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
