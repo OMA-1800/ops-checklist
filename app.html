@@ -255,12 +255,23 @@
   .stk-t thead th { font-size: 12px; color: var(--muted); font-weight: 700; }
   .stk-t tbody th { text-align: left; font-weight: 600; white-space: nowrap; }
   .stk-t tbody th .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1px solid var(--line); vertical-align: -1px; }
-  .stk-t tbody th small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 2px; } .pr-old { margin-left: auto; min-height: 40px; } .pr-a [data-pr=erase] { color: var(--danger); }
+  .stk-t tbody th small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 2px; } .pr-a [data-pr=erase] { color: var(--danger); }
   .stk-t td b { display: block; font-size: 15px; } .stk-t td small { display: block; font-size: 10.5px; color: var(--muted); }
   .stk-t td.low b, .sav.low { color: #F5A524; } .stk-t td.out b, .sav.out { color: var(--danger); }
   .stk-t td.none b { color: var(--muted); opacity: .5; font-weight: 400; }
   .stk-t td.short { background: color-mix(in srgb, var(--danger) 18%, transparent); } .stk-t td.short b, .sav.short { color: var(--danger); }
   .stk-t.in input { width: 58px; padding: 6px; text-align: center; }
+  @media (min-width: 1200px) { /* PC: use the width of the screen */
+    .wrap.dash { max-width: 1180px; } .wrap.dash.today-dash { max-width: 1560px; } .wrap.dash.stock-dash { max-width: 1760px; }
+    .stk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 0 20px; align-items: start; }
+    .pr-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; align-items: start; }
+    .pr-rec .pr-dept { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 0 20px; align-items: start; } .pr-rec .pr-dh, .pr-rec .pr-none { grid-column: 1 / -1; }
+    .rec-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 0 32px; align-items: start; }
+    .stock-dash .pr-sum { grid-template-columns: repeat(auto-fit, minmax(150px, 220px)); }
+  }
+  @media (min-width: 1200px) { .pr-cols .pr-who, .pr-cols .pr-who.pr-sub { display: flex; min-height: 26px; } .pr-cols:has(.pr-card) .pr-none { margin-top: 50px; } }
+  @media (min-width: 1500px) { .pr-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 20px; } .pr-cols .pr-dh h3 { font-size: 18px; } }
+  .stk-key .inc { color: var(--ok); } .stk-t td small.inc { color: var(--ok); font-weight: 600; } .stk-inc { margin-top: 14px; } .stk-inc h4 { margin: 0; font-size: 14px; color: var(--ok); } .stk-inc .pr-made { margin-top: 4px; font-size: 14px; } .stk-inc .pr-made li { border-top: 0; padding: 5px 0; } .stk-inc .pr-made li > b { white-space: nowrap; }
   .stk-held { margin-top: 10px; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .stk-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .stk-log { list-style: none; margin: 12px 0 0; padding: 0; font-size: 12.5px; color: var(--muted); display: grid; gap: 4px; }
@@ -281,6 +292,7 @@
   .pr-stop:not(.on) .pr-ico { color: var(--muted); background: var(--panel-2); } .pr-stop:not(.on) b { color: var(--muted); }
   .pr-dept { margin-top: 30px; scroll-margin-top: 14px; } .pr-dh { display: flex; align-items: center; gap: 12px; } .dash .pr-dh h3 { flex: 1; margin: 0; font-size: 20px; line-height: 1.2; }
   .pr-worth { font-size: 14px; color: var(--muted); } .pr-none { margin: 10px 0 0; padding: 14px 16px; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); font-size: 13.5px; }
+  .pr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .pr-who.pr-sub { display: none; }
   .pr-who { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14.5px; } .pr-who .pr-q { margin-left: auto; } .pr-who .pr-q b { font-size: 15px; }
   .pr-card { margin-top: 10px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 12px; }
   .pr-top { display: flex; align-items: center; gap: 12px; } .pr-main { flex: 1; min-width: 0; } .pr-n { color: var(--muted); font-size: 15px; line-height: 1.3; } .pr-n b { color: var(--text); font-size: 16px; }
@@ -291,7 +303,11 @@
   .pr-sizes { display: flex; flex-wrap: wrap; gap: 6px; } .pr-sizes .pr-sz { min-width: 46px; padding: 5px 8px; border-radius: 10px; background: var(--panel-2); text-align: center; font-size: 12px; color: var(--muted); } .pr-sizes .pr-sz b { display: block; font-size: 17px; line-height: 1.2; color: var(--text); } .pr-sz b { font-size: 15px; }
   .pr-st { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--panel-2); width: fit-content; max-width: 100%; } .pr-st button { border: 0; background: none; padding: 7px 12px; border-radius: 8px; font-size: 13px; color: var(--muted); }
   .pr-st button.on { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); } .pr-st button.sew.on { color: var(--c-cut); } .pr-st button.ready.on { color: var(--ok); }
-  .pr-used summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 10px 2px; } .pr-urow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); } .pr-urow .pr-n { flex: 1; min-width: 0; } .pr-urow button.ghost { min-height: 40px; }
+  .rec-old { cursor: default; } .prod-dash .drow .when { text-align: right; }
+  .pr-month { display: flex; align-items: center; gap: 10px; margin-top: 18px; color: var(--muted); font-size: 14px; } .pr-month select { min-height: 42px; width: 100%; max-width: 280px; font-weight: 600; }
+  .pr-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px 18px; margin-top: 16px; } .pr-sum div { display: grid; } .pr-sum b { font-size: 24px; line-height: 1.2; font-variant-numeric: tabular-nums; } .pr-sum span { font-size: 13px; color: var(--muted); }
+  .pr-made { list-style: none; margin: 16px 0 0; padding: 0; } .pr-made li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); } .pr-made li > span:not(.sk-dot) { flex: 1; min-width: 0; }
+  .pr-ulist > :first-child { border-top: 0; } .pr-urow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); } .pr-urow .pr-n { flex: 1; min-width: 0; } .pr-urow button.ghost { min-height: 40px; }
   .pr-a { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .pr-a button { min-height: 40px; }
   .pr-costs { display: grid; gap: 8px; } .dash .pr-costs .pr-per { font-size: 13px; color: var(--muted); } .pr-costs .pr-per b { font-size: 20px; color: var(--text); } .pr-bar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; } .pr-bar i { background: var(--c); min-width: 4px; }
   .pr-leg { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--muted); } .pr-leg b { color: var(--text); } .pr-leg span::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--c); }
@@ -305,7 +321,7 @@
   .pr-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; } .stk-form .pr-boxes label { text-align: center; font-weight: 600; color: var(--text); } .pr-boxes input { width: 100%; padding: 9px 4px; text-align: center; }
   @media (max-width: 760px) { .pr-a .primary { flex: 1; } .pr-st { width: 100%; } .pr-st button { flex: 1 1 auto; padding: 8px 6px; white-space: nowrap; } .pr-dept { scroll-margin-top: 66px; } }
   .pr-big { display: block; max-width: 100%; max-height: 60vh; margin: 0 auto; border-radius: 10px; }
-  .pr-photo { display: flex; align-items: center; gap: 12px; } .pr-photo img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; display: block; } .pr-file { flex: 1; min-width: 0; } .pr-file input { max-width: 100%; }
+  .pr-photo { display: flex; align-items: center; gap: 12px; } .pr-photo img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; display: block; } .pr-file { flex: 1; min-width: 0; } .pr-file input { max-width: 100%; } #prPicBox:empty { display: none; } .pr-file input::file-selector-button { min-height: 38px; margin-right: 10px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
   .pr-chk, .stk-form label.pr-chk { display: inline-flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 32px; cursor: pointer; } .pr-chk input, .stk-form .pr-chk input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--ok); }
   .pr-chk input { appearance: none; -webkit-appearance: none; border: 1.5px solid currentColor; border-radius: 5px; background: none; padding: 0; } .pr-chk input:checked { border-color: var(--ok); background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E") center/100% no-repeat; }
   .pr-line .pr-chk { color: var(--danger); border: 1px solid currentColor; } .pr-line .pr-chk.on { color: var(--ok); } .stk-form label.pr-chk { color: var(--text); font-size: 14px; }
@@ -318,6 +334,7 @@
   .stk-form .sk-l { font-size: 13px; color: var(--muted); margin-top: 4px; } .stk-form .sk-l span { opacity: .7; font-size: 12px; margin-left: 4px; }
   .sk-chips { display: flex; flex-wrap: wrap; gap: 6px; } .sk-pick { margin-top: -2px; } .sk-none { font-size: 13px; color: var(--muted); }
   .sk-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+  .sk-sug { margin-top: -4px; } .sk-sug:empty { display: none; } .sk-sug .sk-chip { min-height: 36px; color: var(--text); } .pr-here { margin: 0; font-size: 13px; color: var(--ok); }
   .sk-chip.on { border-style: solid; border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 600; cursor: default; padding-right: 4px; }
   .sk-chip.on button { border: 0; background: none; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; cursor: pointer; }
   .sk-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); flex: none; } .sk-dot.none { background: conic-gradient(#e44, #fc3, #3c6, #39f, #c3f, #e44); }
@@ -1288,6 +1305,7 @@
         <button data-view="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span>My tasks</span><span class="vcount" id="cntMine"></span></button>
         <button data-view="cmts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span>Inbox</span><span class="vcount hot" id="cntCmts"></span></button>
         <button data-view="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8 12 4l8.5 4v8L12 20l-8.5-4z"/><path d="M3.5 8 12 12l8.5-4M12 12v8"/></svg><span>Stocks</span><span class="vcount" id="cntStock"></span></button>
+        <button data-view="rec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h11l3 3v14H5z"/><path d="M9 16v-3M12 16V9.5M15 16v-4.5"/></svg><span>Records</span></button>
       </div>
       <input type="text" id="search" placeholder="Search client, JO no. or phone" aria-label="Search orders">
       <div class="seg" id="tabs" role="tablist">
@@ -1614,7 +1632,7 @@ window.ops = {
   starterTemplates: () => [TSHIRT_TEMPLATE()], // a brand-new team starts with the T-shirt checklist
   face: (name, size, uid) => faceOf(name, size, uid), pickFace: () => pickFace(),
   signedOut: () => setTimeout(() => location.replace(location.pathname), 700), // a fresh start: the sign-in card, nothing of the team in memory
-  teamChanged: () => { selectedId = null; mineWho = ''; missionFormOpen = false; ibConv = null; Object.keys(ibDraft).forEach(k => delete ibDraft[k]); render(); }, // another team is shown: start from its order list
+  teamChanged: () => { selectedId = null; recMonth = ''; mineWho = ''; missionFormOpen = false; ibConv = null; Object.keys(ibDraft).forEach(k => delete ibDraft[k]); render(); }, // another team is shown: start from its order list
   welcome: title => { document.getElementById('dlgAccount')?.close(); missionBanner('welcome', title); }, // dialogs sit above everything, so close it first
   roleChanged: () => render(),
   dpState: o => num(o.price) && downOf(o) ? (needsDown(o) ? 'due' : 'paid') : '',
@@ -1764,7 +1782,7 @@ $('#tabbar').addEventListener('click', e => {
   openView(tab);
 });
 function renderTabbar() {
-  const onMain = $('.app').classList.contains('on-main'), cur = !onMain || order() ? 'orders' : view === 'cal' ? 'today' : view;
+  const onMain = $('.app').classList.contains('on-main'), cur = !onMain || order() ? 'orders' : view === 'cal' || view === 'rec' ? 'today' : view;
   $('#fabNew').classList.toggle('show', !onMain && !document.body.classList.contains('signed-out'));
   [...$('#tabbar').children].forEach(b => b.classList.toggle('on', b.dataset.tab === cur));
   const c = counts();
@@ -2109,7 +2127,7 @@ function foldStock() {
     return { ...sd, rows, countedAt: cut };
   }).catch(() => {});
 }
-const stockTabs = () => `<div class="pr-seg" role="tablist"><button data-prtab="" class="${prodTab ? '' : 'on'}">Items</button><button data-prtab="1" class="${prodTab ? 'on' : ''}">Production</button></div>`;
+const stockTabs = () => `<div class="pr-seg" role="tablist">${[['', 'Items'], ['1', 'Production']].map(([k, l]) => `<button data-prtab="${k}" role="tab" aria-selected="${prodTab === k}" class="${prodTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`; // finished batches and used up fabric are in Records
 // The same top on both tabs, so nothing moves when you switch
 const stockHead = add => `<div class="head stk-head"><h2>Stocks</h2>${add}</div>${stockTabs()}`;
 function renderStock() {
@@ -2118,15 +2136,16 @@ function renderStock() {
   $('#main').innerHTML = `<div class="wrap dash stock-dash">
     ${stockHead(boss ? '<button class="primary" data-stk="new">+ New item</button>' : '')}
     <p class="stk-hint">Left = on the shelf minus what open orders need</p>
-    ${items.length ? items.map(([id, sd]) => stockCard(id, sd, boss)).join('') : `<p class="dash-empty">${boss ? 'No stock items yet. Tap "+ New item" to add one, e.g. Regular fit t-shirt, with its colors and sizes.' : 'No stock items yet. The owner adds them.'}</p>`}
-    <div class="stk-key"><span class="low">Low</span><span class="out">Out</span><span class="short">Short: orders need more than the shelf has</span></div>
+    ${items.length ? `<div class="stk-grid">${items.map(([id, sd]) => stockCard(id, sd, boss)).join('')}</div>` : `<p class="dash-empty">${boss ? 'No stock items yet. Tap "+ New item" to add one, e.g. Regular fit t-shirt, with its colors and sizes.' : 'No stock items yet. The owner adds them.'}</p>`}
+    ${(n => n.length ? `<section class="stk-card"><div class="stk-top"><h3>New items on the way</h3></div>${n.map(l => `<div class="stk-inc"><h4>${esc(l[0].name)}</h4><ul class="pr-made">${l.map(comingLine).join('')}</ul></div>`).join('')}</section>` : '')([...new Set(prodList('batch').map(([, b]) => b.item))].filter(k => !stockAll()[k]).map(incoming).filter(l => l.length))}
+    <div class="stk-key"><span class="inc">+ On the way</span><span class="low">Low</span><span class="out">Out</span><span class="short">Short: orders need more than the shelf has</span></div>
   </div>`;
 }
 // ---------- Production: fabric rolls -> cutting -> sewing -> Stocks ----------
 // In a team: shops/{id}/prod (members write). t_ = a fabric {k:'tela', name, color, rolls and kg (here), img, use (what it is for), pat (its pattern is ready)}.
 // b_ = a batch {k:'batch', fab, fabName, item, itemName, color, sizes, cutter, rolls, kg, pat, at, by, st: {sewId: status}, steps}.
 // steps, in order: cut {rolls, n} | sew {who, n} | back {to: sew step id, n, rej} | in {n} (added to Stocks). n and rej = {size: pcs}. All counts come from the steps.
-let prodTab = '', prodOld = false; // prodOld: Finished shows every batch, not only the last 10
+let prodTab = '', recTab = '', recMonth = ''; // Records page: recTab '' = Orders (owners only), '1' = Production; recMonth = the open month, 'YYYY-MM' ('' = this month)
 const prodAll = () => { if (window.SYNC?.shop) return window.SYNC.prod || {}; try { return JSON.parse(localStorage.getItem(PROD_KEY) || '{}'); } catch (e) { return {}; } };
 const prodList = k => Object.entries(prodAll()).filter(([, d]) => d.k === k);
 // Price per kilo: owners only, so in a team it is kept in shops/{id}/money, never on the fabric itself. A batch keeps the price it was cut at.
@@ -2151,6 +2170,16 @@ function costing(id, b, s = batchState(b), rate = key => labOf(id, key)) {
   const no = [!fabric && 'fabric', !rate('cut') && 'cutting', b.steps.some(x => x.t === 'sew' && !rate(x.id)) && 'sewing'].filter(Boolean);
   return { good, fabric, cut, sew, all, per: good ? all / good : 0, no };
 }
+// What production is still making of a stock item, per color: pieces per size (cut, at sewing, or back and not yet in Stocks) and rolls not cut yet. Everyone sees it, no prices.
+function incoming(id) {
+  const out = [];
+  prodList('batch').forEach(([, b]) => { if (b.item !== id) return; const s = batchState(b); if (!s.open) return;
+    let c = out.find(x => same(x.color, b.color)); if (!c) out.push(c = { color: b.color, name: b.itemName, n: {}, cut: 0, sew: 0, ready: 0, rolls: 0 });
+    addN(c.n, s.toSew); s.sews.forEach(w => addN(c.n, w.left)); addN(c.n, s.toStock);
+    c.cut += pcsOf(s.toSew); c.sew += s.sews.reduce((a, w) => a + pcsOf(w.left), 0); c.ready += pcsOf(s.toStock); c.rolls = r2(c.rolls + s.rollsLeft); });
+  return out;
+}
+const comingLine = c => `<li>${colorDot(c.color)}<span><b>${esc(c.color)}</b> ${[c.ready && `${c.ready} received, not yet in Stocks`, c.sew && `${c.sew} at sewing`, c.cut && `${c.cut} cut, waiting for sewing`, c.rolls && `${rollsTxt(c.rolls)} still at cutting`].filter(Boolean).join(', ')}</span>${pcsOf(c.n) ? `<b>${pcsOf(c.n)} pcs</b>` : ''}</li>`;
 // Average cost of one piece of a stock item in one color, from its finished batches that have every price; 0 = not known. Owners only.
 function itemCost(id, color) {
   let n = 0, sum = 0; if (!canMoney()) return 0;
@@ -2218,11 +2247,48 @@ function costBar(x) { // on a finished batch, owners only: the cost of one piece
     <div class="pr-bar" aria-hidden="true">${parts.map(p => `<i class="${p[0]}" style="flex:${p[2]}"></i>`).join('')}</div>
     <div class="pr-leg">${parts.map(p => `<span class="${p[0]}">${p[1]} <b>${peso(p[2] / c.good)}</b></span>`).join('')}</div>` : ''}${c.no.length ? `<button class="pr-set" data-pr="cost" data-pid="${esc(x.id)}">Set ${c.no.join(' and ')} price</button>` : ''}</div>`;
 }
+// ---------- Records: what was finished, one month at a time ----------
+const goSeg = v => `<div class="day-seg" role="tablist">${[['today', 'Today'], ['cal', 'Calendar'], ['rec', 'Records']].map(([k, l]) => `<button data-goview="${k}" class="${v === k ? 'on' : ''}">${l}</button>`).join('')}</div>`; // phones only: the PC has them in the menu
+const recHead = () => `<div class="head"><div><h2>Records</h2></div>${goSeg('rec')}</div>${canMoney() ? `<div class="pr-seg" role="tablist">${[['', 'Orders'], ['1', 'Production']].map(([k, l]) => `<button data-rectab="${k}" role="tab" aria-selected="${recTab === k}" class="${recTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}`;
+const recBox = (n, l) => `<div><b>${n}</b><span>${l}</span></div>`;
+const recName = m => new Date(m + '-01T00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+const recPick = months => `<label class="pr-month">Month<select id="recMonth">${months.map(m => `<option value="${m}" ${m === recMonth ? 'selected' : ''}>${recName(m)}</option>`).join('')}</select></label>`;
+// Archived orders are read from the team only when this page is open, then kept for 5 minutes
+let recArch = { key: null, at: 0, list: [], state: '' };
+function loadRecArch() {
+  const key = window.SYNC?.shop || 'solo'; if (!archiveStore.synced()) { recArch = { key, at: 0, list: state.archive || [], state: '' }; return; }
+  if (recArch.key === key && (recArch.state === 'load' || Date.now() - recArch.at < 3e5)) return;
+  const mine = recArch = { key, at: Date.now(), list: recArch.key === key ? recArch.list : [], state: 'load' };
+  archiveStore.list().then(l => { mine.list = l.filter(Boolean); mine.state = ''; }, () => { mine.state = 'fail'; }).then(() => { if (recArch === mine && view === 'rec' && !selectedId) render(); });
+}
+function renderRec() {
+  if (!canMoney() || recTab) return renderProd();
+  loadRecArch();
+  const live = state.orders.filter(o => !o.deletedAt), ids = new Set(state.orders.map(o => o.id)), old = recArch.list.filter(o => !ids.has(o.id) && !o.deletedAt).map(o => window.syncArchive?.money && window.SYNC?.shop ? window.syncArchive.money(o) : o);
+  const all = [...live, ...old], outOn = o => o.released?.at || (o.archivedAt && stats(o).complete ? o.archivedAt : ''), monthOf = o => localDay(outOn(o)).slice(0, 7);
+  const pays = all.flatMap(o => (o.payments || []).map(p => ({ m: String(p.date || '').slice(0, 7), amt: num(p.amt) })));
+  const now = today().slice(0, 7), months = [...new Set([now, ...all.map(monthOf), ...pays.map(p => p.m)])].filter(m => /^\d{4}-\d\d$/.test(m)).sort().reverse();
+  if (!months.includes(recMonth)) recMonth = now;
+  const list = all.filter(o => monthOf(o) === recMonth).sort((a, b) => String(outOn(b)).localeCompare(String(outOn(a)))), add = (l, f) => l.reduce((a, x) => a + f(x), 0);
+  const sales = add(list, o => num(o.price)), got = add(pays.filter(p => p.m === recMonth), p => p.amt), due = add(list, o => owes(o) ? balanceOf(o) : 0), noPrice = list.filter(o => !num(o.price)).length;
+  const by = new Map(); list.forEach(o => { const k = o.client.trim().toLowerCase(), c = by.get(k) || { name: o.client.trim(), n: 0, pcs: 0, sum: 0 }; c.n++; c.pcs += orderPcs(o); c.sum += num(o.price); by.set(k, c); });
+  const top = [...by.values()].sort((a, b) => b.sum - a.sum || b.pcs - a.pcs).slice(0, 5), many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  $('#main').innerHTML = `<div class="wrap dash stock-dash prod-dash">
+    ${recHead()}
+    ${recPick(months)}
+    <div class="pr-sum">${recBox(peso(sales), 'sales')}${recBox(peso(got), 'collected')}${recBox(peso(due), 'to collect')}${recBox(list.length, `${list.length === 1 ? 'order' : 'orders'} released, ${add(list, orderPcs).toLocaleString()} pcs`)}</div>
+    <p class="pr-empty">Sales = the price of orders released in this month. Collected = every payment dated in this month, down payments too.${noPrice ? ` ${noPrice === 1 ? '1 order has no price, so it is' : `${noPrice} orders have no price, so they are`} not in the sales.` : ''}</p>
+    ${recArch.state ? `<p class="pr-empty">${recArch.state === 'load' ? 'Loading archived orders...' : 'Archived orders could not load, so this may be incomplete. Check your internet and open Records again.'}</p>` : ''}
+    <div class="rec-cols">${top.length ? `<div><h3>Top clients</h3><ul class="pr-made">${top.map(c => `<li><span><b>${esc(c.name)}</b> ${many(c.n, 'order')}, ${c.pcs} pcs</span><b>${c.sum ? peso(c.sum) : ''}</b></li>`).join('')}</ul></div>` : ''}
+    <div><h3>Released orders <small>${list.length || ''}</small></h3>
+    <div class="dlist">${list.length ? list.map(o => `<div class="drow${ids.has(o.id) ? '' : ' rec-old'}"${ids.has(o.id) ? ` data-open="${o.id}"` : ''}><div><div class="t">${esc(o.client)}</div><div class="m">${[jo(o), `${orderPcs(o)} pcs`, fmtShort(outOn(o)), ids.has(o.id) ? '' : 'archived'].filter(Boolean).join(', ')}</div></div><div class="when ${owes(o) ? 'late' : ''}">${num(o.price) ? `${peso(num(o.price))}${owes(o) ? `<br>${peso(balanceOf(o))} to collect` : ''}` : 'No price'}</div></div>`).join('') : '<p class="dash-empty">No order was released in this month.</p>'}</div></div></div>
+  </div>`;
+}
 function renderProd() {
   const fabs = prodList('tela').sort((a, b) => a[1].name.localeCompare(b[1].name) || (a[1].color || '').localeCompare(b[1].color || ''));
   const all = prodList('batch').map(([id, b]) => ({ id, b, s: batchState(b) })).sort((x, y) => String(x.b.at).localeCompare(String(y.b.at)));
   const cutting = all.filter(x => x.s.rollsLeft > 0), toSew = all.filter(x => pcsOf(x.s.toSew) > 0), sewing = all.flatMap(x => x.s.sews.map(w => ({ ...x, w }))), toStock = all.filter(x => pcsOf(x.s.toStock) > 0);
-  const allDone = all.filter(x => !x.s.open).sort((x, y) => String(y.b.steps.at(-1)?.at).localeCompare(String(x.b.steps.at(-1)?.at))), done = prodOld ? allDone : allDone.slice(0, 10);
+  const allDone = all.filter(x => !x.s.open).sort((x, y) => String(y.b.steps.at(-1)?.at).localeCompare(String(x.b.steps.at(-1)?.at)));
   const btn = (act, id, label, main, w) => `<button ${main ? 'class="primary"' : 'class="ghost"'} data-pr="${act}" data-pid="${esc(id)}"${w ? ` data-sw="${esc(w)}"` : ''}>${label}</button>`;
   const qty = (n, one, many) => `<div class="pr-q"><b>${r2(n)}</b> ${r2(n) === 1 ? one : many}</div>`, rolls = n => qty(n, 'roll', 'rolls'), pcs = n => qty(n, 'pc', 'pcs');
   const perPc = (id, v, what) => !canMoney() ? '' : v ? `<span class="pr-tag">${peso(v)} per piece</span>` : `<button class="pr-set" data-pr="cost" data-pid="${esc(id)}">Set ${what} price</button>`;
@@ -2230,23 +2296,43 @@ function renderProd() {
   const lastOf = (x, t) => x.b.steps.filter(y => y.t === t).at(-1)?.id;
   const job = (x, meta, q, body, acts, step) => card(x.b.fab, x.b.color, x.b.itemName, meta, q, body, `${acts}${step ? btn('fix', x.id, 'Edit or undo', false, step) : ''}${canMoney() ? btn('cost', x.id, 'Costing') : ''}${btn('hist', x.id, 'History')}${canMoney() ? btn('erase', x.id, 'Erase') : ''}`);
   const line = html => html ? `<div class="pr-line">${html}</div>` : '';
-  const usedUp = fabs.filter(([, f]) => !(f.rolls > 0)); // no rolls left: folded away, kept for the next time it is bought
-  const dept = (k, title, total, body, empty, after = '') => `<section class="pr-dept" id="pr-${k}"><div class="pr-dh">${deptIco(k)}<h3>${title}</h3>${total}</div>${body || `<p class="pr-none">${empty}</p>`}${after}</section>`;
+  const usedUp = fabs.filter(([, f]) => !(f.rolls > 0)); // no rolls left: shown in Records
+  const dept = (k, title, total, body, empty, sub = '') => `<section class="pr-dept" id="pr-${k}"><div class="pr-dh">${deptIco(k)}<h3>${title}</h3>${total}</div>${body && sub ? `<div class="pr-who pr-sub"><b>${sub}</b></div>` : ''}${body || `<p class="pr-none">${empty}</p>`}</section>`;
   const people = (rows, who, left, unit, show) => byWho(rows, who).map(([w, l]) => `<div class="pr-who">${faceOf(w, 'sm')}<b>${esc(w)}</b>${l.length > 1 ? unit(sum(l, left)) : ''}</div>${l.map(show).join('')}`).join('');
   const sum = (l, f) => l.reduce((a, x) => a + f(x), 0);
+  if (view === 'rec') { // Records, Production tab: out of the process, kept to look back on, one month at a time
+    const now = today().slice(0, 7), monthOf = x => localDay(x.b.steps.at(-1)?.at || x.b.at).slice(0, 7), months = [...new Set([now, ...allDone.map(monthOf)])].sort().reverse();
+    if (!months.includes(recMonth)) recMonth = now;
+    const done = allDone.filter(x => monthOf(x) === recMonth);
+    const monthPick = recPick(months);
+    const good = sum(done, x => pcsOf(x.s.good)), rej = sum(done, x => pcsOf(x.s.rej)), kg = r2(sum(done, x => x.b.kg || 0)), made = new Map();
+    done.forEach(x => { const k = `${x.b.itemName}|${x.b.color}`.toLowerCase(), m = made.get(k) || { n: 0, name: x.b.itemName, color: x.b.color }; m.n += pcsOf(x.s.good); made.set(k, m); });
+    const costs = canMoney() ? done.map(x => costing(x.id, x.b, x.s)).filter(c => c.good) : [], full = costs.filter(c => !c.no.length), spent = sum(full, c => c.all);
+    const monthSum = !done.length ? '' : `<div class="pr-sum">${recBox(good, 'good pcs made')}${recBox(rej, 'reject or missing')}${recBox(r2(sum(done, x => x.b.rolls)), `rolls used${kg ? `, ${kg} kg` : ''}`)}${full.length ? recBox(peso(spent), 'production cost') + recBox(peso(spent / sum(full, c => c.good)), 'average per piece') : ''}</div>
+      ${costs.length > full.length ? `<p class="pr-empty">The cost leaves out ${costs.length - full.length === 1 ? '1 batch' : `${costs.length - full.length} batches`} with a missing price.</p>` : ''}
+      <ul class="pr-made">${[...made.values()].sort((a, b) => b.n - a.n).map(m => `<li>${colorDot(m.color)}<span><b>${esc(m.name)}</b> ${esc(m.color)}</span><b>${m.n} pcs</b></li>`).join('')}</ul>`;
+    $('#main').innerHTML = `<div class="wrap dash stock-dash prod-dash">
+    ${recHead()}
+    ${monthPick}${monthSum}
+    <div class="pr-rec">${dept('stk', 'Finished batches', '', done.length ? `${done.map(x => { const c = pcsOf(x.s.cut), rj = pcsOf(x.s.rej); return job(x, [rollsTxt(x.b.rolls), `${c} cut, ${Math.round(c / x.b.rolls)} per roll`, rj && `<em class="pr-zero">${rj} reject or missing</em>`], `<div class="pr-q"><b>${pcsOf(x.s.good)}</b> good</div>`, costBar(x), '', lastOf(x, 'in') ? canMoney() && lastOf(x, 'in') : lastOf(x, 'back')); }).join('')}` : '', 'No batch finished in this month. A batch moves here once all its pieces are in Stocks.')}
+    ${dept('tela', 'Used up fabric', '', usedUp.length ? `<div class="pr-ulist">${usedUp.map(([id, f]) => `<div class="pr-urow">${swatch(id, f.color)}<div class="pr-n"><b>${esc(f.name)}</b> ${esc(f.color || '')}</div>${btn('rolls', id, 'Add rolls')}${btn('fabedit', id, 'Edit')}</div>`).join('')}</div>` : '', 'Nothing here. A fabric moves here once it has no rolls left. Add rolls when you buy it again.')}</div>
+  </div>`;
+    return;
+  }
   const { here, atCut, atSew, wait, toSew: cutPcs } = prodSum(), worth = sum(fabs, ([id, f]) => (f.kg || 0) * costOf(id));
   const stop = (k, n, unit, label, note) => `<button class="pr-stop ${n ? 'on' : ''}" data-prgo="${k}">${deptIco(k)}<b>${n}</b><span>${unit}</span><strong>${label}</strong>${note ? `<small>${note}</small>` : ''}</button>`;
   $('#main').innerHTML = `<div class="wrap dash stock-dash prod-dash">
     ${stockHead('<button class="primary" data-pr="fab">+ New fabric</button>')}
     <nav class="pr-flow" aria-label="Production steps">${stop('tela', here, here === 1 ? 'roll' : 'rolls', 'Fabric')}${stop('cut', atCut, atCut === 1 ? 'roll' : 'rolls', 'Cutting', cutPcs ? `+ ${cutPcs} pcs cut` : '')}${stop('sew', atSew, 'pcs', 'Sewing')}${stop('stk', wait, 'pcs', 'For Stocks')}</nav>
+    <div class="pr-cols">
     ${dept('tela', 'Fabric', worth ? `<span class="pr-worth">${peso(worth)} in all</span>` : '', fabs.filter(([, f]) => f.rolls > 0).map(([id, f]) => { const out = r2(sum(cutting.filter(x => x.b.fab === id), x => x.s.rollsLeft)), cost = costOf(id);
       return card(id, f.color, f.name, [f.kg && `${r2(f.kg)} kg`, cost && `${peso(cost)} per kg`, out && `${rollsTxt(out)} at cutting`], rolls(f.rolls), line(`${f.use ? `<span class="pr-tag">For ${esc(f.use)}</span>` : ''}${patTick(id, f.pat)}`),
-        `${btn('send', id, 'Send to cutting', true)}${btn('rolls', id, 'Add rolls')}${btn('fabedit', id, 'Edit')}`); }).join(''), usedUp.length ? 'No fabric here now. Add rolls to a used up fabric below, or tap "+ New fabric".' : 'No fabric yet. Tap "+ New fabric" and enter how many rolls you have.', usedUp.length ? `<details class="pr-used"><summary>Used up (${usedUp.length})</summary>${usedUp.map(([id, f]) => `<div class="pr-urow">${swatch(id, f.color)}<div class="pr-n"><b>${esc(f.name)}</b> ${esc(f.color || '')}</div>${btn('rolls', id, 'Add rolls')}${btn('fabedit', id, 'Edit')}</div>`).join('')}</details>` : '')}
+        `${btn('send', id, 'Send to cutting', true)}${btn('rolls', id, 'Add rolls')}${btn('fabedit', id, 'Edit')}`); }).join(''), usedUp.length ? 'No fabric here now. To buy a used up fabric again, tap Add rolls on it in Records, or tap "+ New fabric".' : 'No fabric yet. Tap "+ New fabric" and enter how many rolls you have.', 'In the shop')}
     ${dept('cut', 'Cutting Department', '', people(cutting, x => x.b.cutter, x => x.s.rollsLeft, rolls, x => job(x, [esc(x.b.fabName), x.b.kg && `${r2(x.b.kg)} kg sent`, daysAgo(x.b.at)], rolls(x.s.rollsLeft), line(patTick(x.id, x.b.pat) + perPc(x.id, labOf(x.id, 'cut') || lastRate('cut', x.b.cutter, x.b.itemName), 'cutting')), btn('cut', x.id, 'Record cut', true), lastOf(x, 'cut') || 'sent'))
       + (toSew.length ? `<div class="pr-who"><b>Cut, ready for sewing</b></div>${toSew.map(x => job(x, [`Cut by ${esc(x.b.cutter)}`], pcs(pcsOf(x.s.toSew)), sizeBoxes(x.s.toSew), btn('sew', x.id, 'Send to sewing', true), lastOf(x, 'cut'))).join('')}` : ''), 'Nothing here. Tap "Send to cutting" on a fabric.')}
     ${dept('sew', 'Sewing Department', '', people(sewing, x => x.w.who, x => pcsOf(x.w.left), pcs, x => job(x, [daysAgo(x.w.at)], pcs(pcsOf(x.w.left)), `${sizeBoxes(x.w.left)}<div class="pr-st" role="group" aria-label="Status">${Object.entries(PR_ST).map(([k, v]) => `<button class="${k}${x.w.st === k ? ' on' : ''}" aria-pressed="${x.w.st === k}" data-prst="${k}" data-sw="${esc(x.w.id)}" data-pid="${esc(x.id)}">${v}</button>`).join('')}</div>${line(perPc(x.id, labOf(x.id, x.w.id), 'sewing'))}`, btn('back', x.id, 'Receive', true, x.w.id), x.w.id)), 'Nothing here. Cut pieces show here once you send them to sewing.')}
-    ${dept('stk', 'Ready for Stocks', '', toStock.map(x => job(x, ['Received from sewing', !canMoney() && 'An owner adds these to Stocks'], pcs(pcsOf(x.s.toStock)), sizeBoxes(x.s.toStock), canMoney() ? btn('in', x.id, 'Add to Stocks', true) : '', lastOf(x, 'back'))).join(''), 'Nothing to count in.')}
-    ${done.length ? `<section class="pr-dept"><div class="pr-dh"><h3>Finished</h3>${allDone.length > 10 ? `<button class="ghost pr-old" data-prold>${prodOld ? 'Show the last 10' : `See all (${allDone.length})`}</button>` : ''}</div>${done.map(x => { const c = pcsOf(x.s.cut), rj = pcsOf(x.s.rej); return job(x, [rollsTxt(x.b.rolls), `${c} cut, ${Math.round(c / x.b.rolls)} per roll`, rj && `<em class="pr-zero">${rj} reject or missing</em>`], `<div class="pr-q"><b>${pcsOf(x.s.good)}</b> good</div>`, costBar(x), '', lastOf(x, 'in') ? canMoney() && lastOf(x, 'in') : lastOf(x, 'back')); }).join('')}</section>` : ''}
+    ${dept('stk', 'Ready for Stocks', '', toStock.map(x => job(x, ['Received from sewing', !canMoney() && 'An owner adds these to Stocks'], pcs(pcsOf(x.s.toStock)), sizeBoxes(x.s.toStock), canMoney() ? btn('in', x.id, 'Add to Stocks', true) : '', lastOf(x, 'back'))).join(''), 'Nothing here. Pieces show here once you receive them from sewing.', 'Waiting to be counted in')}
+    </div>
   </div>`;
 }
 // A form in the confirm window that stays open until it is filled right. read() gives the values, or a text saying what is missing.
@@ -2277,6 +2363,42 @@ const rollsIn = (id, v, label) => `<label>${label}<input id="${id}" type="number
 const whoIn = (label, v, hint) => `<label>${label}<input id="prWho" type="text" maxlength="40" list="dlPeople" autocomplete="off" value="${esc(v)}" placeholder="${hint}"></label>`;
 const kgIn = (v, label) => `<label>${label}<input id="prKg" type="number" min="0" step="0.01" inputmode="decimal" value="${v || ''}"></label>`;
 const priceIn = (v, label, eg = 'e.g. 190') => canMoney() ? `<label>${label}<input id="prPrice" type="number" min="0" step="0.01" inputmode="decimal" value="${v || ''}" placeholder="${eg}"></label>` : '';
+// Everything bought or made before, to pick from while typing in New fabric. Fabric that was deleted is still known from its batches.
+function pastFabrics() {
+  const out = [], put = f => { if (f.name && !out.some(x => same(x.name, f.name) && same(x.color, f.color))) out.push(f); };
+  prodList('tela').forEach(([id, f]) => put({ id, name: f.name, color: f.color || '', use: f.use || '', pat: !!f.pat, price: costOf(id), rolls: f.rolls }));
+  prodList('batch').sort((a, b) => String(b[1].at).localeCompare(String(a[1].at))).forEach(([id, b]) => { const n = (b.fabName || '').trim(), c = b.color || '', cut = c && n.toLowerCase().endsWith(' ' + c.toLowerCase());
+    if (!prodAll()[b.fab]) put({ name: cut ? n.slice(0, -c.length).trim() : n, color: cut ? c : '', use: b.itemName, pat: true, price: costOf(id), rolls: 0 }); });
+  return out;
+}
+const uniq = l => l.filter((x, i) => x && l.findIndex(y => same(x, y)) === i);
+const pastMakes = () => uniq([...prodList('batch').map(([, b]) => b.itemName), ...stockList().map(([, x]) => x.name), ...prodList('tela').map(([, f]) => f.use)]);
+function fabricHelp() { // New fabric: chips under the boxes, and a note when this fabric is already here
+  const past = pastFabrics(), makes = pastMakes(), box = k => $('#' + k), has = (x, q) => x.toLowerCase().includes(q.trim().toLowerCase());
+  let auto = {}; // what was filled in by itself; it is replaced by the next pick, what the user typed is not
+  const fill = (k, v) => { const i = box(k); if (!i || !v || (i.value && i.value !== auto[k])) return; i.value = auto[k] = String(v); };
+  let patSet = false; box('prPat').onchange = () => { patSet = true; };
+  const take = f => { if (!patSet) box('prPat').checked = !!(f.pat && f.use); fill('prColor', f.color); fill('prUse', f.use); fill('prPrice', f.price); };
+  const draw = () => {
+    const name = box('prName').value, color = box('prColor').value, use = box('prUse').value, mine = past.filter(f => same(f.name, name)), done = mine.some(f => same(f.color, color));
+    const chip = (k, i, t, c) => `<button type="button" class="sk-chip" data-${k}="${i}">${c == null ? '' : colorDot(c)}${esc(t)}</button>`;
+    $('#sugName').innerHTML = done ? '' : past.map((f, i) => [f, i]).filter(([f]) => has(`${f.name} ${f.color}`, name)).slice(0, 6).map(([f, i]) => chip('sugf', i, `${f.name} ${f.color}`.trim(), f.color)).join('');
+    const colors = uniq([...mine.map(f => f.color), ...(color ? [...past.map(f => f.color), ...COLOR_SUGGESTIONS] : [])]).filter(c => has(c, color) && !same(c, color));
+    $('#sugColor').innerHTML = done && !color ? '' : colors.slice(0, 6).map(c => chip('sugc', esc(c), c, c)).join('');
+    const uses = uniq([...makes, 'T-shirt', 'Shorts', 'Pants', 'Hoodie', 'Jersey', 'Polo shirt']);
+    $('#sugUse').innerHTML = uses.some(u => same(u, use)) ? '' : uses.filter(u => has(u, use)).slice(0, 6).map(u => chip('sugu', esc(u), u)).join('');
+    const here = mine.find(f => f.id && same(f.color, color)); $('#prHere').hidden = !here;
+    if (here) $('#prHere').textContent = here.rolls > 0 ? `You already have this fabric (${rollsTxt(here.rolls)}). The new rolls will be added to it.` : 'You had this fabric before. The new rolls will be added to its record.';
+  };
+  $('#cBody .stk-form').onclick = e => { const b = e.target.closest('[data-sugf],[data-sugc],[data-sugu]'); if (!b) return; const { sugf, sugc, sugu } = b.dataset;
+    if (sugf) { const f = past[+sugf]; box('prName').value = f.name; box('prColor').value = auto.prColor = f.color; take(f); }
+    if (sugc) { box('prColor').value = sugc; const f = past.find(x => same(x.name, box('prName').value) && same(x.color, sugc)); if (f) take(f); }
+    if (sugu) box('prUse').value = sugu;
+    draw(); };
+  ['prName', 'prColor', 'prUse'].forEach(k => { box(k).oninput = draw; });
+  box('prName').onchange = () => { const m = past.filter(f => same(f.name, box('prName').value)); if (m.length === 1) take(m[0]); draw(); }; // one known color: fill it in
+  draw();
+}
 const makeList = () => `<datalist id="dlMake">${[...new Set([...stockList().map(([, x]) => x.name), 'T-shirt', 'Shorts', 'Pants', 'Hoodie', 'Jersey', 'Polo shirt'])].map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
 const patIn = on => `<label class="pr-chk"><input id="prPat" type="checkbox" ${on ? 'checked' : ''}><span>Pattern is ready</span></label>`;
 const patTick = (id, on) => `<label class="pr-chk ${on ? 'on' : ''}"><input type="checkbox" data-prpat="${esc(id)}" ${on ? 'checked' : ''}><span>${on ? 'Pattern ready' : 'No pattern yet'}</span></label>`;
@@ -2293,18 +2415,26 @@ async function prodAct(act, id, sw) {
   if (act === 'fab' || act === 'fabedit') {
     if (act === 'fabedit' && !d) return;
     let del = false, img = d ? fabPic(id) : '', picWork = false;
-    const p = prodForm(d ? `Edit ${d.name}` : 'New fabric', `<label>Fabric<input id="prName" type="text" maxlength="40" value="${esc(d?.name || '')}" placeholder="e.g. CVC 24s"></label>
-      <label>Color<input id="prColor" type="text" maxlength="30" list="dlColors" autocomplete="off" value="${esc(d?.color || '')}" placeholder="e.g. Black"></label>
-      <label>What is it for<input id="prUse" type="text" maxlength="60" list="dlMake" autocomplete="off" value="${esc(d?.use || '')}" placeholder="e.g. T-shirt, Shorts, Pants"></label>${makeList()}${patIn(d?.pat)}${rollsIn('prRolls', d ? d.rolls : '', 'Rolls here now')}${kgIn(d?.kg, 'Kilos here now')}${priceIn(d && costOf(id), 'Price per kilo (₱, only owners see this)')}
+    const p = prodForm(d ? `Edit ${d.name}` : 'New fabric', `<label>Fabric name<input id="prName" type="text" maxlength="40" value="${esc(d?.name || '')}" placeholder="e.g. CVC 24s" autocomplete="off"></label>${d ? '' : '<div class="sk-chips sk-sug" id="sugName" aria-label="Fabric you used before"></div>'}
+      <label>Color<input id="prColor" type="text" maxlength="30" ${d ? 'list="dlColors"' : ''} autocomplete="off" value="${esc(d?.color || '')}" placeholder="e.g. Black"></label>${d ? '' : '<div class="sk-chips sk-sug" id="sugColor"></div><p class="pr-here" id="prHere" hidden></p>'}
+      <label>What is it for<input id="prUse" type="text" maxlength="60" ${d ? 'list="dlMake"' : ''} autocomplete="off" value="${esc(d?.use || '')}" placeholder="e.g. T-shirt, Shorts, Pants"></label>${d ? makeList() : '<div class="sk-chips sk-sug" id="sugUse"></div>'}${patIn(d?.pat)}<div class="pr-two">${rollsIn('prRolls', d ? d.rolls : '', d ? 'Rolls here now' : 'How many rolls')}${kgIn(d?.kg, d ? 'Kilos here now' : 'How many kilos')}</div>${priceIn(d && costOf(id), 'Price per kilo (₱, only owners see this)')}
       <div class="pr-photo"><span id="prPicBox"></span><label class="pr-file">Fabric photo<input id="prPic" type="file" accept="image/*"></label></div>
       ${d ? '<button type="button" class="sk-delbtn" id="prDel">Delete fabric</button>' : ''}`, d ? 'Save' : 'Add fabric',
       () => del ? { del } : picWork ? 'Wait a moment, the photo is still loading.' : prTxt('#prName') ? { name: prTxt('#prName'), color: prTxt('#prColor', 30), use: prTxt('#prUse', 60), pat: $('#prPat').checked, rolls: Math.max(0, prNum('#prRolls')), kg: Math.max(0, prNum('#prKg')), price: Math.max(0, prNum('#prPrice')), keptR: $('#prRolls').value === $('#prRolls').defaultValue, keptK: $('#prKg').value === $('#prKg').defaultValue } : 'Enter the name of the fabric.');
     const showPic = () => { $('#prPicBox').innerHTML = img ? `<img src="${esc(img)}" alt="Fabric photo">` : ''; }; showPic();
     const got = async () => { const f = $('#prPic')?.files?.[0]; if (!f || picWork) return; picWork = true; try { img = await shrinkPic(f); if ($('#prPicBox')) showPic(); } catch (e) { toast(e.message || 'Could not read that picture.'); } finally { picWork = false; } };
     $('#prPic').onchange = got;
+    if (!d) fabricHelp();
     if (d) $('#prDel').onclick = () => { del = true; $('#cOk').click(); };
     const v = await p; if (!v) return;
     if (v.del) { if (!await askConfirm(`Delete ${d.name}?`, '<p style="margin:0">Its roll count is removed. Batches already at cutting or sewing stay.</p>', 'Delete')) return; if (canMoney() && costOf(id)) await setPrice(id, 0); await changeDocs(['prod/' + id], () => null); return toast('Fabric deleted'); }
+    const twin = !d && prodList('tela').find(([, f]) => same(f.name, v.name) && same(f.color, v.color)); // bought again: the same record, not a second one
+    if (twin) {
+      const [tid, t] = twin, old = costOf(tid), oldKg = t.kg || 0;
+      await changeDocs(['prod/' + tid], (p2, f) => { if (!f) throw sayNo('This fabric was deleted.'); return { ...f, use: v.use || f.use || '', pat: v.pat, rolls: r2(f.rolls + v.rolls), kg: r2((f.kg || 0) + v.kg), img: img || f.img || '' }; });
+      if (canMoney() && v.price && v.price !== old) await setPrice(tid, old && oldKg && v.kg ? r2((oldKg * old + v.kg * v.price) / (oldKg + v.kg)) : v.price);
+      return toast(`Added ${rollsTxt(v.rolls)} to ${t.name} ${t.color || ''}`.trim());
+    }
     const fid = d ? id : 't_' + uid();
     await changeDocs(['prod/' + fid], (p2, cur) => { if (d && !cur) throw sayNo('This fabric was deleted.'); return { ...(cur || { k: 'tela' }), name: v.name, color: v.color, use: v.use, pat: v.pat, rolls: d && v.keptR ? cur.rolls : v.rolls, kg: d && v.keptK ? cur.kg || 0 : v.kg, img }; });
     if (canMoney()) await setPrice(fid, v.price);
@@ -2398,7 +2528,7 @@ const sizes = [...d.sizes], more = () => d.sizes.some(z => szAt(z) < 99) ? STK_S
       if (overBy(add, s.toStock)) throw sayNo('The count just changed. Check it and tap Add to Stocks again.');
       return p.startsWith('prod/') ? { ...b, item, steps: [...b.steps, prStep('in', { n: add })] } : stockPlus(sd, b.color, add, 1, `From production: ${n} pcs ${b.color}`);
     });
-    return toast(`Added ${n} pcs to Stocks`);
+    const left = prodAll()[id]; return toast(`Added ${n} pcs to Stocks${left && !batchState(left).open ? '. The batch is now in Records.' : ''}`);
   }
   if (act === 'cost') {
     if (!canMoney()) return;
@@ -2424,7 +2554,7 @@ const sizes = [...d.sizes], more = () => d.sizes.some(z => szAt(z) < 99) ? STK_S
     if (!canMoney()) return;
     const inN = b => b.steps.filter(y => y.t === 'in').reduce((a, y) => addN(a, y.n), {}), got = pcsOf(inN(d)), sig = b => JSON.stringify(b.steps.map(y => [y.id, stepSig(y)])) + stepSig(b), was = sig(d);
     const fab = prodAll()[d.fab], shirt = got && stockAll()[d.item], chk = (k, label) => `<label class="pr-chk"><input id="${k}" type="checkbox" checked><span>${label}</span></label>`;
-    const p = askConfirm('Erase this batch?', `<div class="stk-form"><p style="margin:0"><b>${esc(d.itemName)}</b> ${esc(d.color)}, ${rollsTxt(d.rolls)}${pcsOf(s.cut) ? `, ${pcsOf(s.cut)} pcs cut` : ''}. Its history and costing are erased for the whole team. This can't be undone.</p>
+    const p = askConfirm('Erase this batch?', `<div class="stk-form"><p style="margin:0"><b>${esc(d.itemName)}</b> ${esc(d.color)}, ${rollsTxt(d.rolls)}${pcsOf(s.cut) ? `, ${pcsOf(s.cut)} pcs cut` : ''}. Its history and costing are erased for the whole team. This can't be undone.${fab ? ' Untick the fabric line if those rolls are gone.' : ''}</p>
       ${fab ? chk('erFab', `Return ${rollsTxt(d.rolls)}${d.kg ? `, ${r2(d.kg)} kg,` : ''} to Fabric (${esc(d.fabName)})`) : ''}${shirt ? chk('erStk', `Take its ${got} pcs off Stocks`) : ''}</div>`, 'Erase batch');
     if (!await p) return;
     const toFab = !!$('#erFab')?.checked, offStk = !!$('#erStk')?.checked, me = 'prod/' + id;
@@ -2492,7 +2622,7 @@ const stockPlus = (sd, color, n, dir, note) => { // add or take off finished pie
 let prodBusy = false;
 $('#main').addEventListener('click', e => {
   const t = e.target.closest('[data-prtab]'); if (t) { prodTab = t.dataset.prtab; return renderStock(); }
-  if (e.target.closest('[data-prold]')) { prodOld = !prodOld; return renderStock(); }
+  const rt = e.target.closest('[data-rectab]'); if (rt) { recTab = rt.dataset.rectab; return renderRec(); }
   if (e.target.closest('[data-goprod]')) { prodTab = '1'; return openView('stock'); }
   const go = e.target.closest('[data-prgo]'); if (go) return $('#pr-' + go.dataset.prgo)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   const st = e.target.closest('[data-prst]');
@@ -2501,11 +2631,12 @@ $('#main').addEventListener('click', e => {
   prodBusy = true; prodAct(b.dataset.pr, b.dataset.pid, b.dataset.sw).catch(() => {}).finally(() => { prodBusy = false; }); // the reason was already shown
 });
 $('#main').addEventListener('change', e => {
+  if (e.target.id === 'recMonth') { recMonth = e.target.value; return renderRec(); }
   const c = e.target.closest('[data-prpat]');
   if (c) { const on = c.checked; changeDocs(['prod/' + c.dataset.prpat], (p, x) => { if (!x) throw sayNo('This was removed.'); return { ...x, pat: on }; }).then(() => toast(on ? 'Pattern ready' : 'Pattern not ready yet'), () => render()); return; }
 });
 function stockCard(id, sd, boss) {
-  const use = stockUse(id, sd), sizes = sd.sizes || [], colors = sd.colors || [];
+  const use = stockUse(id, sd), sizes = sd.sizes || [], colors = sd.colors || [], coming = incoming(id), comes = (c, z) => Object.entries(coming.find(x => same(x.color, c))?.n || {}).reduce((a, [k, n]) => a + (same(k, z) ? n : 0), 0);
   let total = 0; const holders = new Set();
   colors.forEach(c => sizes.forEach(z => { total += Math.max(0, stockCell(sd, use, c, z).free); use[c]?.[z]?.orders.forEach(o => holders.add(o)); }));
   const last = (sd.log || []).slice(-3).reverse();
@@ -2514,7 +2645,8 @@ function stockCard(id, sd, boss) {
     <div class="stk-scroll"><table class="stk-t"><thead><tr><th></th>${sizes.map(z => `<th>${esc(z)}</th>`).join('')}</tr></thead>
       <tbody>${colors.map(c => `<tr><th><span class="dot" style="${isColor(c) ? `background:${esc(c.replace(/\s+/g, ''))}` : ''}"></span>${esc(c)}${(x => x ? `<small>${peso(x)} cost per piece</small>` : '')(itemCost(id, c))}</th>${sizes.map(z => { const x = stockCell(sd, use, c, z);
         const lv = stockLevel(sd, x.free, x.carried);
-        return `<td class="${lv}" title="${lv === 'none' ? 'Not counted yet' : `On the shelf ${x.shelf}${x.held ? `, ${x.held} for open orders` : ''}`}"><b>${lv === 'none' ? '–' : x.free}</b>${x.held ? `<small>${x.held} held</small>` : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+        return `<td class="${lv}" title="${lv === 'none' ? 'Not counted yet' : `On the shelf ${x.shelf}${x.held ? `, ${x.held} for open orders` : ''}`}"><b>${lv === 'none' ? '–' : x.free}</b>${x.held ? `<small>${x.held} held</small>` : ''}${(n => n ? `<small class="inc" title="On the way from production">+${n}</small>` : '')(comes(c, z))}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+    ${coming.length ? `<div class="stk-inc"><h4>On the way</h4><ul class="pr-made">${coming.map(comingLine).join('')}</ul></div>` : ''}
     ${holders.size ? `<div class="stk-held">For open orders: ${[...holders].map(o => `<span class="chip" data-open="${o.id}">${esc(o.client)}</span>`).join('')}</div>` : ''}
     ${boss ? `<div class="stk-acts"><button class="primary" data-stk="add" data-sid="${esc(id)}">+ Add stock</button><button data-stk="count" data-sid="${esc(id)}">Recount</button><button data-stk="edit" data-sid="${esc(id)}">Edit</button></div>` : ''}
     ${last.length ? `<ul class="stk-log">${last.map(l => `<li>${esc(l.t)}<span>${l.by ? `${esc(l.by)}, ` : ''}${fmtShort(l.at)}</span></li>`).join('')}</ul>` : ''}
@@ -2626,7 +2758,7 @@ function renderToday() {
     <div class="dlist">${list.length ? list.map(dueRow).join('') : `<p class="dash-empty">${empty}</p>`}</div>`;
   const crew = canMoney() && window.SYNC?.shop ? crewToday() : [];
   $('#main').innerHTML = `<div class="wrap dash today-dash">
-    <div class="head"><div><h2>Today</h2><div class="sub"><span>${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span></div></div><div class="day-seg" role="tablist"><button data-goview="today" class="on">Today</button><button data-goview="cal" class="">Calendar</button></div></div>
+    <div class="head"><div><h2>Today</h2><div class="sub"><span>${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span></div></div>${goSeg('today')}</div>
     ${notices()}
     <div class="dash-stats">
       <div class="stat ${late.length ? 'hot' : ''}"><b>${late.length}</b><span>Overdue</span></div>
@@ -2728,7 +2860,7 @@ function renderCal() {
   $('#main').innerHTML = `<div class="wrap dash">
     <div class="head"><div><h2>Calendar</h2><div class="sub"><span>Orders and tasks due, your crew's missions, and what got done each day</span></div>
       ${people.length > 1 ? `<div class="who-pick"><span>Show</span><div class="ta-chips"><button type="button" class="ta-chip ${!calWho ? 'on' : ''}" data-calpick="">Everyone</button>${people.map(p => `<button type="button" class="ta-chip ${same(p, calWho) ? 'on' : ''}" data-calpick="${esc(p)}">${esc(p)}</button>`).join('')}</div></div>` : ''}
-    </div><div class="day-seg" role="tablist"><button data-goview="today" class="">Today</button><button data-goview="cal" class="on">Calendar</button></div></div>
+    </div>${goSeg('cal')}</div>
     <div class="cal-head"><b>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</b>
       <button data-calnav="-1" aria-label="Previous month">‹</button><button data-calnav="0">Today</button><button data-calnav="1" aria-label="Next month">›</button></div>
     <div class="cal-key">${Object.entries(CAL_KINDS).map(([kd, l]) => `<span class="ck-${kd}"><i></i>${l}</span>`).join('')}<span class="ck-late"><i></i>Late</span></div>
@@ -3342,9 +3474,9 @@ function renderList() {
 
 function renderMain() {
   const o = order();
-  $('#mbarTitle').textContent = o ? o.client : { mine: 'My tasks', cal: 'Calendar', cmts: 'Inbox', stock: 'Stocks' }[view] || 'Today';
+  $('#mbarTitle').textContent = o ? o.client : { mine: 'My tasks', cal: 'Calendar', cmts: 'Inbox', stock: 'Stocks', rec: 'Records' }[view] || 'Today';
   $('#btnBack').hidden = !o; // Today and My tasks are reached from the tab bar
-  if (!o) return view === 'mine' ? renderMine() : view === 'cal' ? renderCal() : view === 'cmts' ? renderInbox() : view === 'stock' ? renderStock() : renderToday();
+  if (!o) return view === 'mine' ? renderMine() : view === 'cal' ? renderCal() : view === 'cmts' ? renderInbox() : view === 'stock' ? renderStock() : view === 'rec' ? renderRec() : renderToday();
   const s = stats(o), t = today(), items = o.items;
   const rows = items.map((it, i) => {
     const group = isGroup(items, i);
@@ -4000,8 +4132,9 @@ const isOwnerOrSolo = () => !window.SYNC?.shop || window.SYNC.owner === window.S
 const archiveStore = {
   synced: () => !!window.syncArchive?.active(),
   async list() { return this.synced() ? window.syncArchive.list() : (state.archive || []).slice(); },
-  put(o) { if (this.synced()) window.syncArchive.put(o); else (state.archive ||= []).push(o); },
+  put(o) { recArch.at = 0; if (this.synced()) window.syncArchive.put(o); else (state.archive ||= []).push(o); },
   async take(id) {
+    recArch.at = 0;
     if (this.synced()) return window.syncArchive.take(id);
     const i = (state.archive || []).findIndex(o => o.id === id);
     return i < 0 ? null : state.archive.splice(i, 1)[0];
@@ -4617,7 +4750,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search) || (localStorage.getItem('opsChecklist.joinCode') && !localStorage.getItem('opsChecklist.solo'))) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); if (!window.JOIN_IOS) history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=64').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=65').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];

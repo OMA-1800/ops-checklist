@@ -424,6 +424,7 @@ window.syncFiles = {
 };
 window.syncArchive = {
   active: () => !!(fb && SY.shop && SY.user),
+  money: mergeMoney, // Records: the prices may arrive after the list
   async list() { const r = await fb.F.getDocs(archCol()); const out = []; r.forEach(d => out.push(mergeMoney(d.data().o))); return out; },
   // not awaited: offline, Firestore keeps the write and sends it later
   put(o) {
