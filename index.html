@@ -26,7 +26,8 @@
       t = localStorage.getItem('opsChecklist.theme');
       if (!localStorage.getItem('opsChecklist.neonSet')) { t = 'neon'; localStorage.setItem('opsChecklist.theme', t); localStorage.setItem('opsChecklist.neonSet', '1'); }
     } catch (e) {}
-    if (!t) t = 'neon';
+    // the app has more themes than this page: show the closest one here, and leave the saved choice alone
+    t = { sky: 'light', matcha: 'light', lavender: 'light', ocean: 'dark', forest: 'dark', mocha: 'dark' }[t] || t || 'neon';
     document.documentElement.dataset.theme = t;
   })();
 </script>
