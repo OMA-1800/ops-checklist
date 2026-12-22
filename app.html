@@ -404,9 +404,13 @@
   .qs .sk-sizes { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); } .qs .sk-step { width: 100%; } .qs input[readonly] { opacity: .75; } .qs select { width: 100%; }
   .qs h4 { margin: 8px 0 0; font-size: 14px; color: var(--text); } .qs .qs-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .qs .qs-seg button { min-height: 40px; padding: 6px 4px; font-size: 14px; }
   .qs .qs-seg button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 600; } .qs-warn { margin: 0; font-size: 13px; color: var(--danger); }
+  .qs-pics { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .qs-pic { position: relative; width: 76px; height: 76px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; } .qs-pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .qs-pic button { position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: rgba(0,0,0,.65); color: #fff; font-size: 16px; line-height: 1; }
+  .stk-form label.qs-addpic { position: relative; display: grid; place-content: center; justify-items: center; gap: 2px; min-width: 76px; height: 76px; padding: 0 14px; border: 1px dashed var(--accent); border-radius: 10px; background: var(--panel); color: var(--accent); font-size: 13px; font-weight: 600; text-align: center; cursor: pointer; }
+  .qs-addpic input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; } .qs-addpic:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; } .rt-items .files + .mini, .rt-items .m + .mini { margin-top: 8px; }
   .qs-top { display: flex; justify-content: space-between; align-items: center; } .qs-top button { border: 0; background: none; color: var(--danger); font-size: 13px; padding: 4px 0; }
   .qs-sum { display: flex; justify-content: space-between; align-items: baseline; padding-top: 10px; border-top: 1px solid var(--line); color: var(--text); } .qs-sum b { font-size: 20px; font-variant-numeric: tabular-nums; }
-  .rt-page .relbar { margin-top: 22px; } @media (min-width: 1440px) { .rt-page .relbar { margin-top: 0; } }
+  @media (max-width: 1439px) { .rt-page .o-cols { display: flex; flex-direction: column; } .rt-page .o-main { order: -1; margin: 22px 0; } }
   .rt-price { font-size: 13px; color: var(--muted); margin: 2px 0 8px; } .rt-price b { color: var(--text); } .rt-items .drow { cursor: default; } .rt-items .drow:hover { background: none; }
   .sk-other { display: flex; gap: 6px; } .sk-other input { flex: 1; min-width: 0; }
   .sk-step { display: flex; gap: 6px; align-items: stretch; width: 170px; } .sk-step input { text-align: center; flex: 1; min-width: 0; } .sk-step button { width: 44px; font-size: 20px; padding: 0; }
@@ -1804,7 +1808,9 @@ const bigPcs = o => o.items.reduce((a, it) => a + (it.variants || []).reduce((b,
 const retailPrice = (sd, z) => num(sd?.retail) ? num(sd.retail) + (isBig(z) ? num(sd.retBig) : 0) : 0;
 const retailLines = o => o.items.flatMap(it => (it.variants || []).map(v => ({ it, v, n: varTotal(v), z: v.sizes[0]?.label === 'Pcs' ? '' : v.sizes[0]?.label || '' }))); // 'Pcs' = sold without a size
 const retailSum = o => { const l = retailLines(o); return l.some(x => !num(x.v.p)) ? 0 : r2(l.reduce((a, x) => a + x.n * num(x.v.p), 0)); };
-const retailTxt = o => retailLines(o).map(x => [x.v.name || x.it.title, x.v.color, x.z].filter(Boolean).join(' ') + (x.n > 1 ? ` × ${x.n}` : '')).join(', ');
+const retailTxt = o => retailLines(o).map(x => [x.v.name || x.it.title, x.v.color, x.z].filter(Boolean).join(' ') + (x.it.design ? ` (${x.it.design})` : '') + (x.n > 1 ? ` × ${x.n}` : '')).join(', ');
+const designLines = o => retailLines(o).filter(x => x.it.design || x.it.files?.length); // pieces printed with a design for this sale
+const printPcs = o => o.retail ? designLines(o).reduce((a, x) => a + x.n, 0) : orderPcs(o);
 const retailTo = o => o.released ? o.released.how : o.addr ? 'For delivery' : 'For pickup';
 function autoPrice(o) { // with a price per piece, the order price = pieces x price + pieces 2XL and up x add-on
   if (o.retail) { const t = retailSum(o); if (!t || num(o.price)) return false; o.price = String(t); return true; }
@@ -2424,10 +2430,12 @@ function printSpot(items) {
   for (const re of [/dtf.?ready|gang.?sheet/i, /design/i, /\bdtf\b|print/i]) { const it = items.find(x => re.test(x.title || '')); if (it) return it.id; }
   return '';
 }
-function printCost(o) { if (o.retail) return { sum: 0, miss: 0 }; // ready-made: the print is part of the item's cost
+function printCost(o) { 
+  if (o.retail && !designLines(o).length) return { sum: 0, miss: 0 }; // ready-made: the print is part of the item's cost
   // miss 1 = it has a design or print task and nobody typed the cost yet
-  const d = expAll()['print_' + o.id], pcs = orderPcs(o);
+  const d = expAll()['print_' + o.id], pcs = printPcs(o);
   if (d) { const all = r2(num(d.m) * num(d.per)), fit = num(d.fit), pp = fit ? r2(all / fit) : pcs ? all / pcs : 0; return { d, all, fit, pp, pcs, sum: fit ? r2(pp * pcs) : all, m: fit ? num(d.m) * pcs / fit : num(d.m), miss: 0 }; }
+  if (o.retail) return { sum: 0, miss: designLines(o).some(x => !typedCost(x.v.stock)) ? 1 : 0 }; // a typed cost per piece is for a finished, ready-to-sell shirt
   return { sum: 0, miss: printSpot(o.items || []) ? 1 : 0 };
 }
 const printTxt = c => !c.d ? '' : !num(c.d.m) ? 'No print' : c.fit ? `${c.pcs} pcs × ${peso(c.pp)}` : `${num(c.d.m)} m × ${peso(num(c.d.per))}`;
@@ -2440,8 +2448,9 @@ function costCells(o) { // in Client & payment, right under the price
   const c = orderCost(o), price = num(o.price), cell = (l, v, how, attr, cls = '') => `<${attr ? `button type="button" ${attr}="${esc(o.id)}"` : 'div'} class="cp-c"><span>${l}</span><b${cls ? ` class="${cls}"` : ''}>${v}</b><small>${esc(how)}</small></${attr ? 'button' : 'div'}>`;
   const left = r2(price - c.sum), s = c.shirt, p = c.print, end = [c.miss || !price ? '–' : signed(left), !price ? 'Add the price first' : c.miss ? 'Add the missing cost first' : left < 0 ? 'The price is lower than the cost' : `${Math.round(left / price * 100)}% of the price`, '', left < 0 && price && !c.miss ? 'neg' : ''];
   if (o.retail) return cell('Price', price ? peso(price) : 'Add price', price && Math.abs(price - retailSum(o)) > 0.004 && retailSum(o) ? `Typed by hand, items add up to ${peso(retailSum(o))}` : 'Tap to change', 'data-rece="price" data-oid', price ? '' : 'add')
-    + cell('Cost', s.miss && !s.sum ? 'Add cost' : peso(s.sum), s.miss ? (s.sum ? `${s.miss} pcs have no cost yet` : s.why) : partsTxt(s).join(', ') || 'Typed by hand', 'data-cost', s.miss && !s.sum ? 'add' : '')
-    + cell('Cost per piece', c.miss || !s.pcs ? '–' : peso(c.sum / s.pcs), c.miss ? 'Add the missing cost first' : `${peso(c.sum)} for ${s.pcs} pc${s.pcs === 1 ? '' : 's'}`) + cell('Left from the price', ...end);
+    + cell(designLines(o).length ? 'Shirt cost' : 'Cost', s.miss && !s.sum ? 'Add cost' : peso(s.sum), s.miss ? (s.sum ? `${s.miss} pcs have no cost yet` : s.why) : partsTxt(s).join(', ') || 'Typed by hand', 'data-cost', s.miss && !s.sum ? 'add' : '')
+    + (designLines(o).length ? cell('Print cost', p.miss ? 'Add cost' : peso(p.sum), p.miss ? 'Sheet price ÷ pieces that fit' : printTxt(p) || 'Already in the shirt cost', 'data-print', p.miss ? 'add' : '')
+      : cell('Cost per piece', c.miss || !s.pcs ? '–' : peso(c.sum / s.pcs), c.miss ? 'Add the missing cost first' : `${peso(c.sum)} for ${s.pcs} pc${s.pcs === 1 ? '' : 's'}`)) + cell('Left from the price', ...end);
   return cell('Shirts cost', s.miss && !s.sum ? 'Add cost' : peso(s.sum), s.miss ? (s.sum ? `${s.miss} pcs have no cost yet` : s.why) : partsTxt(s).join(', ') || 'Typed by hand', 'data-cost', s.miss && !s.sum ? 'add' : '')
     + cell('Print cost', p.miss ? 'Add cost' : peso(p.sum), p.miss ? 'Sheet price ÷ pieces that fit' : printTxt(p) || 'No print', 'data-print', p.miss ? 'add' : '')
     + cell('Cost per piece', c.miss || !s.pcs ? '–' : peso(c.sum / s.pcs), c.miss ? 'Add the missing cost first' : !s.pcs ? 'Add the sizes first' : `${peso(c.sum)} for ${s.pcs} pcs`)
@@ -2453,7 +2462,7 @@ function drawCosts() { // costs arrive or change while an order is open: only th
 }
 async function editPrint(oid) {
   const o = state.orders.find(x => x.id === oid) || recArch.list.find(x => x.id === oid); if (!canMoney() || !o) return;
-  const key = 'print_' + oid, cur = expAll()[key], pcs = orderPcs(o); let act = '';
+  const key = 'print_' + oid, cur = expAll()[key], pcs = printPcs(o); let act = '';
   const last = Object.entries(expAll()).filter(([k, d]) => k.startsWith('print_') && k !== key && num(d.per)).map(([, d]) => d).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
   const m0 = cur ? num(cur.m) || 2 : num(last?.fit) ? num(last.m) : 2;
   const p = prodForm(`Print cost: ${o.client}`, `<div class="pr-two"><label>Sheet length (m)<input id="piM" type="text" inputmode="decimal" autocomplete="off" value="${m0}"></label>
@@ -3918,7 +3927,7 @@ function renderSale(o) { // one retail sale: what was sold, how the customer get
       <div class="sub"><span class="jo">Retail</span>${o.due && !o.released ? `<span class="${late ? 'late' : ''}">${late ? 'Overdue, was due' : 'Due'} ${fmtDate(o.due)}</span>` : ''}<span>Recorded ${fmt(o.created)}${o.by ? ` by ${esc(o.by)}` : ''}</span></div></div>
       <div class="actions">${canMoney() ? `${o.released ? '' : '<button id="btnEditSale">Edit sale</button>'}<button id="btnReceipt" title="Print a receipt for the customer">Receipt</button>` : ''}<button class="danger" id="btnDelOrder">Delete</button></div></div>
     <div class="o-cols"><div class="o-side">${statusBar(o, stats(o))}${clientCard(o)}</div>
-    <div class="o-main"><div class="dlist rt-items">${lines.map(x => `<div class="drow"><div><div class="t">${esc(x.v.name || x.it.title)}</div><div class="m">${esc([x.v.color, x.z, `${x.n} pc${x.n === 1 ? '' : 's'}${num(x.v.p) ? ` × ${peso(num(x.v.p))}` : ''}`].filter(Boolean).join(', '))}</div></div><div class="when"><b>${num(x.v.p) ? peso(x.n * num(x.v.p)) : 'No price yet'}</b></div></div>`).join('')}
+    <div class="o-main"><div class="dlist rt-items">${lines.map(x => `<div class="drow"><div><div class="t">${esc(x.v.name || x.it.title)}</div><div class="m">${esc([x.v.color, x.z, `${x.n} pc${x.n === 1 ? '' : 's'}${num(x.v.p) ? ` × ${peso(num(x.v.p))}` : ''}`].filter(Boolean).join(', '))}</div>${x.it.design ? `<div class="m">Design: <b>${esc(x.it.design)}</b></div>` : ''}${x.it.files?.length ? filesBlock(x.it) : ''}<button type="button" class="mini" data-rtpic="${esc(x.it.id)}">+ ${x.it.files?.length ? 'Another picture' : 'Mockup picture'}</button></div><div class="when"><b>${num(x.v.p) ? peso(x.n * num(x.v.p)) : 'No price yet'}</b></div></div>`).join('')}
       ${lines.length > 1 && sum ? `<div class="drow"><div class="t">Total</div><div class="when"><b>${peso(sum)}</b></div></div>` : ''}</div>
       ${o.released && canMoney() ? '<p class="pr-empty">To change the items, tap Undo first.</p>' : ''}</div>
     <div class="o-cm">${commentsBlock(o)}</div></div></div>`;
@@ -4333,7 +4342,7 @@ function qtyTables(o) {
   return o.items.filter(it => it.sizeLabels?.length && it.variants?.length).map(it => {
     const labels = it.sizeLabels;
     const colTotal = li => it.variants.reduce((a, v) => a + (parseInt(v.sizes[li]?.n, 10) || 0), 0);
-    return `<div class="ps-h2">${esc(it.title)}: sizes and quantities</div>
+    return `<div class="ps-h2">${esc(it.title)}${it.design ? `, design ${esc(it.design)}` : ''}: sizes and quantities</div>
       <table class="ps-table">
         <thead><tr><th>Variation</th><th>Color</th>${labels.map(l => `<th>${esc(l)}</th>`).join('')}<th class="t">Total</th></tr></thead>
         <tbody>${it.variants.map(v => `<tr><td>${esc(v.name) || '&nbsp;'}</td><td>${esc(v.color) || '&nbsp;'}</td>
@@ -4731,10 +4740,12 @@ $('#btnSale').addEventListener('click', () => quickSale());
 // Quick sale: one short form. edit = a sale that has not left yet (owners); item = the Stocks item to start with.
 async function quickSale({ edit = null, item = '' } = {}) {
   const boss = canMoney(), all = stockAll(), items = Object.entries(all).filter(([, sd]) => sd.colors.length).sort((a, b) => !!num(b[1].retail) - !!num(a[1].retail) || (a[1].name || '').localeCompare(b[1].name || ''));
-  const open = (id, c) => { const sd = all[id]; return { id, c, z: '', n: 1, p: '', name: '', sd }; };
+  const open = (id, c) => { const sd = all[id]; return { id, c, z: '', n: 1, p: '', name: '', design: '', pics: [], sd }; };
   const blank = id => id && all[id] ? open(id, all[id].colors.length === 1 ? all[id].colors[0] : '') : open(items.length ? '' : '*', '');
-  const lines = edit ? retailLines(edit).map(x => all[x.v.stock] ? { ...open(x.v.stock, stkName(all[x.v.stock].colors, x.v.sc)), z: x.z, n: x.n, p: x.v.p || '' } : { ...open('*', ''), name: x.v.name || x.it.title, z: x.z, n: x.n, p: x.v.p || '' }) : [blank(item)];
-  let get = 'now', pay = 'full';
+  const keep = x => ({ design: x.it.design || '', pics: (x.it.files || []).map(f => ({ f })) }); // pics: { f } = already saved, { data, name } = picked just now
+  const lines = edit ? retailLines(edit).map(x => all[x.v.stock] ? { ...open(x.v.stock, stkName(all[x.v.stock].colors, x.v.sc)), z: x.z, n: x.n, p: x.v.p || '', ...keep(x) } : { ...open('*', ''), name: x.v.name || x.it.title, z: x.z, n: x.n, p: x.v.p || '', ...keep(x) }) : [blank(item)];
+  let get = 'now', pay = 'full', busy = 0;
+  const designs = uniq(state.orders.filter(o => o.retail && !o.deletedAt).flatMap(o => o.items.map(it => it.design || ''))).filter(Boolean).slice(0, 40);
   // left on the shelf for this sale; pieces this same sale already holds count as free
   const left = (l, z) => { const x = stockCell(l.sd, stockUse(l.id, l.sd), l.c, z), own = edit ? stockPieces(edit).filter(p => p.id === l.id && same(p.c, l.c) && same(p.z, z)).reduce((a, p) => a + p.n, 0) : 0; return x.carried ? x.free + own : null; };
   const fixed = l => !boss && l.sd && retailPrice(l.sd, l.z) > 0; // staff sell at the item's retail price
@@ -4746,10 +4757,14 @@ async function quickSale({ edit = null, item = '' } = {}) {
     ${l.sd && l.c ? `<div class="sk-l">Size</div><div class="sk-sizes">${l.sd.sizes.map(z => { const f = left(l, z); return `<button type="button" class="sk-size${same(z, l.z) ? ' on' : ''}" data-qsz="${esc(z)}" aria-pressed="${same(z, l.z)}">${esc(z)}<small class="${f > 0 ? '' : 'no'}">${f === null ? 'none' : `${Math.max(0, f)} left`}</small></button>`; }).join('')}</div>` : ''}
     <div class="sk-two"><label>How many<span class="sk-step"><button type="button" class="ghost" data-qsn="-1" aria-label="Less">−</button><input data-qs="n" type="number" min="1" inputmode="numeric" value="${l.n}" aria-label="How many"><button type="button" class="ghost" data-qsn="1" aria-label="More">+</button></span></label>
     <label>Price per piece (₱)<input data-qs="p" type="text" inputmode="decimal" autocomplete="off" value="${esc(l.p)}" placeholder="e.g. 650" ${fixed(l) ? 'readonly title="The owner sets this price in Stocks"' : ''}></label></div>
-    <p class="qs-warn" data-qswarn hidden></p></div>`;
+    <p class="qs-warn" data-qswarn hidden></p>
+    <label>Design<input data-qs="design" type="text" maxlength="60" list="qsDesigns" autocomplete="off" value="${esc(l.design)}" placeholder="Optional, e.g. Blicky, front and back"></label>
+    <div class="qs-pics">${l.pics.map((x, k) => `<span class="qs-pic checker"><img alt="Mockup ${k + 1}" ${x.data ? `src="${x.data}"` : `data-had="${esc(x.f.id)}"`}><button type="button" data-qsdel="${k}" aria-label="Remove mockup ${k + 1}">×</button></span>`).join('')}
+      ${l.pics.length < 4 ? `<label class="qs-addpic">+ ${l.pics.length ? 'Add more' : 'Mockup picture'}<input type="file" accept="image/*" multiple data-qspic aria-label="Add a mockup picture"></label>` : ''}</div></div>`;
   const seg = (k, v, l) => `<div class="qs-seg" data-seg="${k}">${l.map(([x, t]) => `<button type="button" data-v="${x}" class="${x === v ? 'on' : ''}" aria-pressed="${x === v}">${t}</button>`).join('')}</div>`;
   const val = id => ($(id)?.value || '').trim(), total = () => r2(lines.reduce((a, l) => a + l.n * num(l.p), 0));
-  const p = prodForm(edit ? `Edit sale: ${edit.client}` : 'Quick sale', `<div id="qsLines"></div><button type="button" class="ghost" id="qsAdd">+ Add another item</button>
+  const lines0 = new Set(lines.flatMap(l => l.pics.map(x => x.f.id))); // pictures this form opened with
+  const p = prodForm(edit ? `Edit sale: ${edit.client}` : 'Quick sale', `<datalist id="qsDesigns">${designs.map(d => `<option value="${esc(d)}">`).join('')}</datalist><div id="qsLines"></div><button type="button" class="ghost" id="qsAdd">+ Add another item</button>
     <h4>Customer</h4><div class="sk-two"><label>Name<input id="qsWho" type="text" maxlength="80" autocomplete="off" value="${esc(edit?.client || '')}" placeholder="Walk-in"></label><label>Phone<input id="qsTel" type="tel" maxlength="30" autocomplete="off" value="${esc(edit?.phone || '')}" placeholder="Optional"></label></div>
     ${edit ? '' : `<h4>How they get it</h4>${seg('get', get, [['now', 'Taken now'], ['pick', 'For pickup'], ['ship', 'For delivery']])}`}
     <div class="sk-two"><label><span id="qsDayL">Date sold</span><input id="qsDay" type="date" value="${esc(edit ? edit.due : today())}"></label><label>Note<input id="qsNote" type="text" maxlength="120" autocomplete="off" value="${esc(edit?.desc || '')}" placeholder="e.g. 6 PM"></label></div>
@@ -4757,6 +4772,7 @@ async function quickSale({ edit = null, item = '' } = {}) {
     ${edit ? '' : `<h4>Payment</h4>${seg('pay', pay, [['full', 'Paid in full'], ['part', 'Part paid'], ['no', 'Not paid yet']])}
     <div class="sk-two" id="qsPayF"><label id="qsAmtF">Amount paid (₱)<input id="qsAmt" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></label><label>Paid through<input id="qsHow" type="text" maxlength="40" autocomplete="off" placeholder="e.g. Cash, GCash"></label></div>`}
     <div class="qs-sum"><span>Total</span><b id="qsTotal"></b></div>`, edit ? 'Save changes' : 'Save sale', () => {
+    if (busy) return 'The picture is still loading. Try again in a moment.';
     for (const l of lines) {
       if (!l.id) return 'Pick the item that was sold.';
       if (l.id === '*' ? !l.name.trim() : !l.c || !l.z) return l.id === '*' ? 'Type what was sold.' : l.c ? `Pick the size of ${l.sd.name}.` : `Pick the color of ${l.sd.name}.`;
@@ -4780,7 +4796,8 @@ async function quickSale({ edit = null, item = '' } = {}) {
       const want = lines.filter(x => x.sd && x.id === l.id && same(x.c, l.c) && same(x.z, l.z)).reduce((a, x) => a + x.n, 0); // the same shirt on two lines
       w.hidden = f === undefined || want <= (f || 0); if (!w.hidden) w.textContent = `Stocks shows ${f > 0 ? `only ${f}` : 'none'} left. You can still save it; please recount this item.`; });
   };
-  const draw = () => { $('#qsLines').innerHTML = lines.map(lineHtml).join(''); sums(); };
+  const draw = () => { $('#qsLines').innerHTML = lines.map(lineHtml).join(''); sums();
+    form.querySelectorAll('[data-had]').forEach(i => fileStore.get(i.dataset.had).then(d => { if (d) i.src = d; })); };
   const parts = () => { const now = !edit && get === 'now'; $('#qsDayL').textContent = now ? 'Date sold' : get === 'ship' || edit?.addr ? 'Deliver on' : 'Pickup on';
     if (now) $('#qsDay').max = today(); else $('#qsDay').removeAttribute('max');
     $('#qsAddrF').hidden = !edit && get !== 'ship'; if (!edit) { $('#qsPayF').hidden = pay === 'no'; $('#qsAmtF').hidden = pay !== 'part'; $('#qsPayF').style.gridTemplateColumns = pay === 'part' ? '' : '1fr'; } };
@@ -4791,6 +4808,7 @@ async function quickSale({ edit = null, item = '' } = {}) {
     if (b.id === 'qsAdd') { lines.push(blank('')); return draw(); }
     if (!l) return;
     if ('qsrm' in b.dataset) { lines.splice(i, 1); return draw(); }
+    if (b.dataset.qsdel) { l.pics.splice(+b.dataset.qsdel, 1); return draw(); }
     if (b.dataset.qsc) l.c = b.dataset.qsc;
     if (b.dataset.qsz) { const was = retailPrice(l.sd, l.z); l.z = b.dataset.qsz; if (!num(l.p) || num(l.p) === was) reprice(l); } // a price typed by hand stays
     if (b.dataset.qsn) l.n = Math.max(1, l.n + +b.dataset.qsn);
@@ -4798,13 +4816,24 @@ async function quickSale({ edit = null, item = '' } = {}) {
   });
   form.addEventListener('input', e => { const k = e.target.dataset.qs, l = lines[+e.target.closest('.qs-line')?.dataset.i]; if (!k || !l || k === 'id') return;
     l[k] = k === 'n' ? Math.max(0, parseInt(e.target.value, 10) || 0) : e.target.value; sums(); });
-  form.addEventListener('change', e => { if (e.target.dataset.qs !== 'id') return; const i = +e.target.closest('.qs-line').dataset.i; lines[i] = { ...blank(e.target.value === '*' ? '' : e.target.value), ...(all[e.target.value] ? {} : { id: e.target.value }), n: lines[i].n }; reprice(lines[i]); draw(); form.querySelector(`.qs-line[data-i="${i}"] select`)?.focus(); });
+  form.addEventListener('change', async e => { if (!('qspic' in e.target.dataset)) return;
+    const l = lines[+e.target.closest('.qs-line').dataset.i], files = [...e.target.files]; if (!files.length) return;
+    busy++; toast('Loading the picture...');
+    for (const file of files.slice(0, 4 - l.pics.length)) {
+      try { l.pics.push({ data: await shrinkImage(file), name: file.name || 'Mockup' }); }
+      catch (err) { toast(err.message === 'not-image' ? `${file.name} isn't a picture this browser can open.` : `${file.name} is too big. Try a smaller picture.`); }
+    }
+    busy--; if (form.isConnected) draw(); });
+  form.addEventListener('change', e => { if (e.target.dataset.qs !== 'id') return; const i = +e.target.closest('.qs-line').dataset.i; lines[i] = { ...blank(e.target.value === '*' ? '' : e.target.value), ...(all[e.target.value] ? {} : { id: e.target.value }), n: lines[i].n, design: lines[i].design, pics: lines[i].pics }; reprice(lines[i]); draw(); form.querySelector(`.qs-line[data-i="${i}"] select`)?.focus(); });
   lines.forEach(l => { if (!edit) reprice(l); }); draw(); parts();
   const v = await p; if (!v) return;
+  if (edit && !state.orders.some(x => x.id === edit.id && !x.deletedAt && !x.released)) return toast('This sale was released or removed meanwhile. Nothing was changed.');
+  for (const x of lines.flatMap(l => l.pics)) if (!x.f) { x.f = { id: uid(), name: x.name, img: true }; await fileStore.put({ id: x.f.id, data: x.data, name: x.name }); }
   const at = new Date().toISOString(), made = lines.map(l => { const name = l.sd ? l.sd.name : l.name.trim(), z = l.z.trim() || 'Pcs';
-    return { ...newItem(name, 0, [z]), done: true, doneAt: at, variants: [{ id: uid(), name, color: l.c, ...(l.sd ? { stock: l.id, sc: l.c } : {}), p: num(l.p), sizes: [{ label: z, n: String(l.n) }] }] }; });
+    return { ...newItem(name, 0, [z]), done: true, doneAt: at, ...(l.design.trim() ? { design: l.design.trim() } : {}), ...(l.pics.length ? { files: l.pics.map(x => x.f) } : {}), variants: [{ id: uid(), name, color: l.c, ...(l.sd ? { stock: l.id, sc: l.c } : {}), p: num(l.p), sizes: [{ label: z, n: String(l.n) }] }] }; });
   if (edit) {
     const o = state.orders.find(x => x.id === edit.id && !x.deletedAt); if (!o || o.released) return toast(o ? 'It was already released. Tap Undo first.' : 'This was removed by a teammate.');
+    const kept = new Set(made.flatMap(it => (it.files || []).map(f => f.id))); o.items.forEach(it => (it.files || []).forEach(f => { if (f.img && !kept.has(f.id) && lines0.has(f.id)) fileStore.del(f.id); }));
     Object.assign(o, { client: v.who, desc: v.note, due: v.day, items: made, price: String(retailSum({ items: made })) });
     if (v.tel) o.phone = v.tel; else delete o.phone; if (v.addr) o.addr = v.addr; else delete o.addr;
     save(); render(); return toast('Sale saved');
@@ -4868,6 +4897,11 @@ $('#main').addEventListener('click', e => {
     return;
   }
   if (id === 'btnEditSale') return quickSale({ edit: o });
+  if (o.retail) { // mockups on a sale
+    const fid = e.target.closest('[data-fid]')?.dataset.fid, add = e.target.closest('[data-rtpic]')?.dataset.rtpic;
+    if (fid) { const it = o.items.find(x => x.files?.some(f => f.id === fid)); if (it) openFile(o, it, it.files.find(f => f.id === fid)); return; }
+    if (add) { const it = o.items.find(x => x.id === add); if (it) { pickFor = { o, it }; $('#filePick').click(); } return; }
+  }
   if (id === 'btnDelOrder') return deleteOrder(o);
   if (id === 'btnArchiveOrder') return settleStock(o).then(ok => { const x = ok && state.orders.find(y => y.id === o.id); if (!x) return; archiveOrder(x); save(); render(); toast('Moved to Archive. Open it from Archive in the sidebar.'); });
   if (id === 'btnPrint') return printOrder();
@@ -5203,7 +5237,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search) || (localStorage.getItem('opsChecklist.joinCode') && !localStorage.getItem('opsChecklist.solo'))) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); if (!window.JOIN_IOS) history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=74').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=75').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
