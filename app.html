@@ -1955,7 +1955,16 @@ function stageOf(o) { // the first main task that isn't finished yet
 // rows = what was on the shelf at countedAt. Orders take from it on their own: an open order holds its pieces,
 // a released order has used them. A recount sets rows and countedAt again. In a team: shops/{id}/stock (owners write).
 const STOCK_KEY = 'opsChecklist.stock';
-const stockAll = () => { if (window.SYNC?.shop) return window.SYNC.stock || {}; try { return JSON.parse(localStorage.getItem(STOCK_KEY) || '{}'); } catch (e) { return {}; } };
+// "BLACK" and "Black" are one color: counts and orders follow the spelling the item uses now
+const stkName = (list, v) => (list || []).find(x => same(x, v)) ?? v;
+function tidyStock(sd) {
+  const once = l => (l || []).filter((x, i, a) => a.findIndex(y => same(x, y)) === i), colors = once(sd.colors), sizes = once(sd.sizes), rows = {};
+  Object.entries(sd.rows || {}).forEach(([c, r]) => { const to = (rows[stkName(colors, c)] ||= {});
+    Object.entries(r || {}).forEach(([z, n]) => { const k = stkName(sizes, z); to[k] = (to[k] || 0) + (parseInt(n, 10) || 0); }); });
+  return { ...sd, colors, sizes, rows };
+}
+const stockAll = () => { let all = {}; if (window.SYNC?.shop) all = window.SYNC.stock || {}; else try { all = JSON.parse(localStorage.getItem(STOCK_KEY) || '{}'); } catch (e) { /* unreadable: start empty */ }
+  return Object.fromEntries(Object.entries(all).map(([id, sd]) => [id, tidyStock(sd)])); };
 const stockList = () => Object.entries(stockAll()).sort((a, b) => (a[1].name || '').localeCompare(b[1].name || ''));
 function saveStock(id, data) {
   if (window.SYNC?.shop) return window.syncSaveStock(id, data);
@@ -1972,7 +1981,7 @@ function stockUse(id, sd) {
     o.items.forEach(it => (it.variants || []).forEach(v => {
       if (v.stock !== id) return;
       v.sizes.forEach(q => { const n = parseInt(q.n, 10) || 0; if (!n) return;
-        const c = (out[v.sc] ||= {}), x = (c[q.label] ||= { used: 0, held: 0, orders: new Set() });
+        const c = (out[stkName(sd.colors, v.sc)] ||= {}), x = (c[stkName(sd.sizes, q.label)] ||= { used: 0, held: 0, orders: new Set() });
         if (rel) x.used += n; else { x.held += n; x.orders.add(o); } });
     }));
   });
@@ -1997,7 +2006,7 @@ function foldStock() {
     const rows = clone(sd.rows || {}); let n = 0;
     state.orders.forEach(o => { const rel = o.released?.at; if (o.deletedAt || !rel || rel <= since || rel > cut) return;
       o.items.forEach(it => (it.variants || []).forEach(v => { if (v.stock !== id) return;
-        v.sizes.forEach(q => { const k = parseInt(q.n, 10) || 0; if (!k) return; (rows[v.sc] ||= {}); rows[v.sc][q.label] = (parseInt(rows[v.sc][q.label], 10) || 0) - k; n += k; }); })); });
+        v.sizes.forEach(q => { const k = parseInt(q.n, 10) || 0; if (!k) return; const r = (rows[stkName(sd.colors, v.sc)] ||= {}), z = stkName(sd.sizes, q.label); r[z] = (parseInt(r[z], 10) || 0) - k; n += k; }); })); });
     if (n) saveStock(id, { ...sd, rows, countedAt: cut });
   });
 }
@@ -2103,10 +2112,10 @@ async function recountStock(id) {
 }
 // In an order: pick which stock a variation takes from, and see how many are left per size
 const stockOptions = v => { const items = stockList(); if (!items.length) return '';
-  return `<select class="vstock" data-act="vstock" aria-label="Shirt from stock"><option value="">Pick a shirt from stock</option>${items.map(([id, sd]) => (sd.colors || []).map(c => `<option value="${esc(id)}|${esc(c)}" ${v.stock === id && v.sc === c ? 'selected' : ''}>${esc(sd.name)} · ${esc(c)}</option>`).join('')).join('')}</select>`; };
+  return `<select class="vstock" data-act="vstock" aria-label="Shirt from stock"><option value="">Pick a shirt from stock</option>${items.map(([id, sd]) => (sd.colors || []).map(c => `<option value="${esc(id)}|${esc(c)}" ${v.stock === id && same(v.sc, c) ? 'selected' : ''}>${esc(sd.name)} · ${esc(c)}</option>`).join('')).join('')}</select>`; };
 function sizeHint(v, label) {
-  const sd = v.stock && stockAll()[v.stock]; if (!sd || !(sd.sizes || []).includes(label)) return '';
-  const x = stockCell(sd, stockUse(v.stock, sd), v.sc, label), f = x.free;
+  const sd = v.stock && stockAll()[v.stock]; if (!sd || !sd.sizes.some(z => same(z, label))) return '';
+  const x = stockCell(sd, stockUse(v.stock, sd), stkName(sd.colors, v.sc), stkName(sd.sizes, label)), f = x.free;
   if (!x.carried) return '<small class="sav">none in stock</small>';
   return f < 0 ? `<small class="sav short">short ${-f}</small>` : `<small class="sav ${stockLevel(sd, f)}">${f} left</small>`;
 }
@@ -4085,7 +4094,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search)) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=59').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=60').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
