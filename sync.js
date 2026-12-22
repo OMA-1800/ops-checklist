@@ -248,6 +248,7 @@ function watchMoney(shop, live) {
     if (m.fromCache && !srv[name] && (snap.empty || !had)) return; // wait for the server
     const map = new Map(); snap.forEach(d => { const x = d.data(); map.set(d.id, { k: x.k, d: x.d }); });
     srv[name] = map;
+    if (name === 'money') { SY.cost = {}; map.forEach((x, id) => { if (id.startsWith('m_fab_')) SY.cost[id.slice(6)] = x.d?.price || 0; }); O.refresh(); } // fabric prices
     if (snap.docChanges().length || !m.hasPendingWrites) tryReconcile();
   }, err => console.warn('money sync', err.code));
   unsubMoney = watch('money'); unsubPay = watch('pay');
@@ -255,7 +256,7 @@ function watchMoney(shop, live) {
 function setRole(boss, shop, live) {
   const was = SY.boss;
   SY.boss = boss;
-  unsubMoney?.(); unsubPay?.(); unsubReplies?.(); unsubCrew?.(); unsubMoney = unsubPay = unsubReplies = unsubCrew = null; srv.money = srv.pay = null; SY.replies = []; SY.crew = {}; repliesTidied = false;
+  unsubMoney?.(); unsubPay?.(); unsubReplies?.(); unsubCrew?.(); unsubMoney = unsubPay = unsubReplies = unsubCrew = null; srv.money = srv.pay = null; SY.cost = {}; SY.replies = []; SY.crew = {}; repliesTidied = false;
   if (boss) {
     watchMoney(shop, live);
     unsubCrew = fb.F.onSnapshot(fb.F.collection(fb.db, 'shops', shop, 'crew'), snap => { // crew profiles: owners only (rules)
@@ -329,7 +330,7 @@ function connect(shop) {
   base = loadBase(shop); last = new Map();
   let first = base.size === 0; // first time on this device: merge this device's orders with the team's
   const g = ++gen, live = () => g === gen;
-  tidied = serverSeen = merged = stockSeen = false; SY.stock = {}; // archive upload + housekeeping run once per connect, after real data arrives and the role is known
+  tidied = serverSeen = merged = stockSeen = false; SY.stock = {}; SY.prod = {}; // archive upload + housekeeping run once per connect, after real data arrives and the role is known
   setStatus('connecting');
   unsubShop = F.onSnapshot(F.doc(db, 'shops', shop), snap => {
     if (!live() || !snap.exists()) return;
@@ -366,7 +367,7 @@ function connect(shop) {
     setStatus(m.hasPendingWrites ? 'saving' : m.fromCache ? 'offline' : 'synced');
   }, err => { console.error(err); setStatus('error', err.code === 'permission-denied' ? errMsg(err) : 'Sync stopped. Reopen the app to try again.'); });
 }
-function disconnect() { gen++; [unsubItems, unsubShop, unsubMoney, unsubPay, unsubReplies, unsubChat, unsubDm, unsubCrew, unsubFaces, unsubStock].forEach(u => u?.()); unsubItems = unsubShop = unsubMoney = unsubPay = unsubReplies = unsubChat = unsubDm = unsubCrew = unsubFaces = unsubStock = null; SY.stock = {}; SY.replies = []; SY.chat = []; SY.dm = []; SY.chatOff = false; SY.crew = {}; SY.faces = {}; }
+function disconnect() { gen++; [unsubItems, unsubShop, unsubMoney, unsubPay, unsubReplies, unsubChat, unsubDm, unsubCrew, unsubFaces, unsubStock, unsubProd].forEach(u => u?.()); unsubItems = unsubShop = unsubMoney = unsubPay = unsubReplies = unsubChat = unsubDm = unsubCrew = unsubFaces = unsubStock = unsubProd = null; SY.stock = {}; SY.prod = {}; SY.cost = {}; SY.replies = []; SY.chat = []; SY.dm = []; SY.chatOff = false; SY.crew = {}; SY.faces = {}; }
 
 // The starter T-shirt template exists on every new device with its own id. When a device joins,
 // drop its copies of templates the team already has (same name and tasks), so they don't double up.
@@ -578,28 +579,41 @@ function watchInbox(shop, live) {
     const f = {}; snap.forEach(d => { const x = d.data(); if (typeof x.img === 'string' && x.img.startsWith('data:image/')) f[d.id] = x.img; });
     SY.faces = f; O.refresh();
   }, e => { if (live()) console.warn('faces', e.code || e.message); });
+  unsubProd = F.onSnapshot(F.collection(db, 'shops', shop, 'prod'), snap => { // fabric and batches: members read and write
+    if (!live()) return;
+    const p = {}; snap.forEach(d => { p[d.id] = d.data(); }); SY.prod = p; O.refresh();
+  }, e => { if (live()) console.warn('prod', e.code || e.message); });
   unsubStock = F.onSnapshot(F.collection(db, 'shops', shop, 'stock'), snap => { // stock items: every member reads, owners write
     if (!live()) return;
     const st = {}; snap.forEach(d => { st[d.id] = d.data(); }); SY.stock = st; stockSeen = true; O.refresh(); tidy();
   }, e => { if (live()) { console.warn('stock', e.code || e.message); stockSeen = true; tidy(); } });
 }
-let unsubFaces = null, unsubStock = null;
-SY.faces = {}; SY.stock = {};
-// Owners only (by the rules). A transaction: fn gets the newest saved item, so changes made at the same time add up.
-window.syncChangeStock = async (ids, fn) => { // fn(id, item or null) => the new item, null to delete it, undefined for no change
+let unsubFaces = null, unsubStock = null, unsubProd = null;
+SY.faces = {}; SY.stock = {}; SY.prod = {}; SY.cost = {};
+// Stock (owners, by the rules) and production (members). A transaction: go gets the newest saved records, so changes made at the same time add up.
+window.syncChangeDocs = async (paths, go) => { // paths: 'stock/<id>' or 'prod/<id>'; go({path: record or null}) => {path: new record, or null to delete it}
   if (!SY.shop || !SY.user) throw new Error('Sign in to a team first.');
-  const { F, db } = fb, shop = SY.shop, refs = ids.map(id => F.doc(db, 'shops', shop, 'stock', id));
+  const { F, db } = fb, shop = SY.shop, refs = paths.map(p => F.doc(db, 'shops', shop, ...p.split('/')));
   try {
     if (!navigator.onLine) throw Object.assign(new Error('offline'), { code: 'unavailable' });
     const out = await F.runTransaction(db, async tx => {
-      const cur = []; for (const r of refs) cur.push(await tx.get(r)); // all reads come before the writes
-      const res = {};
-      ids.forEach((id, i) => { const n = fn(id, cur[i].exists() ? cur[i].data() : null); if (n === undefined) return; res[id] = n; if (n) tx.set(refs[i], plain(n)); else tx.delete(refs[i]); });
+      const cur = {}; for (let i = 0; i < refs.length; i++) { const d = await tx.get(refs[i]); cur[paths[i]] = d.exists() ? d.data() : null; } // all reads come before the writes
+      const res = go(cur);
+      paths.forEach((p, i) => { if (!(p in res)) return; if (res[p]) tx.set(refs[i], plain(res[p])); else tx.delete(refs[i]); });
       return res;
     });
-    if (SY.shop === shop) { SY.stock = { ...SY.stock }; Object.entries(out).forEach(([id, n]) => { if (n) SY.stock[id] = n; else delete SY.stock[id]; }); O.refresh(); }
+    if (SY.shop === shop) { Object.entries(out).forEach(([p, n]) => { const [col, id] = p.split('/'); SY[col] = { ...SY[col] }; if (n) SY[col][id] = n; else delete SY[col][id]; }); O.refresh(); }
     return out;
-  } catch (e) { console.warn('stock', e.code || e.message); O.toast(e.code === 'permission-denied' ? 'Only the owner can change the stock.' : e.code === 'unavailable' ? 'Connect to the internet to change the stock.' : "Couldn't save the stock. Try again."); throw e; }
+  } catch (e) {
+    console.warn('stock', e.code || e.message); const stock = paths.some(p => p.startsWith('stock/'));
+    O.toast(e.say || (e.code === 'permission-denied' ? (stock ? 'Only the owner can change the stock.' : 'Production is not set up for this team yet.') : e.code === 'unavailable' ? `Connect to the internet to change the ${stock ? 'stock' : 'production'}.` : "Couldn't save. Try again.")); throw e;
+  }
+};
+// Price per kilo of a fabric (or the price a batch was cut at): beside the orders' money, so only owners can read it.
+window.syncCost = (id, price) => {
+  const { F, db } = fb; SY.cost = { ...SY.cost, [id]: price }; O.refresh();
+  return F.setDoc(F.doc(db, 'shops', SY.shop, 'money', 'm_fab_' + id), { k: 'money', d: { order: 'fab_' + id, price }, t: F.serverTimestamp(), by: SY.user.uid })
+    .catch(e => { O.toast('Could not save the price. Try again.'); throw e; });
 };
 window.syncSetFace = img => { // img: a small data:image/jpeg URL, or '' to remove
   if (!SY.shop || !SY.user) return Promise.reject(new Error('Sign in to a team first.'));

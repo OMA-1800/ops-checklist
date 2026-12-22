@@ -127,6 +127,10 @@ service cloud.firestore {
         allow read: if isShopMember(shop);
         allow write: if isShopOwner(shop);
       }
+      // Production (fabric rolls, cutting and sewing batches): members only. Adding to Stocks still needs an owner.
+      match /prod/{item} {
+        allow read, write: if isShopMember(shop);
+      }
       // Inbox, team chat: every member reads; each writes in their own name; the writer or an owner deletes.
       match /chat/{msg} {
         allow read: if isShopMember(shop);
