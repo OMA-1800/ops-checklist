@@ -539,6 +539,7 @@
   .drow .dedit { border: none; background: none; color: var(--muted); padding: 0 0 0 8px; cursor: pointer; vertical-align: middle; line-height: 0; }
   .drow .dedit svg { width: 15px; height: 15px; }
   .drow .dedit:hover { color: var(--accent); }
+  .bk-list { margin: 8px 0 12px; padding-left: 20px; } .bk-list li { margin: 2px 0; } .bk-warn { margin: 0 0 8px; color: var(--danger); font-weight: 500; }
   .m-when { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0 12px; } .m-when input { width: 100%; min-width: 0; }
   #mWho input { flex: 1 1 130px; width: auto; min-width: 0; padding: 6px 12px; } .field[hidden], .m-when[hidden] { display: none; }
   .dash .cal-day { align-items: center; gap: 12px; } .dash .cal-day small { margin-left: 4px; } .cal-day button { flex: none; font-family: var(--font); font-size: 13px; }
@@ -1459,8 +1460,8 @@
       <button id="btnArchive"><b>Archive</b><small>Completed orders, put away to keep the list short</small></button>
       <button id="btnTrash"><b>Trash</b><small>Deleted orders, kept for 30 days</small></button></div>
     <div class="set-g"><h4>Your data</h4>
-      <button id="btnBackup"><b>Back up</b><small>Download one file with every order and template</small></button>
-      <button id="btnRestore"><b>Restore</b><small>Load a backup file. It replaces the orders here now.</small></button>
+      <button id="btnBackup"><b>Back up</b><small id="bkSmall">Save one file with everything</small></button>
+      <button id="btnRestore"><b>Restore</b><small>Load a backup file. It replaces what is here now.</small></button>
       <button id="btnExportCsv"><b>Export to Excel</b><small>Download every task as a CSV file</small></button></div>
     <div class="set-g"><h4>Receipts</h4>
       <button id="btnBizName"><b>Business name</b><small id="bizNow"></small></button></div>
@@ -5171,7 +5172,7 @@ $('#tplSave').addEventListener('click', () => {
 // resolves true when the file was handed to the browser / phone
 async function download(name, text, type) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  a.href = URL.createObjectURL(new Blob([].concat(text), { type })); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   return true;
 }
@@ -5214,31 +5215,87 @@ $('#btnExportCsv').addEventListener('click', async () => {
   const out = rows.map(r => r.filter((_, i) => !cut.includes(i)));
   if (await download(`ops-checklist-${today()}.csv`, '﻿' + out.map(r => r.map(q).join(',')).join('\r\n'), 'text/csv')) toast('Exported');
 });
+// ---------- Back up and restore: owners only in a team (staff have no prices, so their file would lose them) ----------
+const BK_KEY = 'opsChecklist.lastBackup';
+const bkText = () => { const t = localStorage.getItem(BK_KEY); return `Save one file with everything. ${t ? `Last saved ${fmtShort(t)}` : 'Not saved yet on this device'}`; };
+// Fabric, batches, stock and every cost. In a team they are read from the server, so a half-loaded app never makes a half-empty file.
+const shopDocs = () => window.SYNC?.shop ? window.syncShopDocs() : { prod: prodAll(), stock: stockAll(), cost: {}, exp: expAll() };
+// Prices are kept apart from the fabric in a team (staff must not see them), and inside it on a single device: fit a file from the other kind.
+function fitShop({ prod = {}, stock = {}, cost = {}, exp = {} }, team = !!window.SYNC?.shop) {
+  prod = clone(prod); cost = { ...cost };
+  if (team) Object.entries(prod).forEach(([id, p]) => { if (p.cost) cost[id] ??= p.cost; Object.entries(p.lab || {}).forEach(([k, v]) => { cost[`lab_${id}_${k}`] ??= v; }); delete p.cost; delete p.lab; });
+  else { Object.entries(prod).forEach(([id, p]) => { if (cost[id]) p.cost = cost[id]; Object.keys(cost).filter(k => k.startsWith(`lab_${id}_`)).forEach(k => { (p.lab ||= {})[k.slice(`lab_${id}_`.length)] = cost[k]; }); }); cost = {}; }
+  return { prod, stock, cost, exp };
+}
+const picIds = orders => [...new Set(orders.flatMap(o => (o.items || []).flatMap(it => (it.files || []).filter(f => f.img).map(f => f.id))))];
+async function backupData() {
+  if (window.SYNC?.shop && !navigator.onLine) throw new Error('Connect to the internet first.');
+  const [archive, shop] = await Promise.all([archiveStore.list(), shopDocs()]);
+  return { ...state, archive, shop, savedAt: new Date().toISOString(), team: window.SYNC?.title || '' };
+}
+const bkLines = d => { // what is in a backup file, in words
+  const n = (x, one, many) => x ? `<li>${x.toLocaleString()} ${x === 1 ? one : many || one + 's'}</li>` : '', p = Object.values(d.shop?.prod || {}), exp = Object.keys(d.shop?.exp || {});
+  return `<ul class="bk-list">${n(d.orders.length, 'order')}${n((d.archive || []).length, 'archived order')}${n((d.todos || []).filter(x => x.who).length, 'mission')}${n(p.filter(x => x.k === 'tela').length, 'fabric')}${n(p.filter(x => x.k === 'batch').length, 'production batch', 'production batches')}${n(Object.keys(d.shop?.stock || {}).length, 'stock item')}${n(exp.length + Object.keys(d.shop?.cost || {}).length, 'cost or expense', 'costs and expenses')}</ul>`; };
+let bkBusy = false;
 $('#btnBackup').addEventListener('click', async () => {
-  let archive = [];
-  try { archive = await archiveStore.list(); } catch (e) { return toast('Could not load the archive for the backup. Check your internet.'); }
-  if (await download(`ops-checklist-backup-${today()}.json`, JSON.stringify({ ...state, archive }, null, 2), 'application/json')) toast('Backup saved');
+  if (bkBusy || !canMoney()) return;
+  bkBusy = true;
+  try {
+    toast('Getting everything…');
+    const data = await backupData(), ids = picIds([...data.orders, ...data.archive]);
+    const p = askConfirm('Back up', `<p style="margin:0">This file will have:</p>${bkLines(data)}${ids.length ? `<label class="m-also"><input type="checkbox" id="bkPics" checked><span>Pictures too (${ids.length}). The file is bigger and takes longer.</span></label>` : ''}<p class="pr-empty">Keep it private: it has your prices and your clients' details.</p>`, 'Save file');
+    const box = $('#bkPics'); if (!await p) return;
+    const start = Date.now(), pics = []; let miss = 0;
+    if (box?.checked) for (let i = 0; i < ids.length; i += 6) { // six at a time
+      toast(`Getting pictures… ${Math.min(i + 6, ids.length)} of ${ids.length}`);
+      (await Promise.all(ids.slice(i, i + 6).map(async id => [id, await fileStore.get(id).catch(() => null)]))).forEach(([id, img]) => img ? pics.push(`${pics.length ? ',' : ''}${JSON.stringify(id)}:${JSON.stringify(img)}`) : miss++);
+    }
+    const text = [JSON.stringify(data).slice(0, -1), ',"pics":{', ...pics, '}}'];
+    // Phones only save a file soon after a tap: after a long wait, ask for one more
+    if (Date.now() - start > 4000 && !await askConfirm('Your backup is ready', `<p style="margin:0">Tap Save file to keep it on this device.</p>`, 'Save file')) return;
+    await download(`ops-checklist-backup-${today()}.json`, text, 'application/json');
+    localStorage.setItem(BK_KEY, new Date().toISOString());
+    toast(miss ? `Backup saved, but ${miss} picture${miss === 1 ? '' : 's'} could not be loaded` : 'Backup saved');
+  } catch (e) { console.warn('backup', e); toast(`Could not make the backup. ${e.message || 'Check your internet.'}`); }
+  finally { bkBusy = false; }
 });
 $('#btnRestore').addEventListener('click', () => $('#fileRestore').click());
 $('#fileRestore').addEventListener('change', async e => {
-  const f = e.target.files[0]; if (!f) return;
+  const f = e.target.files[0]; if (!f || bkBusy) return;
+  bkBusy = true;
   try {
     const data = JSON.parse(await f.text());
     if (!Array.isArray(data.orders) || !Array.isArray(data.templates)) throw new Error('This is not an Ops Checklist backup file.');
     e.target.value = '';
+    const pics = data.pics || {}, nPics = Object.keys(pics).length, noMoney = state.orders.some(o => num(o.price)) && data.orders.length && !data.orders.some(o => num(o.price) || o.payments?.length);
     const ok = await askConfirm('Restore this backup?',
-      `<p style="margin:0 0 8px">The backup has <b>${data.orders.length} order${data.orders.length === 1 ? '' : 's'}</b> and <b>${data.templates.length} template${data.templates.length === 1 ? '' : 's'}</b>.</p>
-       <p style="margin:0">They replace everything here now${state.orders.length ? `, including the ${state.orders.length} order${state.orders.length === 1 ? '' : 's'} currently saved` : ''}.</p>`, 'Restore backup');
+      `<p style="margin:0">${data.savedAt ? `Saved ${fmtShort(data.savedAt)}${data.team ? ` from <b>${esc(data.team)}</b>` : ''}. ` : ''}The file has:</p>${bkLines(data)}
+       ${nPics ? `<p style="margin:0 0 8px">Missing pictures come back too (${nPics} in the file).</p>` : ''}
+       <p style="margin:0 0 8px"><b>It replaces what is here now${window.SYNC?.shop ? ', for the whole team' : ''}.</b> ${data.shop ? 'Anything added after the backup is removed: orders, missions, production, stock and costs.' : 'This is an older file: production, Stocks and expenses stay as they are now.'}</p>
+       ${noMoney ? '<p class="bk-warn">This file has no prices or payments. Restoring it removes the ones here now.</p>' : ''}
+       <p style="margin:0">A file of what is here now is saved on this device first, so you can go back.</p>`, 'Restore backup');
     if (!ok) return;
+    const now = await backupData(); // stops here if offline: nothing has changed yet
+    await download(`ops-checklist-before-restore-${today()}.json`, JSON.stringify(now), 'application/json');
+    if (data.shop) { // first: if this fails, the orders are still untouched
+      toast('Restoring…');
+      const to = fitShop(data.shop);
+      if (window.SYNC?.shop) await window.syncRestoreShop(to);
+      else { localStorage.setItem(STOCK_KEY, JSON.stringify(to.stock)); localStorage.setItem(PROD_KEY, JSON.stringify(to.prod)); localStorage.setItem(EXP_KEY, JSON.stringify(to.exp)); }
+    }
+    const kept = new Set(picIds([...now.orders, ...now.archive])); // still in use, so still saved
+    for (const [id, img] of Object.entries(pics)) if (!kept.has(id) && typeof img === 'string' && img.startsWith('data:image/')) await fileStore.put({ id, data: img, name: 'Picture' });
     data.orders.forEach(upgradeOrder);
     const sp = splitTodos(Array.isArray(data.todos) ? data.todos : state.todos); // older backups have no missions: keep the ones here
     state = { version: 2, sizesAdded: true, templates: data.templates, orders: data.orders, archive: [], todos: sp.todos,
       repeats: Array.isArray(data.repeats) ? data.repeats : [...state.repeats, ...sp.repeats], respect: data.respect || sp.respect || state.respect,
-      mtpls: sp.mtpls.length ? sp.mtpls : state.mtpls || [] };
+      mtpls: Array.isArray(data.mtpls) ? data.mtpls : sp.mtpls.length ? sp.mtpls : state.mtpls || [] };
+    const live = new Set(data.orders.map(o => o.id));
+    for (const o of now.archive) if (live.has(o.id)) await archiveStore.take(o.id); // archived after the backup: it is an open order again, never both
     if (Array.isArray(data.archive)) data.archive.forEach(o => { upgradeOrder(o); archiveStore.put(o); });
     sortState(); selectedId = null; save(); render(); toast('Backup restored');
-  } catch (err) { toast("Couldn't restore: " + err.message); }
-  e.target.value = '';
+  } catch (err) { console.warn('restore', err); toast("Couldn't restore: " + err.message); }
+  finally { bkBusy = false; e.target.value = ''; }
 });
 
 render(); if (!localStorage.getItem('opsChecklist.sync')) housekeep();
@@ -5250,7 +5307,7 @@ function openSettings() {
   const st = $('#syncStatus');
   const role = window.SYNC?.shop ? (window.SYNC.boss ? ' (owner)' : window.SYNC.boss === false ? ' (staff)' : '') : '';
   $('#setWho').textContent = !st.hidden && st.textContent ? `${st.textContent}${myName() ? `, signed in as ${myName()}${role}` : ''}` : 'Not signed in. Orders are saved on this device only.';
-  $('#btnRestore').hidden = $('#btnBizName').hidden = !canMoney(); // replacing the team's data and receipts are for owners
+  $('#btnBackup').hidden = $('#btnRestore').hidden = $('#btnBizName').hidden = !canMoney(); $('#bkSmall').textContent = bkText(); // replacing the team's data and receipts are for owners
   $('#bizNow').textContent = localStorage.getItem(BIZ_KEY) ? `${localStorage.getItem(BIZ_KEY)}, shown on receipts and quotations` : 'Shown at the top of receipts and quotations';
   if (!$('#dlgSettings').open) $('#dlgSettings').showModal();
 }
@@ -5274,7 +5331,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search) || (localStorage.getItem('opsChecklist.joinCode') && !localStorage.getItem('opsChecklist.solo'))) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); if (!window.JOIN_IOS) history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=79').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=80').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];

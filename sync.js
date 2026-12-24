@@ -624,6 +624,34 @@ window.syncExp = (key, d) => {
   return (d ? F.setDoc(ref, { k: 'money', d: plain({ ...d, order: key }), t: F.serverTimestamp(), by: SY.user.uid }) : F.deleteDoc(ref))
     .catch(e => { console.warn('expense', e.code || e.message); if (SY.shop === shop) put(was); O.toast('Could not save. Try again.'); });
 };
+// Back up and restore (owners): fabric and batches, stock, and the costs that are not part of an order. Read from the server, never from a half-loaded copy.
+const costKind = id => id.startsWith('m_fab_') ? 'cost' : /^m_(exp|cost|print)_/.test(id) ? 'exp' : '';
+window.syncShopDocs = async () => {
+  const { F, db } = fb, shop = SY.shop, out = { prod: {}, stock: {}, cost: {}, exp: {} };
+  const [prod, stock, money] = await Promise.all(['prod', 'stock', 'money'].map(c => F.getDocs(F.collection(db, 'shops', shop, c))));
+  if ([prod, stock, money].some(r => r.metadata?.fromCache)) throw new Error('Connect to the internet first.');
+  if (SY.shop !== shop) throw new Error('The team was switched. Try again.');
+  prod.forEach(d => { out.prod[d.id] = plain(d.data()); }); stock.forEach(d => { out.stock[d.id] = plain(d.data()); });
+  money.forEach(d => { const k = costKind(d.id), x = d.data().d; if (k === 'cost') out.cost[d.id.slice(6)] = x?.price || 0; else if (k && x) out.exp[d.id.slice(2)] = plain(x); });
+  return out;
+};
+window.syncRestoreShop = async want => { // makes the server the same as the backup: puts back what differs, removes what was added later
+  const { F, db } = fb, shop = SY.shop, have = await window.syncShopDocs(), ops = [];
+  const wrap = { prod: x => x, stock: x => x, cost: (x, id) => ({ k: 'money', d: { order: 'fab_' + id, price: x }, t: F.serverTimestamp(), by: SY.user.uid }), exp: (x, id) => ({ k: 'money', d: { ...x, order: id }, t: F.serverTimestamp(), by: SY.user.uid }) };
+  const ref = { prod: id => ['prod', id], stock: id => ['stock', id], cost: id => ['money', 'm_fab_' + id], exp: id => ['money', 'm_' + id] };
+  for (const k of ['prod', 'stock', 'cost', 'exp']) {
+    const w = want[k] || {};
+    Object.entries(w).forEach(([id, x]) => { if (stable(x) !== stable(have[k][id])) ops.push([ref[k](id), wrap[k](x, id), JSON.stringify(x).length]); });
+    Object.keys(have[k]).forEach(id => { if (!(id in w)) ops.push([ref[k](id), null, 0]); });
+  }
+  let batch = F.writeBatch(db), n = 0, size = 0;
+  for (const [path, x, len] of ops) {
+    if (n && (n >= 400 || size + len > 4e6)) { await batch.commit(); batch = F.writeBatch(db); n = size = 0; } // under the limits of one save
+    const r = F.doc(db, 'shops', shop, ...path); if (x) batch.set(r, x); else batch.delete(r);
+    n++; size += len;
+  }
+  if (n) await batch.commit();
+};
 window.syncSetFace = img => { // img: a small data:image/jpeg URL, or '' to remove
   if (!SY.shop || !SY.user) return Promise.reject(new Error('Sign in to a team first.'));
   const { F, db } = fb, ref = F.doc(db, 'shops', SY.shop, 'faces', SY.user.uid);
