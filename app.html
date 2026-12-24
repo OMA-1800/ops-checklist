@@ -2248,6 +2248,16 @@ function costing(id, b, s = batchState(b), rate = key => labOf(id, key)) {
   const no = [!fabric && 'fabric', !rate('cut') && 'cutting', b.steps.some(x => x.t === 'sew' && !rate(x.id)) && 'sewing'].filter(Boolean);
   return { good, fabric, cut, sew, all, per: good ? all / good : 0, no };
 }
+// The same for a batch still being made: every piece cut and not rejected counts as good, so the cost per piece shows right after cutting.
+// Once everything is back from sewing it gives the same numbers as costing().
+function costPlan(id, b, s, rate) {
+  const c = costing(id, b, s, rate), wait = pcsOf(s.toSew), n = c.good + wait + s.sews.reduce((a, w) => a + pcsOf(w.left), 0);
+  const sent = b.steps.filter(x => x.t === 'sew'), next = sent.map(x => rate(x.id)).filter(Boolean).at(-1) || 0; // pieces not sent yet: at the last sewer's price
+  const fabric = s.rollsLeft > 0 && b.rolls ? c.fabric * s.used / b.rolls : c.fabric; // only the rolls already cut
+  const sew = c.sew + s.sews.reduce((a, w) => a + pcsOf(w.left) * rate(w.id), 0) + wait * next;
+  const no = c.no.concat(!sent.length && wait ? 'sewing' : []);
+  return { ...c, n, fabric, sew, all: fabric + c.cut + sew, wait, next, no, est: s.rollsLeft > 0 || n > c.good };
+}
 // What production is still making of a stock item, per color: pieces per size (cut, at sewing, or back and not yet in Stocks) and rolls not cut yet. Everyone sees it, no prices.
 function incoming(id) {
   const out = [];
@@ -2835,11 +2845,11 @@ const sizes = [...d.sizes], more = () => d.sizes.some(z => szAt(z) < 99) ? STK_S
     if (!canMoney()) return;
     const sews = d.steps.filter(x => x.t === 'sew'), inp = (key, label) => `<label>${label}<input data-lab="${esc(key)}" type="number" min="0" step="0.01" inputmode="decimal" value="${labOf(id, key) || ''}" placeholder="0"></label>`;
     const val = key => Math.max(0, r2($(`#cBody [data-lab="${key}"]`)?.value));
-    const table = () => { const c = costing(id, d, s, val), l = (n, x, how) => `<tr><th>${n}${how ? `<small>${how}</small>` : ''}</th><td>${x ? peso(x) : '–'}</td><td>${x && c.good ? peso(x / c.good) : '–'}</td></tr>`;
+    const table = () => { const c = costPlan(id, d, s, val), l = (n, x, how) => `<tr><th>${n}${how ? `<small>${how}</small>` : ''}</th><td>${x ? peso(x) : '–'}</td><td>${x && c.n ? peso(x / c.n) : '–'}</td></tr>`;
       const kg = r2(d.kg || 0), kp = kiloPrice(id, d), times = (n, v, w = 'pcs') => n && v ? `${n} ${w} × ${peso(v)}` : '';
-      const fab = kg && kp ? `${kg} kg × ${peso(kp)} per kg` : kg ? `${kg} kg, no price per kilo yet` : kp ? `${peso(kp)} per kg, no kilos entered` : '';
-      const sewn = sews.map(x => times(d.steps.filter(y => y.t === 'back' && y.to === x.id).reduce((a, y) => a + pcsOf(y.n), 0), val(x.id), 'good pcs')).filter(Boolean).join('<br>');
-      return `<table class="pr-cost"><thead><tr><th></th><th>Total</th><th>Per piece</th></tr></thead><tbody>${l('Fabric', c.fabric, fab)}${l('Cutting', c.cut, times(pcsOf(s.cut), val('cut')))}${l('Sewing', c.sew, sewn)}${l('Cost', c.all)}</tbody></table><p class="pr-empty">${c.good ? `Shared by ${c.good} good pieces. Cutting counts every piece cut, sewing counts only good pieces.${s.open ? ' Not final yet: this batch is still open.' : ''}` : 'The cost per piece shows once good pieces are received from sewing.'}${c.fabric ? '' : ' For the fabric cost, the fabric needs its kilos and price per kilo.'}</p>`; };
+      const fab = kg && kp ? `${kg} kg × ${peso(kp)} per kg${s.rollsLeft > 0 && s.used ? `, ${s.used} of ${rollsTxt(d.rolls)} cut` : ''}` : kg ? `${kg} kg, no price per kilo yet` : kp ? `${peso(kp)} per kg, no kilos entered` : '';
+      const sewn = [...sews.map(x => times(d.steps.filter(y => y.t === 'back' && y.to === x.id).reduce((a, y) => a + pcsOf(y.n), 0) + pcsOf(s.sews.find(w => w.id === x.id)?.left || {}), val(x.id), c.est ? 'pcs' : 'good pcs')), times(c.wait, c.next, 'pcs not sent yet')].filter(Boolean).join('<br>');
+      return `<table class="pr-cost"><thead><tr><th></th><th>Total</th><th>Per piece</th></tr></thead><tbody>${l('Fabric', c.fabric, fab)}${l('Cutting', c.cut, times(pcsOf(s.cut), val('cut')))}${l('Sewing', c.sew, sewn)}${l('Cost', c.all)}</tbody></table><p class="pr-empty">${!c.n ? 'The cost per piece shows once pieces are cut.' : !c.est ? `Shared by ${c.n} good pieces. Cutting counts every piece cut, sewing counts only good pieces.` : `Estimate: shared by ${c.n} pieces, as if all come back good from sewing. Rejects will raise it.`}${c.no.length ? ` Not in it yet: ${c.no.join(', ')} price.` : ''}${c.fabric || !c.n ? '' : ' The fabric needs its kilos and price per kilo.'}</p>`; };
     const p = askConfirm(`Costing: ${d.itemName} ${d.color}`, `<div class="stk-form">${inp('cut', `Cutting price per piece (${esc(d.cutter)}, ${pcsOf(s.cut)} pcs cut)`)}${sews.map(x => inp(x.id, `Sewing price per piece (${esc(x.who)}, ${pcsOf(x.n)} pcs)`)).join('')}<div id="prCost"></div></div>`, 'Save');
     const draw = () => { $('#prCost').innerHTML = table(); }; draw(); $('#cBody').oninput = draw;
     const go = await p, vals = ['cut', ...sews.map(x => x.id)].map(k => [k, val(k)]); $('#cBody').oninput = null; if (!go) return;
@@ -5215,7 +5225,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search) || (localStorage.getItem('opsChecklist.joinCode') && !localStorage.getItem('opsChecklist.solo'))) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); if (!window.JOIN_IOS) history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=77').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=78').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
