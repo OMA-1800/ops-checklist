@@ -177,7 +177,7 @@
   button.ghost { border-color: transparent; background: none; color: var(--muted); padding: 4px 8px; }
   button.ghost:hover { color: var(--text); background: var(--panel-2); }
   button.ghost.del:hover { color: var(--danger); background: var(--danger-soft); }
-  input[type=text], input[type=date], input[type=number], input[type=tel], input[type=url], textarea, select {
+  input[type=text], input[type=date], input[type=time], input[type=number], input[type=tel], input[type=url], textarea, select {
     font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; width: 100%;
   }
   input::placeholder, textarea::placeholder { color: var(--muted); opacity: .75; }
@@ -539,6 +539,9 @@
   .drow .dedit { border: none; background: none; color: var(--muted); padding: 0 0 0 8px; cursor: pointer; vertical-align: middle; line-height: 0; }
   .drow .dedit svg { width: 15px; height: 15px; }
   .drow .dedit:hover { color: var(--accent); }
+  .m-when { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0 12px; } .m-when input { width: 100%; min-width: 0; }
+  #mWho input { flex: 1 1 130px; width: auto; min-width: 0; padding: 6px 12px; } .field[hidden], .m-when[hidden] { display: none; }
+  .dash .cal-day { align-items: center; gap: 12px; } .dash .cal-day small { margin-left: 4px; } .cal-day button { flex: none; font-family: var(--font); font-size: 13px; }
   .m-also { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--muted); }
   .ta-title { display: flex; align-items: center; gap: 8px; border-bottom: 2px solid var(--line); padding: 2px 2px 8px; transition: border-color .15s; }
   .ta-title:focus-within { border-color: var(--accent); }
@@ -885,7 +888,7 @@
     .add-row { flex-wrap: wrap; }
     .add-row select { width: 100%; }
     /* iPhone: 16px inputs stop Safari zooming in on tap; bigger tap targets */
-    input[type=text], input[type=date], input[type=number], input[type=tel], input[type=url], textarea, select { font-size: 16px; }
+    input[type=text], input[type=date], input[type=time], input[type=number], input[type=tel], input[type=url], textarea, select { font-size: 16px; }
     .size input, .item .note { font-size: 16px; }
     button.ghost { padding: 8px 12px; }
     .order .odel { padding: 8px; opacity: .8; }
@@ -1513,11 +1516,14 @@
 </dialog>
 
 <dialog id="dlgMission">
-  <div class="dlg-head"><h3>Edit mission</h3><p id="mSub"></p></div>
+  <div class="dlg-head"><h3 id="mHead">Edit mission</h3><p id="mSub"></p></div>
   <div class="dlg-body">
-    <label class="field"><span>Mission</span><input type="text" id="mTitle" maxlength="120"></label>
-    <label class="field"><span>Objectives, one per line (optional)</span><textarea id="mObj" class="ta-obj" rows="5" maxlength="600"></textarea></label>
-    <label class="m-also" id="mOk" hidden><input type="checkbox" id="mOkBox"><span>Needs my OK before it counts as done</span></label>
+    <label class="field"><span>Mission</span><input type="text" id="mTitle" maxlength="120" autocomplete="off" placeholder="e.g. Buy fabric, client meeting"></label>
+    <div class="field" id="mFor"><span>For</span><div class="ta-chips" id="mWho"></div></div>
+    <div class="m-when" id="mWhen"><label class="field" id="mDayF"><span>Day</span><input type="date" id="mDay"></label>
+      <label class="field"><span>Time (optional)</span><input type="time" id="mTime"></label></div>
+    <label class="field" id="mObjF"><span>Objectives, one per line (optional)</span><textarea id="mObj" class="ta-obj" rows="5" maxlength="600"></textarea></label>
+    <label class="m-also" id="mOk" hidden><input type="checkbox" id="mOkBox"><span>Needs approval</span></label>
     <label class="m-also" id="mAlso" hidden><input type="checkbox" id="mAlsoBox" checked><span id="mAlsoText"></span></label>
     <label class="m-also" id="mRep" hidden><input type="checkbox" id="mRepBox" checked><span>Also change it for the next days (repeating mission)</span></label>
   </div>
@@ -3106,7 +3112,7 @@ function renderToday() {
     ${prodToday()}
     ${crew.length ? `<h3>Crew today <small>missions</small></h3>
     <div class="dlist">${fold('crew', crew.map(c => `<div class="drow crew-row" data-cwho="${esc(c.who)}"><div><div class="t t-face">${faceOf(c.who, 'sm')}${esc(c.who)}</div>
-      <div class="m">${c.n ? `${c.done} of ${c.n} done${c.wait ? `, <span class="wait">${c.wait} waiting for your OK</span>` : ''}${c.late ? `, <span class="late">${c.late} late</span>` : ''}` : 'No mission today'}</div>
+      <div class="m">${c.n ? `${c.done} of ${c.n} done${c.wait ? `, <span class="wait">${c.wait} waiting for your approval</span>` : ''}${c.late ? `, <span class="late">${c.late} late</span>` : ''}` : 'No mission today'}</div>
       ${c.n ? `<div class="ms-bar ${c.done === c.n ? 'full' : ''}" style="--n:${steps(c.n)}" aria-hidden="true"><i style="width:${c.done / c.n * 100}%"></i></div>` : ''}</div>
       <div class="when">${c.n ? `${c.pct}%` : ''}</div></div>`), 7)}</div>` : ''}
     ${waiting.length ? `<h3>Waiting on the client <small>${waiting.length}</small></h3>
@@ -3154,20 +3160,21 @@ function calEntries() {
   return out.filter(e => e.kind === 'order' || !calWho || same(e.who, calWho));
 }
 const calRank = e => ['order', 'task', 'mission', 'done'].indexOf(e.kind);
-const calLabel = e => e.kind === 'order' ? e.o.client : e.kind === 'task' ? `${e.o.client}: ${e.title}` : `${e.who ? e.who + ': ' : ''}${e.title}`;
+const calLabel = e => e.kind === 'order' ? e.o.client : e.kind === 'task' ? `${e.o.client}: ${e.title}` : `${e.kind === 'mission' && e.d.time ? timeTxt(e.d.time, true) + ' ' : ''}${e.who ? e.who + ': ' : ''}${e.title}`;
 const calLate = e => (e.kind === 'task' || e.kind === 'order' || e.kind === 'mission') && e.day < today();
 function calRow(e) {
   if (e.kind === 'order' || e.kind === 'task') return dueRow(e).replace('class="drow"', `class="drow ck-${e.kind}"`);
   const d = e.d, st = e.kind === 'done' ? doneText(d) + (d.doneAt ? `, ${fmtShort(d.doneAt)}` : '') : d.ask ? `Waiting for ${esc(bossName() || 'the boss')}'s approval` : calLate(e) ? 'Late' : 'To do';
-  return `<div class="drow ck-${e.kind}" data-calwho="${esc(d.who || '')}">
-    <div><div class="t">${esc(d.title)}${objCount(d)}</div><div class="m">${d.who ? `<span class="who-tag">${esc(d.who)}</span>` : ''}${st}</div></div>
-    <div class="when ${calLate(e) ? 'late' : ''}">${e.kind === 'done' ? 'Done' : d.date ? whenLabel(d.date) : 'Any day'}</div></div>`;
+  return `<div class="drow mine daily ck-${e.kind}" ${canEditTodo(d) ? `data-caledit="${esc(d.id)}"` : `data-calwho="${esc(d.who || '')}"`}>
+    <input type="checkbox" class="${d.ask && !d.done ? 'asking' : ''}" data-dtoggle="${esc(d.id)}" ${d.done || d.ask ? 'checked' : ''} aria-label="Mark ${esc(d.title)} done">
+    <div><div class="t">${esc(d.title)}${objCount(d)}</div><div class="m">${d.who ? `<span class="who-tag">${esc(d.who)}</span>` : ''}${okTag(d)}${st}</div></div>
+    <div class="when ${calLate(e) ? 'late' : ''}">${e.kind === 'done' ? 'Done' : (d.date ? whenLabel(d.date) : 'Any day') + atTime(d)}</div></div>`;
 }
 function renderCal() {
   const [y, m] = calMonth.split('-').map(Number), first = new Date(y, m - 1, 1), t = today();
   const start = new Date(first); start.setDate(1 - first.getDay());
   const byDay = new Map(); calEntries().forEach(e => { if (!byDay.has(e.day)) byDay.set(e.day, []); byDay.get(e.day).push(e); });
-  byDay.forEach(l => l.sort((a, b) => calRank(a) - calRank(b) || calLabel(a).localeCompare(calLabel(b))));
+  byDay.forEach(l => l.sort((a, b) => calRank(a) - calRank(b) || (a.d?.time || '99').localeCompare(b.d?.time || '99') || calLabel(a).localeCompare(calLabel(b))));
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const people = seeAll() ? [...new Set([...teamNames(), ...state.todos.map(d => d.who), ...taskRows().map(r => r.it.assignee)].map(x => (x || '').trim()).filter(Boolean))] : [];
   if (calWho && !people.some(p => same(p, calWho))) calWho = '';
@@ -3193,12 +3200,15 @@ function renderCal() {
       <button data-calnav="-1" aria-label="Previous month">‹</button><button data-calnav="0">Today</button><button data-calnav="1" aria-label="Next month">›</button></div>
     <div class="cal-key">${Object.entries(CAL_KINDS).map(([kd, l]) => `<span class="ck-${kd}"><i></i>${l}</span>`).join('')}<span class="ck-late"><i></i>Late</span></div>
     <div class="cal">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(w => `<div class="wd">${w}</div>`).join('')}${cells}</div>
-    <h3>${new Date(calDay + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} <small>${dayList.length || ''}</small></h3>
+    <h3 class="cal-day"><span>${new Date(calDay + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} <small>${dayList.length || ''}</small></span><button type="button" class="primary" data-caladd>+ Add mission</button></h3>
     <div class="dlist">${sections || '<p class="dash-empty">Nothing on this day.</p>'}</div>
   </div>`;
 }
 // Daily tasks: jobs that belong to no order ("Clean the heat press"), for one person on one day
-const todoDate = d => d.date || '9999';
+const todoDate = d => `${d.date || '9999'} ${d.time || '99'}`; // by day, then by time; no time = all day, after the timed ones
+const canEditTodo = d => canMoney() || !window.SYNC?.shop || same(d.by, myName()); // the owners and whoever gave it
+const timeTxt = (t, short) => /^\d\d:\d\d$/.test(t || '') ? new Date('2000-01-01T' + t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(short ? /:00/ : /^$/, '') : '';
+const atTime = d => d.time && !d.done && !(d.date && d.date < today()) ? `, ${timeTxt(d.time)}` : '';
 const seeAll = () => canMoney() || !window.SYNC?.shop; // owners (and one-device use) see everyone's missions; crew see only their own
 // Objectives in the mission form: one row each (the hidden #tdObj keeps the lines for templates and submit)
 const objRows = text => { const ls = String(text || '').split('\n').map(s => s.trim()).filter(Boolean);
@@ -3256,7 +3266,7 @@ function renderMine() {
   const dRow = d => `<div class="drow mine daily ${d.done ? 'isdone' : ''}">
       <input type="checkbox" class="${d.ask && !d.done ? 'asking' : ''}" data-dtoggle="${d.id}" ${d.done || d.ask ? 'checked' : ''} aria-label="Mark ${esc(d.title)} done">
       <div><div class="t">${esc(d.title)}${objCount(d)}</div>${objList(d)}<div class="m">${ALL ? `<span class="who-tag">${esc(d.who)}</span>` : ''}${repTag(d)}${okTag(d)}${d.done ? doneText(d) : d.ask ? askChip(d) : d.by && !same(d.by, mineWho) ? `From ${esc(d.by)}` : ''}</div>${dFilesBlock(d, canFiles(d))}</div>
-      <div class="when ${!d.done && d.date && d.date < today() ? 'late' : ''}">${d.date ? (d.done && d.date < today() ? fmtDate(d.date).replace(/, \d{4}$/, '') : whenLabel(d.date)) : 'Any day'}${canDel(d) ? `<button class="dedit" data-dedit="${d.id}" aria-label="Edit ${esc(d.title)}" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>` : ''}</div></div>`;
+      <div class="when ${!d.done && d.date && d.date < today() ? 'late' : ''}">${d.date ? (d.done && d.date < today() ? fmtDate(d.date).replace(/, \d{4}$/, '') : whenLabel(d.date) + atTime(d)) : 'Any day' + atTime(d)}${canDel(d) ? `<button class="dedit" data-dedit="${d.id}" aria-label="Edit ${esc(d.title)}" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>` : ''}</div></div>`;
   const nWait = todo.filter(r => r.it.ask).length + dTodo.filter(d => d.ask).length, nTodo = todo.length + dTodo.length - nWait;
   const rk = !ALL && mineWho ? rankOf(mineWho) : null, board = ALL ? leaderboard(people) : [];
   const pickWho = ALL ? '' : same(mineWho, myName()) || !mineWho ? (myName() || '') : mineWho;
@@ -3301,10 +3311,10 @@ function renderMine() {
       <div class="ta-row">
         <span class="ta-lab" id="tdDayLab">Day</span>
         <div class="ta-chips"><button type="button" class="ta-chip on" data-tdday="0">Today</button><button type="button" class="ta-chip" data-tdday="1">Tomorrow</button>
-          <input id="tdDate" type="date" value="${today()}" aria-label="Day"></div>
+          <input id="tdDate" type="date" value="${today()}" aria-label="Day"><input id="tdTime" type="time" aria-label="Time (optional)" title="Time (optional)"></div>
       </div>
       <div class="ta-send">
-        ${window.SYNC?.shop && canMoney() ? '<label class="m-also ta-ok"><input type="checkbox" id="tdOk"><span>Needs my OK</span></label>' : ''}
+        ${window.SYNC?.shop && canMoney() ? '<label class="m-also ta-ok"><input type="checkbox" id="tdOk"><span>Needs approval</span></label>' : ''}
         <button class="ta-go primary" type="submit"><span>Assign mission</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
       </div>
     </form>` : ''}
@@ -3334,7 +3344,7 @@ $('#main').addEventListener('submit', e => {
   if (!whos.length) { toast('Pick who will do it'); return $('#tdWho').focus(); }
   const grp = whos.length > 1 ? uid() : null, at = new Date().toISOString(), date = $('#tdDate').value || '';
   const obj = objLines($('#tdObj')?.value || '').join('\n').slice(0, 600);
-  const okd = $('#tdOk')?.checked ? { needOk: true } : {};
+  const okd = { ...($('#tdOk')?.checked ? { needOk: true } : {}), ...($('#tdTime').value ? { time: $('#tdTime').value } : {}) };
   const rep = document.querySelector('#todoAdd [data-tdrep].on')?.dataset.tdrep || '';
   if (rep) { // a repeating mission is a rule: it gives the mission on each of its days (today's right away)
     const start = date || today(), r = { id: uid(), rep: { title, who: whos, days: REP_DAYS[rep] || [dayOf(start)], start, at, ...okd, ...(obj ? { obj } : {}), ...(myName() ? { by: myName() } : {}) } };
@@ -3408,6 +3418,8 @@ $('#main').addEventListener('click', e => {
   const ia = e.target.closest('[data-ibadd]'); // chat: a link or a computer path goes into the message box, ready to send
   if (ia) { askRef(ia.dataset.ibadd).then(v => { const t = $('#ibText'); if (!v || !t) return; t.value = (t.value.trim() ? t.value.trimEnd() + '\n' : '') + v + '\n'; ibDraft[ibConv] = t.value; ibGrow(t); t.focus(); }); return; }
   const cp = e.target.closest('[data-calpick]'); if (cp) { calWho = cp.dataset.calpick; return renderCal(); }
+  if (e.target.closest('[data-caladd]')) return editMission(null, calDay < today() ? today() : calDay);
+  const ce = e.target.closest('[data-caledit]'); if (ce) { const d = state.todos.find(x => x.id === ce.dataset.caledit); if (d) editMission(d); return; }
   const cmw = e.target.closest('[data-calwho]'); if (cmw) { if (cmw.dataset.calwho) mineWho = cmw.dataset.calwho; return openView('mine'); }
   const cn = e.target.closest('[data-calnav]');
   if (cn) { const [y, m] = calMonth.split('-').map(Number), d = new Date(y, m - 1 + +cn.dataset.calnav, 1); calMonth = cn.dataset.calnav === '0' ? today().slice(0, 7) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; if (cn.dataset.calnav === '0') calDay = today(); return renderCal(); }
@@ -3503,32 +3515,69 @@ async function askRef(kind) { // asks for one link or one computer path; returns
   else if (!/^(?:[A-Za-z]:\\|\\\\[^\\\s])/.test(v)) { toast('Paste a computer path, like C:\\Users\\...'); return ''; }
   return v;
 }
-function editMission(d) { // change a mission's name and objectives, even after it's done
-  const sibs = d.grp ? state.todos.filter(x => x !== d && x.grp === d.grp) : [];
-  const rule = d.from && state.repeats.find(r => r.id === d.from);
-  const setsOk = !!window.SYNC?.shop && canMoney(); $('#mOk').hidden = !setsOk; $('#mOkBox').checked = needsOk(d);
+// Change a mission, even after it's done, or make a new one (d = null) for the day picked in the Calendar.
+function editMission(d, day) {
+  const sibs = d?.grp ? state.todos.filter(x => x !== d && x.grp === d.grp) : [];
+  const rule = d?.from && state.repeats.find(r => r.id === d.from);
+  const shop = !!window.SYNC?.shop, setsOk = shop && canMoney(), others = seeAll(); // crew add missions for themselves only
+  const moves = !d?.done && !rule; // a done one stays on its day; a repeating one follows its rule
+  $('#mHead').textContent = d ? 'Edit mission' : 'New mission';
+  $('#mSub').textContent = d ? `For ${d.who}${d.done ? ', already done' : rule ? `, repeats ${repText(rule).toLowerCase()}` : ''}` : 'It shows in the Calendar and in My tasks';
+  $('#mOk').hidden = !setsOk; $('#mOkBox').checked = !!d && needsOk(d);
   $('#mRep').hidden = !rule; $('#mRepBox').checked = true;
-  $('#mSub').textContent = `For ${d.who}${d.done ? ', already done' : ''}`;
-  $('#mTitle').value = d.title; $('#mObj').value = objLines(d.obj).join('\n');
+  $('#mTitle').value = d?.title || ''; $('#mObj').value = objLines(d?.obj).join('\n'); $('#mObjF').hidden = !d;
+  $('#mWhen').hidden = !!d?.done; $('#mDayF').hidden = !moves; $('#mDay').value = d ? d.date || '' : day; $('#mTime').value = d?.time || '';
+  // who: one person when editing, one or more for a new mission
+  const names = [...new Set([myName(), ...teamNames(), ...state.todos.map(x => x.who)].map(x => (x || '').trim()).filter(Boolean))].filter((p, i, l) => l.findIndex(x => same(x, p)) === i);
+  const pick = d ? [d.who] : names.length === 1 ? names : [];
+  $('#mFor').hidden = !others || !moves;
+  $('#mWho').innerHTML = `${!d && names.length > 1 ? '<button type="button" class="ta-chip ta-all" data-mall>Everyone</button>' : ''}${names.map(p => `<button type="button" class="ta-chip ${pick.some(x => same(x, p)) ? 'on' : ''}" data-mpick="${esc(p)}">${esc(p)}</button>`).join('')}<input id="mOther" type="text" maxlength="80" autocomplete="off" placeholder="${names.length ? 'Other name' : 'Name'}" aria-label="Someone else">`;
+  const chips = [...$('#mWho').querySelectorAll('[data-mpick]')], all = $('#mWho [data-mall]');
+  const mark = () => all?.classList.toggle('on', chips.every(c => c.classList.contains('on')));
+  $('#mWho').onclick = e => {
+    const c = e.target.closest('[data-mpick]');
+    if (c) { if (d) { chips.forEach(x => x.classList.toggle('on', x === c)); $('#mOther').value = ''; } else c.classList.toggle('on'); mark(); }
+    else if (e.target.closest('[data-mall]')) { const on = !all.classList.contains('on'); chips.forEach(x => x.classList.toggle('on', on)); mark(); }
+  };
+  $('#mOther').oninput = () => { if (d && $('#mOther').value.trim()) chips.forEach(x => x.classList.remove('on')); };
   $('#mAlso').hidden = !sibs.length; $('#mAlsoBox').checked = true;
   $('#mAlsoText').textContent = `Also change it for ${sibs.length === 1 ? sibs[0].who : `the ${sibs.length} others`} who got this mission`;
+  $('#mDel').hidden = !d; $('#mSave').textContent = d ? 'Save changes' : 'Add mission';
   $('#dlgMission').showModal(); $('#mTitle').focus();
-  const done = () => { $('#mSave').onclick = $('#mCancel').onclick = $('#mDel').onclick = $('#dlgMission').oncancel = null; if ($('#dlgMission').open) $('#dlgMission').close(); };
+  const done = () => { $('#mSave').onclick = $('#mCancel').onclick = $('#mDel').onclick = $('#mWho').onclick = $('#mTitle').onkeydown = $('#dlgMission').oncancel = null; if ($('#dlgMission').open) $('#dlgMission').close(); };
   $('#mCancel').onclick = done;
   $('#mDel').onclick = () => { done(); state.todos = state.todos.filter(x => x !== d); save(); render(); toast(`Removed: ${d.title}${rule ? '. It still repeats: stop it under Repeating missions.' : ''}`); };
   $('#dlgMission').oncancel = e => { e.preventDefault(); done(); };
+  $('#mTitle').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#mSave').click(); } };
   $('#mSave').onclick = () => {
     const title = $('#mTitle').value.trim(); if (!title) { $('#mTitle').focus(); return toast('Type the mission'); }
+    const time = $('#mTime').value, date = $('#mDay').value, needOk = setsOk && $('#mOkBox').checked, whos = [];
+    if (others) { [...chips.filter(c => c.classList.contains('on')).map(c => c.dataset.mpick), ...$('#mOther').value.split(',').map(x => x.trim()).filter(Boolean)].forEach(n => { if (!whos.some(w => same(w, n))) whos.push(n); }); }
+    else whos.push(d ? d.who : myName());
+    if (moves && (!whos.length || !whos[0])) { toast('Pick who will do it'); return $('#mOther').focus(); }
+    if (d && moves && whos.length > 1) { toast('Pick one person'); return $('#mOther').focus(); }
+    if (!d) {
+      const at = new Date().toISOString(), grp = whos.length > 1 ? uid() : null;
+      const ids = whos.map(who => { const id = uid(); state.todos.push({ id, title, who, date, done: false, created: at, ...(needOk ? { needOk: true } : {}), ...(time ? { time } : {}), ...(grp ? { grp } : {}), ...(myName() ? { by: myName() } : {}) }); return id; });
+      if (date) { calDay = date; calMonth = date.slice(0, 7); }
+      if (calWho && !whos.some(w => same(w, calWho))) calWho = ''; // never hide what was just added
+      done(); save(); window.syncNotify?.(ids); render();
+      return toast(`Mission added for ${whos.length > 3 ? `${whos.length} people` : whos.join(', ')}`);
+    }
     const obj = objLines($('#mObj').value).join('\n').slice(0, 600), ls = objLines(obj);
     [d, ...(sibs.length && $('#mAlsoBox').checked ? sibs : [])].forEach(x => {
       x.title = title;
-      if (setsOk) { if ($('#mOkBox').checked) x.needOk = true; else delete x.needOk; }
+      if (setsOk) { if (needOk) x.needOk = true; else delete x.needOk; }
+      if (!x.done && !d.done) { if (moves) x.date = date; if (time) x.time = time; else delete x.time; }
       if (obj) x.obj = obj; else delete x.obj;
       const keep = (x.objDone || []).filter(l => ls.includes(l)); // ticks stay on lines that weren't changed
       if (keep.length) x.objDone = keep; else delete x.objDone;
     });
-    if (rule && $('#mRepBox').checked) { rule.rep.title = title; if (setsOk) { if ($('#mOkBox').checked) rule.rep.needOk = true; else delete rule.rep.needOk; } if (obj) rule.rep.obj = obj; else delete rule.rep.obj; }
-    done(); save(); render(); toast(`Saved: ${title}`);
+    if (rule && $('#mRepBox').checked) { rule.rep.title = title; if (setsOk) { if (needOk) rule.rep.needOk = true; else delete rule.rep.needOk; } if (!d.done) { if (time) rule.rep.time = time; else delete rule.rep.time; } if (obj) rule.rep.obj = obj; else delete rule.rep.obj; }
+    const gave = moves && !same(whos[0], d.who); // someone else does it now: a fresh start for them
+    if (gave) { d.who = whos[0]; delete d.ask; delete d.objDone; }
+    if (moves && date && view === 'cal') { calDay = date; calMonth = date.slice(0, 7); }
+    done(); save(); if (gave) window.syncNotify?.([d.id]); render(); toast(gave ? `Now for ${d.who}: ${title}` : `Saved: ${title}`);
   };
 }
 function approve(it, quiet) { // quiet: one of many, the caller shows a single banner
@@ -3754,7 +3803,7 @@ function missionBanner(kind, title, note) {
   setTimeout(() => $("#toast").classList.remove("show"), 0); // the banner says it already
   clearTimeout(el._h); el._h = setTimeout(() => el.classList.remove('show'), done ? 2800 : 2000);
 }
-const okTag = it => window.SYNC?.shop && !it.done && !it.ask && needsOk(it) ? `<span class="ok-tag">Needs ${canMoney() ? 'my' : 'the boss\'s'} OK</span>` : '';
+const okTag = it => window.SYNC?.shop && !it.done && !it.ask && needsOk(it) ? `<span class="ok-tag">Needs approval</span>` : '';
 const askChip = it => it.ask && !it.done ? `<span class="ask-chip">Waiting for approval${it.ask.by ? `, ${esc(it.ask.by)}` : ''}</span>` : '';
 const doneText = it => `Done${it.doneBy ? ` by ${esc(it.doneBy)}` : ''}${it.okBy ? `, approved by ${esc(it.okBy)}` : ''}`;
 function asks() { // everything waiting for an owner's OK
@@ -3836,7 +3885,7 @@ function renderMain() {
           ${it.due ? `<label>Due <input type="date" data-act="due" value="${esc(it.due)}"></label>` : '<span class="unset"><button class="mini" data-act="duepick">+ Due date</button><input type="date" data-act="due" value="" hidden aria-label="Due date"></span>'}
           <label class="${it.assignee ? '' : 'unset'}" ${group ? 'title="Gives every unfinished sub-task to this person"' : ''}>For <input type="text" class="who" list="dlPeople" data-act="who" value="${esc(it.assignee || '')}" placeholder="${group ? 'All sub-tasks' : 'Anyone'}" autocomplete="off"></label>
           ${late ? '<span class="late">Overdue</span>' : ''}
-          ${group || done || !window.SYNC?.shop ? '' : canMoney() ? `<button class="mini okset ${needsOk(it) ? 'on' : 'unset'}" data-act="needok" aria-pressed="${needsOk(it)}" title="${needsOk(it) ? 'Tap to let the crew finish this without you' : 'The crew\'s tick waits for your approval'}">${needsOk(it) ? '✓ Needs my OK' : '+ Needs my OK'}</button>` : okTag(it)}
+          ${group || done || !window.SYNC?.shop ? '' : canMoney() ? `<button class="mini okset ${needsOk(it) ? 'on' : 'unset'}" data-act="needok" aria-pressed="${needsOk(it)}" title="${needsOk(it) ? 'Tap to let the crew finish this without you' : 'The crew\'s tick waits for your approval'}">${needsOk(it) ? '✓ Needs approval' : '+ Needs approval'}</button>` : okTag(it)}
           ${group ? '' : '<button class="mini unset" data-act="fpic" title="Attach a picture, e.g. the mockup or the DTF file">+ Picture</button><button class="mini unset" data-act="flink" title="Add a link to the file, e.g. Google Drive">+ Link</button>'}
         </div>
         ${it.sizeLabels?.length ? renderVariants(it) : ''}
@@ -4391,9 +4440,9 @@ const MS_ART = `<svg class="ms-art" viewBox="0 0 120 64" fill="none" stroke="#00
 function missionsOf(who, day) {
   const daily = state.todos.filter(d => !d.done && !d.ask && same(d.who, who) && (!d.date || d.date <= day))
     .sort((a, b) => todoDate(a).localeCompare(todoDate(b)))
-    .map(d => ({ title: d.title, obj: objLines(d.obj), objOk: d.objDone || [], sub: d.date && d.date < day ? `Left over from ${fmtDate(d.date)}` : '', late: d.date && d.date < day }));
+    .map(d => ({ title: d.title, obj: objLines(d.obj), objOk: d.objDone || [], sub: d.date && d.date < day ? `Left over from ${fmtDate(d.date)}` : timeTxt(d.time), late: d.date && d.date < day }));
   if (day > today()) repeatsOn(day).forEach(r => { const w = r.rep.who.find(x => same(x, who));
-    if (w && !openCopy(r, w) && !state.todos.some(d => d.id === repId(r, day, w))) daily.push({ title: r.rep.title, obj: objLines(r.rep.obj), objOk: [], sub: '', late: false }); });
+    if (w && !openCopy(r, w) && !state.todos.some(d => d.id === repId(r, day, w))) daily.push({ title: r.rep.title, obj: objLines(r.rep.obj), objOk: [], sub: timeTxt(r.rep.time), late: false }); });
   const orders = taskRows().filter(r => !r.it.done && !r.it.ask && same(r.it.assignee, who) && !isDone(r.o) && !paused(r.o) && (!r.it.due || r.it.due <= day))
     .sort((a, b) => (a.o.prio || 1e6) - (b.o.prio || 1e6) || (a.it.due || '9999').localeCompare(b.it.due || '9999'))
     .map(r => ({ title: r.label, sub: [`${r.o.client}${r.o.no ? ` (${jo(r.o)})` : ''}`, hasQty(r.o) ? `${orderPcs(r.o)} pcs` : '', r.it.due ? `due ${fmtDate(r.it.due)}` : '', r.it.note || ''].filter(Boolean).join(', '), late: r.it.due && r.it.due < day }));
@@ -4520,7 +4569,7 @@ function spawnRepeats() { // today's copy of each repeating mission, made once (
     p.who.forEach(who => {
       const id = repId(r, t, who); if (state.todos.some(d => d.id === id)) return;
       if (openCopy(r, who)) return; // an earlier day's copy isn't done yet: it stays on the list as late, never two at once
-      state.todos.push({ id, title: p.title, who, date: t, done: false, created: at, from: r.id, ...(p.needOk ? { needOk: true } : {}), ...(p.obj ? { obj: p.obj } : {}),
+      state.todos.push({ id, title: p.title, who, date: t, done: false, created: at, from: r.id, ...(p.needOk ? { needOk: true } : {}), ...(p.time ? { time: p.time } : {}), ...(p.obj ? { obj: p.obj } : {}),
         ...(p.who.length > 1 ? { grp: `${r.id}-${t.replace(/-/g, '')}` } : {}), ...(p.by ? { by: p.by } : {}) });
       ids.push(id);
     });
@@ -4899,7 +4948,7 @@ $('#main').addEventListener('click', e => {
   const items = o.items, idx = items.findIndex(i => i.id === row.dataset.id), it = items[idx];
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'toggle') { const m = tick(it, e.target.checked); if (m === null) { e.target.checked = true; return toast('Only an owner can undo this'); } save(); render(); if (it.ask || /^Sent/.test(m)) toast(m); }
-  if (act === 'needok' && canMoney()) { it.needOk = !needsOk(it); save(); render(); toast(it.needOk ? `Needs your OK: ${it.title}` : `The crew can finish this: ${it.title}`); }
+  if (act === 'needok' && canMoney()) { it.needOk = !needsOk(it); save(); render(); toast(it.needOk ? `Needs approval: ${it.title}` : `The crew can finish this: ${it.title}`); }
   if (act === 'approve') { approve(it); save(); render(); toast(`Approved: ${it.title}`); }
   if (act === 'sendback') { const who = it.ask?.by; delete it.ask; save(); render(); toast(`Sent back to ${who || 'staff'}: ${it.title}`); }
   if (act === 'duepick') {
@@ -5057,7 +5106,7 @@ function readDraftRows() {
   const t = draft[draftIdx]; if (!t) return;
   t.name = $('#tplName').value.trim() || 'Untitled';
   const old = t.items || [];
-  t.items = parseRows($('#tplItems')).map(i => { const o = old.find(x => same(x.title, i.title) && x.needOk !== undefined); return o ? { ...i, needOk: o.needOk } : i; }); // the editor has no box for "Needs my OK": keep it
+  t.items = parseRows($('#tplItems')).map(i => { const o = old.find(x => same(x.title, i.title) && x.needOk !== undefined); return o ? { ...i, needOk: o.needOk } : i; }); // the editor has no box for "Needs approval": keep it
 }
 function renderDraft() {
   $('#tplSelect').innerHTML = draft.map((t, i) => `<option value="${i}" ${i === draftIdx ? 'selected' : ''}>${esc(t.name || 'New template')}</option>`).join('');
@@ -5225,7 +5274,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search) || (localStorage.getItem('opsChecklist.joinCode') && !localStorage.getItem('opsChecklist.solo'))) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); if (!window.JOIN_IOS) history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=78').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=79').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];

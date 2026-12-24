@@ -1,5 +1,5 @@
 // Network-first so the app is always up to date. No signal, or a signal too slow to answer in 2 seconds: the saved copy opens.
-const CACHE = 'ops-checklist-v78'; // the app reads this number to know a new version is out
+const CACHE = 'ops-checklist-v79'; // the app reads this number to know a new version is out
 const SLOW = 2000;
 const ASSETS = ['./', './index.html', './app.html', './sync.js?v=' + CACHE.split('-v')[1], './manifest.webmanifest', './manifest-join.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 // The Firebase code for sync (versioned URLs, so they never change): cache-first.
