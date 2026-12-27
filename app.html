@@ -732,6 +732,7 @@
   .thumb:hover { border-color: var(--accent); }
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .thumb img:not([src]) { visibility: hidden; }
+  body.sync-out .thumb.missing::after { content: "Sign in to see"; padding: 4px; text-align: center; }
   .thumb.missing::after { content: "No preview"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: var(--muted); }
   .thumb .lk { position: absolute; right: 4px; bottom: 4px; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 500; border-radius: 6px; padding: 1px 6px; }
   .fchip { display: inline-flex; align-items: center; gap: 6px; height: 36px; align-self: center; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 500; color: var(--accent); max-width: 240px; }
@@ -896,6 +897,10 @@
     .head h2 { font-size: 24px; }
     .summary .pcs { border-left: none; padding-left: 0; }
   }
+  .out-bar { display: none; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line); border-left: 4px solid var(--danger); }
+  .out-bar p { margin: 0; flex: 1 1 200px; color: var(--muted); font-size: 13px; } .out-bar b { display: block; color: var(--text); font-size: 14px; font-weight: 600; } .out-bar button { flex: none; }
+  body.sync-out:not(.signed-out) .pane .out-bar { display: flex; }
+  @media (max-width: 760px) { body.sync-out:not(.signed-out) aside .out-bar { display: flex; border-top: 1px solid var(--line); margin-bottom: 12px; } }
   .sync { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-top: 4px; }
   .sync::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
   .sync.busy::before { background: var(--accent); }
@@ -1351,6 +1356,7 @@
       </div>
       <button class="gear" id="btnSettings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </div>
+    <div class="out-bar" role="alert"><p><b>You're signed out on this device</b>Sign in to see pictures and get your team's updates.</p><button type="button" class="primary" data-signin>Sign in</button></div>
     <div class="side-tools">
       <div class="mk"><button class="primary" id="btnAddOrder">+ New order</button><button id="btnSale" title="Record a retail sale: pieces sold one by one">+ Quick sale</button></div>
       <div class="views" id="views">
@@ -1382,6 +1388,7 @@
       <span id="mbarTitle"></span>
       <button class="gear" id="btnSettings2" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </div>
+    <div class="out-bar" role="alert"><p><b>You're signed out on this device</b>Sign in to see pictures and get your team's updates.</p><button type="button" class="primary" data-signin>Sign in</button></div>
     <main id="main"></main>
   </section>
 </div>
@@ -1696,6 +1703,8 @@ window.ops = {
   welcome: title => { document.getElementById('dlgAccount')?.close(); missionBanner('welcome', title); }, // dialogs sit above everything, so close it first
   roleChanged: () => render(),
   dpState: o => o.retail ? (!num(o.price) ? '' : owes(o) ? 'due' : 'paid') : num(o.price) && downOf(o) ? (needsDown(o) ? 'due' : 'paid') : '',
+  signOutSeen: out => { document.body.classList.toggle('sync-out', out); }, // the sign-in was lost (the browser cleared it): say so on every screen
+  thumbs: () => fillThumbs(),
   setSync: (text, cls) => { if (!text) { $('#syncStatus').hidden = true; return; } setSync(text, cls); },
 };
 
@@ -4201,7 +4210,7 @@ const dropFiles = items => items.forEach(it => (it.files || []).forEach(f => { i
 function fillThumbs() {
   document.querySelectorAll('.thumb[data-fid]').forEach(b => {
     const img = b.querySelector('img'); if (img.getAttribute('src')) return;
-    fileStore.get(b.dataset.fid).then(d => { if (d) img.src = d; else b.classList.add('missing'); });
+    fileStore.get(b.dataset.fid).then(d => { if (d) img.src = d; b.classList.toggle('missing', !d); });
   });
 }
 // shrink a photo to a preview that fits in one database record (under ~1 MB)
@@ -4309,7 +4318,7 @@ async function openFile(o, it, f) {
   if (f.img) {
     const d = await fileStore.get(f.id);
     if (viewing?.f !== f) return;
-    $('#fPrev').innerHTML = d ? `<img src="${d}" alt="${esc(f.name)}">` : `<p class="nopic">The picture can't be loaded right now. Check your internet${link ? ', or use Open file' : ''}.</p>`;
+    $('#fPrev').innerHTML = d ? `<img src="${d}" alt="${esc(f.name)}">` : `<p class="nopic">${window.SYNC?.out ? 'Sign in to see this picture' : "The picture can't be loaded right now. Check your internet"}${link ? ', or use Open file' : ''}.</p>`;
     if (d) { $('#fSave').hidden = false; $('#fSave').href = d; $('#fSave').download = (f.name || 'picture').replace(/\.\w+$/, '') + '.' + (d.slice(11, 15).replace(/[;+].*/, '') || 'png'); }
   }
 }
@@ -4371,6 +4380,8 @@ function renderVariants(it) {
 function render() { if (numberOrders()) save(); fillDatalists(); renderList(); renderMain(); renderTrash(); }
 document.addEventListener('click', e => { document.querySelectorAll('details.menu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.menu-list button')) d.open = false; }); });
 new MutationObserver(() => fillThumbs()).observe($('#main'), { childList: true });
+window.addEventListener('online', () => fillThumbs()); // pictures that could not load offline
+document.addEventListener('click', e => { if (e.target.closest('[data-signin]')) window.openAccount?.(); });
 
 // ---- printable job sheet: built right before printing (Print button or Ctrl+P) ----
 let printKind = 'job'; // 'job' (production) or 'receipt' (for the client)
@@ -5331,7 +5342,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search) || (localStorage.getItem('opsChecklist.joinCode') && !localStorage.getItem('opsChecklist.solo'))) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); if (!window.JOIN_IOS) history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=80').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=81').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];

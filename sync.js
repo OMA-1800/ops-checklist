@@ -331,7 +331,7 @@ function connect(shop) {
   let first = base.size === 0; // first time on this device: merge this device's orders with the team's
   const g = ++gen, live = () => g === gen;
   tidied = serverSeen = merged = stockSeen = false; SY.stock = {}; SY.prod = {}; // archive upload + housekeeping run once per connect, after real data arrives and the role is known
-  setStatus('connecting');
+  setStatus('connecting'); O.thumbs(); // pictures can load now
   unsubShop = F.onSnapshot(F.doc(db, 'shops', shop), snap => {
     if (!live() || !snap.exists()) return;
     const s = snap.data();
@@ -1182,7 +1182,10 @@ async function initAuth() {
       if (u) { localStorage.setItem('opsChecklist.hadAccount', '1'); SY.authMode = 'in'; }
       if (u) updateMyName();
       if (u && u.uid !== was) afterSignIn();
+      SY.out = !u && !!localStorage.getItem(SYNC_KEY); // this device was in a team but its sign-in is gone. Tapping Sign out removes that key first.
       if (!u) { disconnect(); if (SY.shop) setStatus('error', 'Signed out. Sign in again to keep syncing.'); }
+      if (SY.out) { SY.authMode = 'in'; O.setSync('Signed out', 'bad'); }
+      O.signOutSeen(SY.out);
       renderCard(); res();
     });
   });
