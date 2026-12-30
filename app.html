@@ -624,6 +624,10 @@
   .v-l { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 0; font-size: 14px; } .v-l + .v-l { border-top: 1px solid var(--line); }
   .v-l .dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--line-strong); } .v-t { display: grid; gap: 2px; min-width: 0; } .v-t > b { font-weight: 500; } .v-t small { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 13px; color: var(--muted); } .v-t small b { color: var(--text); font-weight: 600; } .v-n { font-weight: 600; white-space: nowrap; }
   @media (max-width: 760px) { .ta-chip { min-height: 40px; } .cc-fold > summary { padding: 10px 0 !important; } .patch.s { display: none; } .chip { min-height: 36px; display: inline-flex; align-items: center; } }
+  /* one mission given to several people: one row, one check for everyone */
+  .grp-row .bar { max-width: 260px; } .g-more { margin-top: 8px; padding: 6px 12px; min-height: 36px; font-size: 13px; font-weight: 500; }
+  .g-list { border-top: 1px solid var(--line); background: var(--panel-2); padding-left: 24px; } .g-list .drow:first-child { border-top: 0; }
+  @media (max-width: 760px) { .g-list { padding-left: 12px; } }
   /* Game look (Settings, on by default): ranks as sewn patches, progress as a sewer's tape measure */
   .patch { --pc: #AEBBD0; flex: none; width: 56px; height: 56px; border-radius: 50%; display: inline-grid; place-items: center; color: #17131F; background: var(--pc); outline: 2px dashed currentColor; outline-offset: -5px; }
   .patch svg { width: 50%; height: 50%; }
@@ -3222,13 +3226,19 @@ function calEntries() {
     else out.push({ kind: 'mission', d, title: d.title, day: d.date || t, who: d.who }); // "any day" missions sit on today
   });
   if (!seeAll()) return out.filter(e => e.kind === 'order' || same(e.who, myName())); // crew: orders and their own work only
-  return out.filter(e => e.kind === 'order' || !calWho || same(e.who, calWho));
+  if (calWho) return out.filter(e => e.kind === 'order' || same(e.who, calWho));
+  const seen = new Set();
+  return out.flatMap(e => { // a mission for several people is one entry: while any is open, or once all were done on the same day
+    const l = e.d?.grp ? grpAll(e.d.grp) : []; if (l.length < 2 || (e.kind === 'done' && !l.every(d => d.done && localDay(d.doneAt) === e.day))) return [e];
+    const k = `${e.d.grp} ${e.kind} ${e.day}`; if (seen.has(k)) return []; seen.add(k); return [{ ...e, g: l, who: grpWho(l) }];
+  });
 }
 const calRank = e => ['order', 'task', 'mission', 'done'].indexOf(e.kind);
 const calLabel = e => e.kind === 'order' ? e.o.client : e.kind === 'task' ? `${e.o.client}: ${e.title}` : `${e.kind === 'mission' && e.d.time ? timeTxt(e.d.time, true) + ' ' : ''}${e.who ? e.who + ': ' : ''}${e.title}`;
 const calLate = e => (e.kind === 'task' || e.kind === 'order' || e.kind === 'mission') && e.day < today();
 function calRow(e) {
   if (e.kind === 'order' || e.kind === 'task') return dueRow(e).replace('class="drow"', `class="drow ck-${e.kind}"`);
+  if (e.g) return grpRow(e.g, d => calRow({ kind: d.done ? 'done' : 'mission', d, title: d.title, day: d.done ? localDay(d.doneAt) : d.date || today(), who: d.who }), `ck-${e.kind}`);
   const d = e.d, st = e.kind === 'done' ? doneText(d) + (d.doneAt ? `, ${fmtShort(d.doneAt)}` : '') : d.ask ? `Waiting for ${esc(bossName() || 'the boss')}'s approval` : calLate(e) ? 'Late' : 'To do';
   return `<div class="drow mine daily ck-${e.kind}" ${canEditTodo(d) ? `data-caledit="${esc(d.id)}"` : `data-calwho="${esc(d.who || '')}"`}>
     <input type="checkbox" class="${d.ask && !d.done ? 'asking' : ''}" data-dtoggle="${esc(d.id)}" ${d.done || d.ask ? 'checked' : ''} aria-label="Mark ${esc(d.title)} done">
@@ -3312,6 +3322,35 @@ document.addEventListener('input', e => { // Find crew: hides the cards that don
 });
 let profOpen = null; // null: open on a PC, folded on a phone
 $('#main').addEventListener('click', e => { const sm = e.target.closest('.cc-fold > summary'); if (sm) profOpen = !sm.parentElement.open; }, true);
+// ---- a mission for several people (same d.grp) shows as one row in the everyone views ----
+const grpOpen = new Set(); // rows whose people are shown
+const grpAll = g => state.todos.filter(d => d.grp === g);
+const grpWho = l => { const team = teamNames(); return l.length < 4 ? l.map(d => d.who).join(', ') : team.length > 1 && team.every(p => l.some(d => same(d.who, p))) ? 'Everyone' : `${l.length} people`; };
+function grpRows(list) { // [mission | {g: every copy}], each group once, where its first copy was
+  const seen = new Set();
+  return list.flatMap(d => { const l = d.grp ? grpAll(d.grp) : []; if (l.length < 2) return [d]; if (seen.has(d.grp)) return []; seen.add(d.grp); return [{ g: l }]; });
+}
+function grpRow(l, row, cls = '') {
+  const a = l[0], n = l.filter(d => d.done).length, all = n === l.length, wait = l.filter(d => d.ask && !d.done).length, open = grpOpen.has(a.grp);
+  const due = l.find(d => !d.done) || a, late = !all && due.date && due.date < today();
+  return `<div class="drow mine daily grp-row ${cls} ${all ? 'isdone' : ''}">
+      <input type="checkbox" data-gtoggle="${esc(a.grp)}" ${all ? 'checked' : ''} aria-label="${all ? 'Undo' : 'Complete'} ${esc(a.title)} for everyone" title="${all ? 'Undo' : 'Complete for everyone'}">
+      <div><div class="t">${esc(a.title)}</div><div class="m"><span class="who-tag">${esc(grpWho(l))}</span>${repTag(a)}<span>${n} of ${l.length} done</span>${wait ? ` <span class="ask-chip">${wait} waiting for approval</span>` : ''}</div>
+        <div class="bar ${all ? 'full' : ''}" style="--n:${steps(l.length)}"><div style="width:${n / l.length * 100}%"></div></div>
+        <button type="button" class="g-more" data-gopen="${esc(a.grp)}" aria-expanded="${open}">${open ? 'Hide people' : 'See each person'}</button></div>
+      <div class="when ${late ? 'late' : ''}">${!due.date ? 'Any day' : all && due.date < today() ? fmtDate(due.date).replace(/, \d{4}$/, '') : whenLabel(due.date)}${atTime(due)}${gameOn() ? '<span class="gm-pt" title="Counts to the next rank of each person">+1 each</span>' : ''}</div></div>${open ? `<div class="g-list">${l.map(row).join('')}</div>` : ''}`;
+}
+function tickGroup(g, on) { // the boss's one check: done for everyone who isn't done yet, and each person gets the credit
+  const l = grpAll(g); if (!l.length) return '';
+  if (!on) { // undo: only the ones finished last (the same moment), not those done earlier by the people themselves
+    const last = l.reduce((m, d) => (d.doneAt || '') > m ? d.doneAt : m, ''), back = l.filter(d => d.done && d.doneAt === last);
+    back.forEach(d => setDone(d, false)); return `Not done for ${back.length === 1 ? back[0].who : `${back.length} people`}: ${l[0].title}`;
+  }
+  const left = l.filter(d => !d.done), at = new Date().toISOString();
+  left.forEach(d => { const who = d.ask?.by || d.who; setDone(d, true); d.doneAt = at; if (who) d.doneBy = who; if (myName() && !same(who, myName())) d.okBy = myName(); delete d.ask; });
+  missionBanner('done', l[0].title, `Done for ${left.length === 1 ? left[0].who : `${left.length} people`}`, '', left.length);
+  return `Done for ${left.length === 1 ? left[0].who : `${left.length} people`}: ${l[0].title}`;
+}
 function renderMine() {
   const rows = taskRows(), todos = state.todos;
   let people = [...new Set([myName(), ...teamNames(), ...rows.map(r => r.it.assignee), ...todos.map(d => d.who)].map(x => (x || '').trim()).filter(Boolean))];
@@ -3333,6 +3372,8 @@ function renderMine() {
       <input type="checkbox" class="${d.ask && !d.done ? 'asking' : ''}" data-dtoggle="${d.id}" ${d.done || d.ask ? 'checked' : ''} aria-label="Mark ${esc(d.title)} done">
       <div><div class="t">${esc(d.title)}${objCount(d)}</div>${objList(d)}<div class="m">${ALL ? `<span class="who-tag">${esc(d.who)}</span>` : ''}${repTag(d)}${okTag(d)}${d.done ? doneText(d) : d.ask ? askChip(d) : d.by && !same(d.by, mineWho) ? `From ${esc(d.by)}` : ''}</div>${dFilesBlock(d, canFiles(d))}</div>
       <div class="when ${!d.done && d.date && d.date < today() ? 'late' : ''}">${d.date ? (d.done && d.date < today() ? fmtDate(d.date).replace(/, \d{4}$/, '') : whenLabel(d.date) + atTime(d)) : 'Any day' + atTime(d)}${canDel(d) ? `<button class="dedit" data-dedit="${d.id}" aria-label="Edit ${esc(d.title)}" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>` : ''}${pt}</div></div>`;
+  const dShow = ALL ? grpRows(dTodo) : dTodo; // everyone view: groups as one row, and the ones completed today stay for an undo
+  const gDone = ALL ? grpRows(dl.filter(d => d.done && d.grp)).filter(x => x.g?.every(d => d.done) && x.g.some(d => localDay(d.doneAt) === today())) : [];
   const nWait = todo.filter(r => r.it.ask).length + dTodo.filter(d => d.ask).length, nTodo = todo.length + dTodo.length - nWait;
   const rk = !ALL && mineWho ? rankOf(mineWho) : null, board = ALL ? leaderboard(people) : [];
   const pickWho = ALL ? '' : same(mineWho, myName()) || !mineWho ? (myName() || '') : mineWho;
@@ -3384,8 +3425,8 @@ function renderMine() {
         <button class="ta-go primary" type="submit"><span>Assign mission</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
       </div>
     </form>` : ''}
-    <h3 class="sec-h sec-m"><span>Missions <em>Shop work</em></span><small>${dTodo.length || ''}</small></h3>
-    <div class="dlist">${dTodo.length || dDone.length ? dTodo.map(dRow).join('') + dDone.map(dRow).join('') : '<p class="dash-empty">No daily missions. Tap "+ New mission" to give someone a job.</p>'}</div>
+    <h3 class="sec-h sec-m"><span>Missions <em>Shop work</em></span><small>${dShow.length || ''}</small></h3>
+    <div class="dlist">${dTodo.length || dDone.length || gDone.length ? [...dShow, ...gDone].map(x => x.g ? grpRow(x.g, dRow) : dRow(x)).join('') + dDone.map(dRow).join('') : '<p class="dash-empty">No daily missions. Tap "+ New mission" to give someone a job.</p>'}</div>
     ${reps.length ? `<h3>Repeating missions <small>${reps.length}</small></h3>
     <div class="dlist">${reps.map(r => `<div class="drow rep-row"><div><div class="t">${esc(r.rep.title)}</div>
       <div class="m"><span class="rep-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 0 1 14-5l2 2M20 4v4h-4M20 13a8 8 0 0 1-14 5l-2-2M4 20v-4h4"/></svg>${esc(repText(r))}</span>${r.rep.start > today() ? `from ${esc(fmtDate(r.rep.start))}, ` : ''}for ${esc(r.rep.who.join(', '))}</div></div>
@@ -3456,6 +3497,10 @@ $('#main').addEventListener('click', e => {
     if (r) askConfirm('Stop this repeating mission?', `<p><b>${esc(r.rep.title)}</b> (${esc(repText(r).toLowerCase())}) won't be given again. Missions already given stay on the list.</p>`, 'Stop repeating')
       .then(ok => { if (!ok) return; state.repeats = state.repeats.filter(x => x !== r); save(); render(); toast(`Stopped: ${r.rep.title}`); });
     return; }
+  const go = e.target.closest('[data-gopen]');
+  if (go) { const g = go.dataset.gopen; if (!grpOpen.delete(g)) grpOpen.add(g); return render(); }
+  const gt = e.target.closest('[data-gtoggle]');
+  if (gt) { if (!canMoney()) { gt.checked = !gt.checked; return; } const m = tickGroup(gt.dataset.gtoggle, gt.checked); save(); toast(m); setTimeout(render, 350); return; }
   const dt = e.target.closest('[data-dtoggle]');
   if (dt) { const d = state.todos.find(x => x.id === dt.dataset.dtoggle); if (d) { const m = tick(d, dt.checked); if (m === null) { dt.checked = true; return toast('Only an owner can undo this'); } save(); toast(m); setTimeout(render, 350); } return; }
   if (e.target.closest('[data-okall]')) return approveAll();
@@ -3647,7 +3692,7 @@ function editMission(d, day) {
   };
 }
 function approve(it, quiet) { // quiet: one of many, the caller shows a single banner
-  const who = it.ask?.by;
+  const who = it.ask?.by || (it.grp && canMoney() ? it.who : ''); // ticked by the boss in a group mission: the credit is still that person's
   setDone(it, true);
   if (who) { it.doneBy = who; if (myName() && !same(who, myName())) it.okBy = myName(); }
   delete it.ask;
@@ -3663,7 +3708,7 @@ async function approveAll() { // only what was on the list when the button was t
   const ids = new Set(list.map(a => a.it.id)), now = asks().filter(a => ids.has(a.it.id)); // someone may have cancelled meanwhile
   if (!now.length) return;
   now.forEach(a => approve(a.it, true));
-  save(); render(); missionBanner('done', now.length === 1 ? now[0].title : `${now.length} approved`, `Approved for ${[...new Set(now.map(a => a.it.doneBy).filter(Boolean))].join(', ') || 'the crew'}`);
+  save(); render(); missionBanner('done', now.length === 1 ? now[0].title : `${now.length} approved`, `Approved for ${[...new Set(now.map(a => a.it.doneBy).filter(Boolean))].join(', ') || 'the crew'}`, '', now.length);
 }
 // GTA-style full-screen banner: 'done' = mission complete, 'ask' = sent to the owner
 function respectCount() { // my finished tasks in the last 7 days
@@ -3857,7 +3902,7 @@ function gameBanner(el, kind, title, note, by, k) {
   const sub = up ? (mine ? `${rk.n} missions finished` : `${who}, ${rk.n} missions finished`) : title || '';
   const line = up ? 'New patch' : done ? `+${k} respect` : kind === 'clear' ? 'Day complete' : `For ${bossName() || 'the boss'}'s approval`;
   const foot = done && rk ? `${mine ? '' : `${who}: `}${toNext(rk)}` : kind === 'ask' ? '+1 respect once approved' : note || (kind === 'clear' ? 'Nothing left for today' : '');
-  el.innerHTML = `<div class="mc-band">${rk ? patchOf(rk.i) : patchOf(0, 'wait').replace(/<svg.*<\/svg>/, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>')}
+  el.innerHTML = `<div class="mc-band">${rk ? patchOf(rk.i) : patchOf(done ? 1 : 0, done ? '' : 'wait').replace(/<svg.*<\/svg>/, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (done ? '<path d="M4.5 12.5l5 5 10-11"/>' : '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>') + '</svg>')}
     <div class="mc-big">${esc(big)}</div>${sub ? `<div class="mc-title">${esc(sub)}</div>` : ''}<div class="mc-rep">${esc(line)}</div>${done && rk ? tape(was) : ''}${foot ? `<div class="mc-note">${esc(foot)}</div>` : ''}</div>`;
   void el.offsetWidth; el.classList.add('show'); missionSound(kind !== 'ask', up);
   if (done && rk) el.querySelector('.tape i').style.width = tapePct(rk.n, rk.next) + '%';
@@ -5428,7 +5473,7 @@ $('#btnAccount').addEventListener('click', () => {
 if (/[?&]boss\b/.test(location.search)) localStorage.setItem('opsChecklist.wantBoss', '1');
 if (/[?&](join|boss)\b/.test(location.search) || (localStorage.getItem('opsChecklist.joinCode') && !localStorage.getItem('opsChecklist.solo'))) { let tries = 0; const t = setInterval(() => { if (window.openAccount || ++tries > 40) { clearInterval(t); if (!window.JOIN_IOS) history.replaceState(null, '', location.pathname); if (!window.SYNC?.shop) $('#btnAccount').click(); } }, 150); }
 if (HOSTED) {
-  import('./sync.js?v=82').catch(e => console.warn('Sync unavailable', e));
+  import('./sync.js?v=83').catch(e => console.warn('Sync unavailable', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Phones keep a home-screen app paused instead of closing it. When it comes back, look for a newer version and load it.
   const myV = ([...document.scripts].map(x => x.textContent).join('').match(/sync\.js\?v=(\d+)/) || [])[1];
